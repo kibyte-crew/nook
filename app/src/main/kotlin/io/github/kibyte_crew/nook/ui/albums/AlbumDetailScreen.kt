@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoAlbum
@@ -31,6 +32,8 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.ui.compress.CompressSheets
+import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
@@ -61,6 +64,9 @@ fun AlbumDetailScreen(
     BackHandler(enabled = selection.active) { selection.clear() }
 
     val header = rememberHidingHeader()
+
+    val compress: CompressViewModel = hiltViewModel()
+    CompressSheets(compress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(header.connection),
@@ -105,6 +111,10 @@ fun AlbumDetailScreen(
             if (selection.active) {
                 ActionBar(
                     listOf(
+                        BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
+                            compress.ask(selection.ids.toList())
+                            selection.clear()
+                        },
                         BarAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.album_remove_items)) {
                             dialog = AlbumDialog.REMOVE
                         }

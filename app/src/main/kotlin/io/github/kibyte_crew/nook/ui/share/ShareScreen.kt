@@ -60,6 +60,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
 import io.github.kibyte_crew.nook.data.repository.StagedBatch
 import io.github.kibyte_crew.nook.data.repository.StagedEntry
+import io.github.kibyte_crew.nook.ui.designsystem.AskNotificationPermission
 import io.github.kibyte_crew.nook.ui.designsystem.CompressionStatus
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
@@ -79,6 +80,12 @@ fun ShareScreen(viewModel: ShareViewModel, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val importing = state is ShareState.Importing
     val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()
+
+    AskNotificationPermission(
+        needed = (state as? ShareState.Compressing)?.summary?.queuedVideos == true,
+        onAsking = viewModel::onPermissionAsking,
+        onAnswered = viewModel::onPermissionAnswered
+    )
 
     // Leaving mid-import would stop it halfway.
     BackHandler(enabled = importing) {}
@@ -226,7 +233,8 @@ private fun CompressingContent(state: ShareState.Compressing, onClose: () -> Uni
         summary.inTrash == 0
     CompressionStatus(state.progress)
     if (!clean) Text(importSummaryText(summary), textAlign = TextAlign.Center)
-    if (state.progress.finished && clean) {
+    // Stays open if something wasn't compressed, so the reasons can be read.
+    if (state.progress.finished && clean && state.progress.skipped.isEmpty()) {
         LaunchedEffect(Unit) {
             delay(CLOSE_AFTER_RESULT_MS)
             onClose()

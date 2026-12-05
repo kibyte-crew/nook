@@ -11,13 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +23,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.NoPhotography
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,12 +48,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.LockArt
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
 import io.github.kibyte_crew.nook.ui.designsystem.LockPoint
-import io.github.kibyte_crew.nook.ui.designsystem.LockTiles
+import io.github.kibyte_crew.nook.ui.designsystem.LockStatus
 import io.github.kibyte_crew.nook.ui.designsystem.PinCard
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
@@ -105,8 +103,7 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
         Box(Modifier.safeDrawingPadding()) {
             when (state.step) {
                 UnlockStep.DEVICE_AUTH -> DeviceAuthStep(
-                    state.deviceAuthFailed,
-                    state.autoLock,
+                    state,
                     onUnlock = ::showPrompt
                 )
                 UnlockStep.PIN -> PinStep(state, viewModel)
@@ -118,51 +115,69 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun DeviceAuthStep(failed: Boolean, autoLock: Boolean, onUnlock: () -> Unit) {
+private fun DeviceAuthStep(state: UnlockState, onUnlock: () -> Unit) {
     LockPage(
         content = {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(24.dp))
             LockArt()
+            Spacer(Modifier.height(8.dp))
             LockHeading(
                 stringResource(R.string.unlock_locked),
-                stringResource(if (failed) R.string.unlock_not_verified else R.string.unlock_locked_body)
-            )
-            Spacer(Modifier.height(28.dp))
-            LockTiles(
-                listOf(
-                    LockPoint(
-                        Icons.Outlined.Shield,
-                        stringResource(R.string.lock_private_title),
-                        stringResource(R.string.lock_private_body)
-                    ),
-                    LockPoint(
-                        Icons.Outlined.Timer,
-                        stringResource(R.string.lock_auto_title),
-                        stringResource(if (autoLock) R.string.lock_auto_body else R.string.lock_auto_off)
-                    ),
-                    LockPoint(
-                        Icons.Outlined.NoPhotography,
-                        stringResource(R.string.lock_screenshots_title),
-                        stringResource(R.string.lock_screenshots_body)
-                    ),
-                    LockPoint(
-                        Icons.Outlined.Compress,
-                        stringResource(R.string.lock_space_title),
-                        stringResource(R.string.lock_space_body)
-                    )
+                stringResource(
+                    if (state.deviceAuthFailed) R.string.unlock_not_verified else R.string.unlock_locked_body
                 )
             )
+            Spacer(Modifier.height(32.dp))
+            LockStatus(protections(state))
             Spacer(Modifier.height(24.dp))
         },
         bottom = {
-            Button(onClick = onUnlock, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(54.dp)) {
-                Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.unlock_action))
+            val label = stringResource(R.string.unlock_action)
+            FilledIconButton(onClick = onUnlock, modifier = Modifier.size(80.dp)) {
+                Icon(Icons.Outlined.Fingerprint, contentDescription = label, modifier = Modifier.size(40.dp))
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.unlock_tap),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
         }
     )
 }
+
+@Composable
+private fun protections(state: UnlockState) = listOf(
+    LockPoint(
+        Icons.Outlined.Shield,
+        stringResource(R.string.lock_private_title),
+        stringResource(R.string.lock_private_value)
+    ),
+    LockPoint(
+        Icons.Outlined.Timer,
+        stringResource(R.string.lock_auto_title),
+        stringResource(
+            when (state.autoLockDelay) {
+                AutoLockDelay.IMMEDIATELY -> R.string.lock_value_instant
+                AutoLockDelay.SECONDS_30 -> R.string.lock_delay_30s
+                AutoLockDelay.MINUTE_1 -> R.string.lock_delay_1m
+                AutoLockDelay.MINUTES_5 -> R.string.lock_delay_5m
+                AutoLockDelay.NEVER -> R.string.lock_value_off
+            }
+        )
+    ),
+    LockPoint(
+        Icons.Outlined.NoPhotography,
+        stringResource(R.string.lock_screenshots_title),
+        stringResource(if (state.allowScreenshots) R.string.lock_value_allowed else R.string.lock_value_blocked)
+    ),
+    LockPoint(
+        Icons.Outlined.Compress,
+        stringResource(R.string.lock_space_title),
+        stringResource(R.string.lock_space_value)
+    )
+)
 
 @Composable
 private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {

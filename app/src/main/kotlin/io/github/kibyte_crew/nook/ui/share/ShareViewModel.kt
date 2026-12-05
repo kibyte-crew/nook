@@ -16,6 +16,8 @@ import io.github.kibyte_crew.nook.data.repository.ImportRepository
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.StagedBatch
+import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.data.security.ExternalFlow
 import io.github.kibyte_crew.nook.data.security.PinManager
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -61,11 +63,17 @@ class ShareViewModel @Inject constructor(
     private val importRepository: ImportRepository,
     private val pinManager: PinManager,
     private val processingRepository: ProcessingRepository,
+    private val appLock: AppLock,
     settings: SettingsRepository,
     private val dispatchers: AppDispatchers
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShareState>(ShareState.Starting)
     val state: StateFlow<ShareState> = _state.asStateFlow()
+
+    /** The permission dialog must not lock Nook. */
+    fun onPermissionAsking() = appLock.beginExternalFlow(ExternalFlow.PERMISSION_REQUEST)
+
+    fun onPermissionAnswered() = appLock.endExternalFlow()
 
     private var job: Job? = null
     private var pendingBatch: String? = null

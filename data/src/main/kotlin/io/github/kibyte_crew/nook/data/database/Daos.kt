@@ -151,10 +151,11 @@ interface ItemDao {
     @Query(
         """
         SELECT * FROM items
-        WHERE processingState = 'PENDING' AND lifecycle = 'ACTIVE' ORDER BY importedAt ASC LIMIT :limit
+        WHERE processingState = 'PENDING' AND lifecycle = 'ACTIVE' AND (:videos OR kind = 'PHOTO')
+        ORDER BY kind ASC, importedAt ASC LIMIT :limit
         """
     )
-    suspend fun getProcessingQueue(limit: Int): List<ItemEntity>
+    suspend fun getProcessingQueue(limit: Int, videos: Boolean = true): List<ItemEntity>
 
     @Query(
         """
@@ -227,6 +228,26 @@ interface ItemDao {
 
     @Query("SELECT id FROM items")
     suspend fun getAllItemIds(): List<String>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM items
+        WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE' AND kind = :kind
+        """
+    )
+    fun observeUnprocessedCountOfKind(kind: String): Flow<Int>
+
+    @Query("SELECT id FROM items WHERE lifecycle = 'TRASHED' AND trashedAt < :before")
+    suspend fun getTrashedBefore(before: Long): List<String>
+
+    /** Queues items again that were added as they were, or left alone last time. */
+    @Query(
+        """
+        UPDATE items SET processingState = 'PENDING', attemptCount = 0, updatedAt = :now
+        WHERE id IN (:ids) AND processingState = 'KEPT_AS_IS' AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL'
+        """
+    )
+    suspend fun requeueForCompression(ids: List<String>, now: Long): Int
 
     @Query("SELECT id FROM items WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE'")
     fun observeUnprocessedIds(): Flow<List<String>>

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.kibyte_crew.nook.data.media.CompressionLevel
 import io.github.kibyte_crew.nook.data.model.ItemKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,10 +32,23 @@ enum class GalleryFilter(val kind: ItemKind?) { ALL(null), PHOTOS(ItemKind.PHOTO
 
 data class GalleryView(val sort: GallerySort = GallerySort.TAKEN, val filter: GalleryFilter = GalleryFilter.ALL)
 
+/** How long Nook can be out of sight before it locks. [millis] null means it doesn't. */
+enum class AutoLockDelay(val millis: Long?) {
+    IMMEDIATELY(0),
+    SECONDS_30(30_000),
+    MINUTE_1(60_000),
+    MINUTES_5(300_000),
+    NEVER(null)
+}
+
 data class NookSettings(
     val defaultSort: GallerySort = GallerySort.TAKEN,
-    /** Lock when Nook is left or the screen turns off. */
-    val autoLock: Boolean = true,
+    /** Counted from leaving Nook or the screen turning off. A new process always starts locked. */
+    val autoLockDelay: AutoLockDelay = AutoLockDelay.IMMEDIATELY,
+    val allowScreenshots: Boolean = false,
+    val compressionLevel: CompressionLevel = CompressionLevel.HIGH,
+    /** Items in Trash longer than this are deleted for good; 0 keeps them. */
+    val trashDays: Int = DEFAULT_TRASH_DAYS,
     val defaultQuality: MediaQuality = MediaQuality.COMPRESSED,
     /** Compression waits until the battery has at least this much, in percent. */
     val compressMinBattery: Int = DEFAULT_COMPRESS_MIN_BATTERY,
@@ -43,8 +57,6 @@ data class NookSettings(
     val updateCheckEnabled: Boolean = true,
     val lastUpdateCheckAt: Long = 0,
     val gridColumns: Int = DEFAULT_GRID_COLUMNS,
-    /** Debug builds only; ignored in release. */
-    val debugAllowScreenshots: Boolean = false,
     /** Debug builds only; ignored in release. */
     val debugSkipPin: Boolean = false,
     val accent: AccentColor = AccentColor.WHITE
@@ -55,6 +67,8 @@ data class NookSettings(
         const val DEFAULT_COMPRESS_MIN_BATTERY = 15
         val COMPRESS_MIN_BATTERY_CHOICES = listOf(0, 15, 30, 50)
         val GRID_COLUMN_RANGE = 3..8
+        const val DEFAULT_TRASH_DAYS = 30
+        val TRASH_DAY_CHOICES = listOf(7, 30, 60, 0)
     }
 }
 
@@ -73,9 +87,13 @@ interface SettingsRepository {
 
     suspend fun setDefaultSort(value: GallerySort)
 
-    suspend fun setAutoLock(value: Boolean)
+    suspend fun setAutoLockDelay(value: AutoLockDelay)
 
-    suspend fun setDebugAllowScreenshots(value: Boolean)
+    suspend fun setAllowScreenshots(value: Boolean)
+
+    suspend fun setCompressionLevel(value: CompressionLevel)
+
+    suspend fun setTrashDays(days: Int)
 
     suspend fun setDebugSkipPin(value: Boolean)
 
@@ -93,7 +111,10 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val UPDATE_CHECK_ENABLED = booleanPreferencesKey("update_check_enabled")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
-        val DEBUG_ALLOW_SCREENSHOTS = booleanPreferencesKey("debug_allow_screenshots")
+        val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
+        val AUTO_LOCK_DELAY = stringPreferencesKey("auto_lock_delay")
+        val COMPRESSION_LEVEL = stringPreferencesKey("compression_level")
+        val TRASH_DAYS = intPreferencesKey("trash_days")
         val DEBUG_SKIP_PIN = booleanPreferencesKey("debug_skip_pin")
         val ACCENT = stringPreferencesKey("accent")
         val GALLERY_SORT = stringPreferencesKey("gallery_sort")
@@ -103,7 +124,13 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     override val settings: Flow<NookSettings> = store.data.map { p ->
         NookSettings(
             defaultSort = GallerySort.entries.firstOrNull { it.name == p[Keys.GALLERY_SORT] } ?: GallerySort.TAKEN,
-            autoLock = p[Keys.AUTO_LOCK] ?: true,
+            autoLockDelay = AutoLockDelay.entries.firstOrNull { it.name == p[Keys.AUTO_LOCK_DELAY] }
+                // Carries over the earlier on/off switch.
+                ?: if (p[Keys.AUTO_LOCK] == false) AutoLockDelay.NEVER else AutoLockDelay.IMMEDIATELY,
+            allowScreenshots = p[Keys.ALLOW_SCREENSHOTS] ?: false,
+            compressionLevel = CompressionLevel.entries.firstOrNull { it.name == p[Keys.COMPRESSION_LEVEL] }
+                ?: CompressionLevel.HIGH,
+            trashDays = p[Keys.TRASH_DAYS] ?: NookSettings.DEFAULT_TRASH_DAYS,
             defaultQuality = MediaQuality.entries.firstOrNull { it.name == p[Keys.DEFAULT_QUALITY] }
                 ?: MediaQuality.COMPRESSED,
             compressMinBattery = p[Keys.COMPRESS_MIN_BATTERY] ?: NookSettings.DEFAULT_COMPRESS_MIN_BATTERY,
@@ -113,7 +140,6 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0,
             gridColumns = (p[Keys.GRID_COLUMNS] ?: NookSettings.DEFAULT_GRID_COLUMNS)
                 .coerceIn(NookSettings.GRID_COLUMN_RANGE),
-            debugAllowScreenshots = p[Keys.DEBUG_ALLOW_SCREENSHOTS] ?: false,
             debugSkipPin = p[Keys.DEBUG_SKIP_PIN] ?: false,
             accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.WHITE
         )
@@ -130,7 +156,11 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     override suspend fun setGridColumns(value: Int) =
         set(Keys.GRID_COLUMNS, value.coerceIn(NookSettings.GRID_COLUMN_RANGE))
 
-    override suspend fun setDebugAllowScreenshots(value: Boolean) = set(Keys.DEBUG_ALLOW_SCREENSHOTS, value)
+    override suspend fun setAllowScreenshots(value: Boolean) = set(Keys.ALLOW_SCREENSHOTS, value)
+
+    override suspend fun setCompressionLevel(value: CompressionLevel) = set(Keys.COMPRESSION_LEVEL, value.name)
+
+    override suspend fun setTrashDays(days: Int) = set(Keys.TRASH_DAYS, days.coerceAtLeast(0))
 
     override suspend fun setDebugSkipPin(value: Boolean) = set(Keys.DEBUG_SKIP_PIN, value)
 
@@ -138,7 +168,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
 
     override suspend fun setDefaultSort(value: GallerySort) = set(Keys.GALLERY_SORT, value.name)
 
-    override suspend fun setAutoLock(value: Boolean) = set(Keys.AUTO_LOCK, value)
+    override suspend fun setAutoLockDelay(value: AutoLockDelay) = set(Keys.AUTO_LOCK_DELAY, value.name)
 
     override suspend fun clear() {
         store.edit { it.clear() }

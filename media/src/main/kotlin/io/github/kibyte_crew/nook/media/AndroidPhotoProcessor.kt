@@ -6,9 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import androidx.exifinterface.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.kibyte_crew.nook.data.media.CompressionLevel
+import io.github.kibyte_crew.nook.data.media.KeptDetail
 import io.github.kibyte_crew.nook.data.media.KeptReason
 import io.github.kibyte_crew.nook.data.media.PhotoProcessor
-import io.github.kibyte_crew.nook.data.media.PhotoResult
+import io.github.kibyte_crew.nook.data.media.ProcessingResult
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -18,26 +20,26 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Turns a photo into an ordinary still WebP (quality 90, full resolution), keeping date, place and
+ * Turns a photo into an ordinary still WebP (full resolution), keeping date, place and
  * camera. WebP holds neither HDR nor motion, so Ultra HDR and motion photos lose both.
  */
 class AndroidPhotoProcessor @Inject constructor(@ApplicationContext private val context: Context) : PhotoProcessor {
-    override fun process(source: File, workDir: File): PhotoResult = try {
+    override fun process(source: File, workDir: File, level: CompressionLevel): ProcessingResult = try {
         val format = PhotoBytes.format(source)
         when {
             // GIF, WebP, RAW and anything unknown.
-            format == PhotoBytes.Format.OTHER -> PhotoResult.Kept(KeptReason.FORMAT)
+            format == PhotoBytes.Format.OTHER -> ProcessingResult.Kept(KeptReason.FORMAT)
             format == PhotoBytes.Format.PNG && PhotoBytes.isAnimatedPng(source) ->
-                PhotoResult.Kept(KeptReason.ANIMATED)
-            else -> convert(source, workDir)
+                ProcessingResult.Kept(KeptReason.ANIMATED)
+            else -> convert(source, workDir, if (level == CompressionLevel.HIGH) HIGH_QUALITY else MEDIUM_QUALITY)
         }
     } catch (_: IOException) {
-        PhotoResult.Kept(KeptReason.UNREADABLE)
+        ProcessingResult.Kept(KeptReason.UNREADABLE)
     } catch (_: OutOfMemoryError) {
-        PhotoResult.Kept(KeptReason.UNREADABLE)
+        ProcessingResult.Kept(KeptReason.UNREADABLE)
     }
 
-    private fun convert(source: File, workDir: File): PhotoResult {
+    private fun convert(source: File, workDir: File, quality: Int): ProcessingResult {
         var animated = false
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(source)) { decoder, info, _ ->
             animated = info.isAnimated
@@ -51,16 +53,17 @@ class AndroidPhotoProcessor @Inject constructor(@ApplicationContext private val 
             }
         }
         try {
-            if (animated) return PhotoResult.Kept(KeptReason.ANIMATED)
+            if (animated) return ProcessingResult.Kept(KeptReason.ANIMATED)
             val output = File(workDir, "photo.webp")
             val encoded = FileOutputStream(output).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, QUALITY, out).also { out.fd.sync() }
+                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out).also { out.fd.sync() }
             }
             return when {
-                !encoded -> PhotoResult.Kept(KeptReason.UNREADABLE)
-                !copyMetadata(source, output) -> PhotoResult.Kept(KeptReason.METADATA)
-                output.length() >= source.length() -> PhotoResult.Kept(KeptReason.NOT_SMALLER)
-                else -> PhotoResult.Replaced(output, "webp", bitmap.width, bitmap.height)
+                !encoded -> ProcessingResult.Kept(KeptReason.UNREADABLE)
+                !copyMetadata(source, output) -> ProcessingResult.Kept(KeptReason.METADATA)
+                output.length() >= source.length() ->
+                    ProcessingResult.Kept(KeptReason.NOT_SMALLER, KeptDetail(resultBytes = output.length()))
+                else -> ProcessingResult.Replaced(output, "webp", bitmap.width, bitmap.height)
             }
         } finally {
             bitmap.recycle()
@@ -93,7 +96,8 @@ class AndroidPhotoProcessor @Inject constructor(@ApplicationContext private val 
     }
 
     private companion object {
-        const val QUALITY = 90
+        const val HIGH_QUALITY = 90
+        const val MEDIUM_QUALITY = 80
         const val MAX_SIDE = 16_383
         const val MEMORY_SHARE = 4
         const val BYTES_PER_PIXEL = 4

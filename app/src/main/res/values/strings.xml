@@ -47,14 +47,10 @@
     <string name="unlock_locked_body">Your photos and videos are waiting.</string>
     <string name="unlock_not_verified">That didn\'t work. Tap Unlock to try again.</string>
     <string name="unlock_pin_body">One more step to open your vault.</string>
-    <string name="lock_space_title">Saves space</string>
-    <string name="lock_space_body">Photos can be compressed.</string>
+    <string name="lock_space_title">Space</string>
     <string name="lock_private_title">Private</string>
-    <string name="lock_private_body">Hidden from other apps.</string>
     <string name="lock_auto_title">Auto-lock</string>
-    <string name="lock_auto_body">Locks when you leave.</string>
-    <string name="lock_screenshots_title">No screenshots</string>
-    <string name="lock_screenshots_body">Screen capture is blocked.</string>
+    <string name="lock_screenshots_title">Screenshots</string>
     <string name="unlock_enter_pin">Enter your PIN</string>
     <string name="unlock_no_screen_lock">Your phone has no screen lock, so Nook is protected only by your PIN.</string>
     <string name="unlock_key_unavailable">Your PIN can\'t be checked on this phone. The secure key is no longer available.</string>
@@ -110,15 +106,12 @@
     <string name="trash_delete_now">Delete permanently</string>
     <string name="trash_delete_title">Delete permanently?</string>
     <string name="trash_delete_confirm">Delete permanently</string>
-    <string name="settings_backup">Backup</string>
     <string name="settings_backup_google">Google Drive backup</string>
-    <string name="settings_coming_later">Coming in a later version</string>
     <string name="settings_storage">Storage</string>
-    <string name="settings_storage_usage">Storage used</string>
     <string name="settings_security">Security</string>
     <string name="settings_change_pin">Change PIN</string>
     <string name="settings_auto_lock">Auto-lock</string>
-    <string name="settings_auto_lock_body">Nook locks when you leave it or the screen turns off.</string>
+    <string name="settings_auto_lock_body">How long after you leave Nook or the screen turns off.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_publisher">Publisher</string>
@@ -129,40 +122,32 @@
     <string name="settings_allow_screenshots">Allow screenshots</string>
     <string name="processing_waiting">Waiting to compress</string>
     <string name="processing_done">Compressed</string>
-    <string name="info_compression">Compression</string>
     <string name="action_close">Close</string>
     <string name="import_choose">Choose files</string>
     <string name="quality_original">Original</string>
     <string name="quality_original_body">Stored exactly as it is.</string>
     <string name="quality_compressed">Compressed</string>
-    <string name="quality_compressed_body">Smaller photos, without HDR or motion. Videos stay as they are.</string>
+    <string name="quality_compressed_body">Smaller files. Photos lose HDR and motion; videos become 1080p without HDR.</string>
     <string name="compression_running">Compressing…</string>
-    <string name="compression_count">%1$d of %2$d photos</string>
+    <string name="compression_count">%1$d of %2$d</string>
     <string name="compression_background">You can close this. Compression carries on in the background.</string>
     <string name="compression_battery_low">Battery is low</string>
-    <string name="compression_battery_body">Your photos are added. Compression starts when the battery reaches %1$d%%.</string>
-    <string name="compression_result" tools:ignore="PluralsCandidate">Compressed %1$d of %2$d photos</string>
+    <string name="compression_battery_body">Your files are added. Compression starts when the battery reaches %1$d%%.</string>
+    <string name="compression_result" tools:ignore="PluralsCandidate">Compressed %1$d of %2$d</string>
     <string name="compression_saved">Saved %1$s</string>
     <plurals name="compression_kept">
-        <item quantity="one">%1$d was kept as it was (no smaller, or not a type that can be compressed)</item>
-        <item quantity="other">%1$d were kept as they were (no smaller, or not a type that can be compressed)</item>
+        <item quantity="one">%1$d was left as it was</item>
+        <item quantity="other">%1$d were left as they were</item>
     </plurals>
     <string name="processing_none">Not compressed</string>
     <string name="processing_percent">%1$d%% smaller</string>
-    <string name="info_original_size">Original size</string>
     <string name="settings_media">Media</string>
     <string name="settings_default_quality">Default media quality</string>
     <string name="settings_default_quality_body">Used when you add photos. You can change it each time.</string>
     <string name="settings_min_battery">Compress when battery is at least</string>
-    <string name="settings_min_battery_body">Below this, photos wait.</string>
+    <string name="settings_min_battery_body">Below this, compression waits.</string>
     <string name="settings_battery_any">Any</string>
     <string name="settings_battery_percent">%1$d%%</string>
-    <string name="settings_saved">Saved by compression</string>
-    <string name="settings_saved_none">Nothing yet</string>
-    <plurals name="settings_saved_detail">
-        <item quantity="one">%1$d photo: %2$s is now %3$s. Saved %4$s (%5$d%%).</item>
-        <item quantity="other">%1$d photos: %2$s is now %3$s. Saved %4$s (%5$d%%).</item>
-    </plurals>
     <string name="sort_by">Sort by</string>
     <string name="sort_taken">Date taken</string>
     <string name="sort_added">Date added</string>
@@ -173,11 +158,107 @@
     <string name="filter_no_photos">No photos</string>
     <string name="filter_no_videos">No videos</string>
     <string name="filter_show_all">Show all</string>
-    <string name="settings_photos_page">Photos page</string>
     <string name="settings_default_sort">Default sort</string>
     <string name="settings_default_sort_body">Newest or largest first. You can change it on the page for the moment.</string>
-    <string name="settings_auto_lock_off">Off. Nook stays unlocked until your phone closes it.</string>
-    <string name="lock_auto_off">Turned off in Settings.</string>
+    <string name="notification_channel_compression">Compression</string>
+    <string name="notification_compressing">Compressing video…</string>
+    <string name="nerds_title">Stats for nerds</string>
+    <string name="nerds_video">Video</string>
+    <string name="nerds_photo">Photo</string>
+    <string name="nerds_not_needed">Already small enough: %1$dp at %2$.1f Mbps. At this size, only videos above %3$.1f Mbps are compressed.</string>
+    <string name="nerds_video_not_smaller">The compressed copy was %1$s, less than 25%% smaller, so it was discarded.</string>
+    <string name="nerds_photo_not_smaller">The compressed copy was %1$s, no smaller, so it was discarded.</string>
+    <string name="nerds_format">This format isn\'t compressed.</string>
+    <string name="nerds_animated">Animated images are left as they are.</string>
+    <string name="nerds_metadata">Its details, such as the date, couldn\'t be carried over.</string>
+    <string name="nerds_unreadable">It couldn\'t be read or converted on this phone.</string>
+    <string name="nerds_unknown">The reason is no longer available.</string>
+    <string name="activity_title">Activity</string>
+    <string name="activity_video">Compressing a video</string>
+    <string name="activity_photo">Compressing photos</string>
+    <string name="activity_waiting">Waiting to compress</string>
+    <string name="activity_waiting_body">It resumes the next time you open Nook.</string>
+    <string name="activity_done">All done</string>
+    <string name="activity_percent">%1$d%% of this video</string>
+    <string name="activity_battery">Starts when the battery reaches %1$d%%.</string>
+    <string name="activity_left">Left to do: %1$s</string>
+    <plurals name="activity_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="activity_videos">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <string name="info_resolution">Resolution</string>
+    <string name="info_megapixels">%1$.1f MP</string>
+    <string name="info_format">Format</string>
+    <string name="info_was">Was %1$s before compression</string>
+    <string name="lock_delay_now">Immediately</string>
+    <string name="lock_delay_30s">30 sec</string>
+    <string name="lock_delay_1m">1 min</string>
+    <string name="lock_delay_5m">5 min</string>
+    <string name="settings_never">Never</string>
+    <string name="settings_allow_screenshots_body">Also allows screen recording, and shows your vault in recent apps.</string>
+    <string name="settings_level">Quality level</string>
+    <string name="settings_level_high_body">Looks closest to the original. Larger files.</string>
+    <string name="settings_level_medium_body">Much smaller files. Fine detail may soften.</string>
+    <string name="level_high">High</string>
+    <string name="level_medium">Medium</string>
+    <string name="settings_trash">Empty Trash after</string>
+    <string name="settings_trash_body">Older items are deleted for good.</string>
+    <plurals name="settings_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="trash_retention_days">
+        <item quantity="one">Items are deleted for good after %1$d day.</item>
+        <item quantity="other">Items are deleted for good after %1$d days.</item>
+    </plurals>
+    <plurals name="trash_purge_title">
+        <item quantity="one">Delete %1$d item now?</item>
+        <item quantity="other">Delete %1$d items now?</item>
+    </plurals>
+    <plurals name="trash_purge_body">
+        <item quantity="one">They have been in Trash for more than %1$d day and will be deleted for good.</item>
+        <item quantity="other">They have been in Trash for more than %1$d days and will be deleted for good.</item>
+    </plurals>
+    <string name="compress_action">Compress</string>
+    <plurals name="compress_title">
+        <item quantity="one">Compress %1$d item?</item>
+        <item quantity="other">Compress %1$d items?</item>
+    </plurals>
+    <string name="compress_body">The smaller copy replaces the one in Nook, and the full-quality file isn\'t kept here. This can\'t be undone. Copies elsewhere, such as your phone\'s gallery, aren\'t touched.</string>
+    <plurals name="compress_skipped">
+        <item quantity="one">%1$d other is already compressed or waiting.</item>
+        <item quantity="other">%1$d others are already compressed or waiting.</item>
+    </plurals>
+    <string name="compress_nothing_title">Nothing to compress</string>
+    <string name="compress_nothing_body">These are already compressed or waiting to be.</string>
+    <string name="unlock_tap">Tap to unlock</string>
+    <string name="lock_private_value">Hidden</string>
+    <string name="lock_value_instant">Instant</string>
+    <string name="lock_value_off">Off</string>
+    <string name="lock_value_allowed">Allowed</string>
+    <string name="lock_value_blocked">Blocked</string>
+    <string name="lock_space_value">Saver</string>
+    <string name="settings_look">Appearance</string>
+    <string name="settings_soon">Soon</string>
+    <string name="settings_vault">Your vault</string>
+    <plurals name="settings_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="settings_saved_summary">
+        <item quantity="one">Saved %1$s (%2$d%%) by compressing %3$d file</item>
+        <item quantity="other">Saved %1$s (%2$d%%) by compressing %3$d files</item>
+    </plurals>
+    <string name="settings_level_note">Used when something is compressed. You can pick another when compressing items already in Nook.</string>
+    <string name="level_high_short">Closest to the original.</string>
+    <string name="level_medium_short">Much smaller files.</string>
+    <string name="notification_compressing_of">Compressing video %1$d of %2$d</string>
+    <string name="compression_hot">Phone is warm</string>
+    <string name="compression_hot_body">Video compression is on hold to let it cool. It resumes when you next open Nook.</string>
     <string name="settings_theme">Accent colour</string>
     <string name="accent_white">White</string>
     <string name="accent_blue">Blue</string>
@@ -264,9 +345,5 @@
     <plurals name="share_unreadable">
         <item quantity="one">%d file couldn\'t be read.</item>
         <item quantity="other">%d files couldn\'t be read.</item>
-    </plurals>
-    <plurals name="settings_usage">
-        <item quantity="one">%1$d item, %2$s on this phone</item>
-        <item quantity="other">%1$d items, %2$s on this phone</item>
     </plurals>
 </resources>

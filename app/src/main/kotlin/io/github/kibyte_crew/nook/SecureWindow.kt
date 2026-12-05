@@ -5,10 +5,10 @@ import android.view.WindowManager
 
 /**
  * FLAG_SECURE blocks screenshots, screen recording and the recent-apps preview.
- * [allowScreenshots] is honoured only in debug builds.
+ * On unless the user has allowed screenshots in Settings.
  */
 fun Activity.applySecureWindow(allowScreenshots: Boolean = false) {
-    if (allowScreenshots && BuildConfig.DEBUG) {
+    if (allowScreenshots) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     } else {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

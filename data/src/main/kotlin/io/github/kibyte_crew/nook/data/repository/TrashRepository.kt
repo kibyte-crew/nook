@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Trash lifecycle: ACTIVE ⇄ TRASHED, then permanent delete. Local only for now: "Delete now"
- * removes local files and leaves a PURGED tombstone. Drive deletion and the 30-day purge job are not built yet.
+ * removes local files and leaves a PURGED tombstone. Drive deletion is not built yet.
  */
 @Singleton
 class TrashRepository @Inject constructor(
@@ -60,16 +60,16 @@ class TrashRepository @Inject constructor(
         count
     }
 
-    companion object {
-        const val RETENTION_DAYS = 30
-        const val RETENTION_MS = RETENTION_DAYS * 24L * 60 * 60 * 1000
+    /** How many items have been in Trash for more than [days]; none if [days] is 0. */
+    suspend fun countExpired(days: Int): Int = expired(days).size
 
-        /** Whole days left before automatic purge, never negative. */
-        fun daysLeft(trashedAt: Long, nowMs: Long): Int {
-            val left = trashedAt + RETENTION_MS - nowMs
-            return if (left <= 0) 0 else ((left + DAY_MS - 1) / DAY_MS).toInt()
-        }
+    /** Deletes those for good. */
+    suspend fun purgeExpired(days: Int): Int = deleteNow(expired(days))
 
-        private const val DAY_MS = 24L * 60 * 60 * 1000
+    private suspend fun expired(days: Int): List<ItemId> =
+        if (days <= 0) emptyList() else itemDao.getTrashedBefore(clock.nowMillis() - days * DAY_MS).map(::ItemId)
+
+    private companion object {
+        const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }

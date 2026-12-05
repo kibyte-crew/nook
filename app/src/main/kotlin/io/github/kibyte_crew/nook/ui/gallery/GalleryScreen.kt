@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -44,6 +45,8 @@ import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
+import io.github.kibyte_crew.nook.ui.compress.CompressSheets
+import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
@@ -79,6 +82,9 @@ fun GalleryScreen(
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val view by viewModel.view.collectAsStateWithLifecycle()
     var sorting by rememberSaveable { mutableStateOf(false) }
+    var showingActivity by rememberSaveable { mutableStateOf(false) }
+    val activity by viewModel.activity.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
     var dialog by rememberSaveable { mutableStateOf(GalleryDialog.NONE) }
@@ -101,6 +107,9 @@ fun GalleryScreen(
 
     LaunchedEffect(selection.active) { onSelectionActive(selection.active) }
     val header = rememberHidingHeader()
+
+    val compress: CompressViewModel = hiltViewModel()
+    CompressSheets(compress)
 
     Scaffold(
         modifier = Modifier.nestedScroll(header.connection),
@@ -142,7 +151,11 @@ fun GalleryScreen(
                 controls = if (picking || selection.active) {
                     null
                 } else {
-                    { ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) }
+                    {
+                        ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) {
+                            if (busy) ActivityButton(activity, onClick = { showingActivity = true })
+                        }
+                    }
                 }
             )
         },
@@ -162,6 +175,10 @@ fun GalleryScreen(
                     listOf(
                         BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
                             dialog = GalleryDialog.PICK_ALBUM
+                        },
+                        BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
+                            compress.ask(selection.ids.toList())
+                            selection.clear()
                         },
                         BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
                             dialog = GalleryDialog.CONFIRM_TRASH
@@ -230,6 +247,9 @@ fun GalleryScreen(
         }
     }
 
+    if (showingActivity) {
+        ActivitySheet(activity, onDismiss = { showingActivity = false })
+    }
     if (sorting) {
         SortSheet(view, viewModel::setView, onDismiss = { sorting = false })
     }

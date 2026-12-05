@@ -11,25 +11,33 @@ import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
+import io.github.kibyte_crew.nook.data.repository.CompressionActivity
 import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
+import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import io.github.kibyte_crew.nook.ui.designsystem.asCells
 import io.github.kibyte_crew.nook.ui.designsystem.groupedByDay
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+
+private const val BUSY_AFTER_MS = 1_500L
 
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
+    processingRepository: ProcessingRepository,
     private val itemRepository: ItemRepository,
     private val albumRepository: AlbumRepository,
     private val trashRepository: TrashRepository,
@@ -41,6 +49,19 @@ class GalleryViewModel @Inject constructor(
     private val picking = savedState.contains("albumId")
 
     private val shownView = if (picking) flowOf(GalleryView()) else galleryView.view
+
+    val activity = processingRepository.observeActivity()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CompressionActivity())
+
+    /** Only for work that takes a moment, so a quick photo doesn't flash the indicator. */
+    val busy = processingRepository.observeActivity()
+        .map { it.pending > 0 }
+        .distinctUntilChanged()
+        .transformLatest {
+            if (it) delay(BUSY_AFTER_MS)
+            emit(it)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val view = shownView
         .stateIn(viewModelScope, SharingStarted.Eagerly, GalleryView())

@@ -91,6 +91,11 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    /** The permission dialog must not lock the vault. */
+    fun onPermissionAsking() = appLock.beginExternalFlow(ExternalFlow.PERMISSION_REQUEST)
+
+    fun onPermissionAnswered() = appLock.endExternalFlow()
+
     /** Items already imported stay in the vault. */
     fun cancel() {
         job?.cancel()

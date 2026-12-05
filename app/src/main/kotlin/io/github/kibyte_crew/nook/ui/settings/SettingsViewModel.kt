@@ -5,24 +5,32 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
+import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
 import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.media.CompressionLevel
 import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.Savings
+import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class ShorterTrash(val days: Int, val count: Int)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     val config: AppConfig,
     private val settings: SettingsRepository,
     private val galleryView: GalleryViewRepository,
+    private val trashRepository: TrashRepository,
     itemRepository: ItemRepository
 ) : ViewModel() {
     val itemCount = itemRepository.observeActiveCount()
@@ -31,7 +39,7 @@ class SettingsViewModel @Inject constructor(
     val mediaBytes = itemRepository.observeLocalMediaBytes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
-    val allowScreenshots = settings.settings.map { it.debugAllowScreenshots }
+    val allowScreenshots = settings.settings.map { it.allowScreenshots }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val skipPin = settings.settings.map { it.debugSkipPin }
@@ -60,8 +68,43 @@ class SettingsViewModel @Inject constructor(
     val defaultSort = settings.settings.map { it.defaultSort }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GallerySort.TAKEN)
 
-    val autoLock = settings.settings.map { it.autoLock }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val autoLockDelay = settings.settings.map { it.autoLockDelay }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutoLockDelay.IMMEDIATELY)
+
+    val compressionLevel = settings.settings.map { it.compressionLevel }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CompressionLevel.HIGH)
+
+    val trashDays = settings.settings.map { it.trashDays }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NookSettings.DEFAULT_TRASH_DAYS)
+
+    private val _shorterTrash = MutableStateFlow<ShorterTrash?>(null)
+
+    /** Set while a shorter period would delete items right away, until the user decides. */
+    val shorterTrash = _shorterTrash.asStateFlow()
+
+    fun setTrashDays(days: Int) {
+        viewModelScope.launch {
+            val count = trashRepository.countExpired(days)
+            if (count > 0) _shorterTrash.value = ShorterTrash(days, count) else settings.setTrashDays(days)
+        }
+    }
+
+    fun confirmShorterTrash() {
+        val choice = _shorterTrash.value ?: return
+        _shorterTrash.value = null
+        viewModelScope.launch {
+            settings.setTrashDays(choice.days)
+            trashRepository.purgeExpired(choice.days)
+        }
+    }
+
+    fun dismissShorterTrash() {
+        _shorterTrash.value = null
+    }
+
+    fun setCompressionLevel(value: CompressionLevel) {
+        viewModelScope.launch { settings.setCompressionLevel(value) }
+    }
 
     fun setDefaultSort(value: GallerySort) {
         viewModelScope.launch {
@@ -71,8 +114,8 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setAutoLock(value: Boolean) {
-        viewModelScope.launch { settings.setAutoLock(value) }
+    fun setAutoLockDelay(value: AutoLockDelay) {
+        viewModelScope.launch { settings.setAutoLockDelay(value) }
     }
 
     fun setAccent(value: AccentColor) {
@@ -84,6 +127,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setAllowScreenshots(value: Boolean) {
-        viewModelScope.launch { settings.setDebugAllowScreenshots(value) }
+        viewModelScope.launch { settings.setAllowScreenshots(value) }
     }
 }

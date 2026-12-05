@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppConfig
+import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
@@ -39,7 +40,8 @@ data class UnlockState(
     val keyUnavailable: Boolean = false,
     val showForgotPin: Boolean = false,
     val notBackedUpCount: Int? = null,
-    val autoLock: Boolean = true
+    val autoLockDelay: AutoLockDelay = AutoLockDelay.IMMEDIATELY,
+    val allowScreenshots: Boolean = false
 )
 
 /** Unlock flow: device auth (biometric or screen lock), then always the Nook PIN. */
@@ -64,7 +66,11 @@ class UnlockViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { refreshLockout() }
-        viewModelScope.launch { settings.settings.collect { s -> _state.update { it.copy(autoLock = s.autoLock) } } }
+        viewModelScope.launch {
+            settings.settings.collect { s ->
+                _state.update { it.copy(autoLockDelay = s.autoLockDelay, allowScreenshots = s.allowScreenshots) }
+            }
+        }
         // This ViewModel outlives an unlock, so every new lock starts again from the first step.
         viewModelScope.launch { appLock.isLocked.collect { locked -> if (locked) restart() } }
     }

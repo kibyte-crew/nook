@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -17,6 +18,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 class BatteryMonitor @Inject constructor(@ApplicationContext private val context: Context) {
     fun current(): Int = context.getSystemService(BatteryManager::class.java)
         .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+    /** Hot enough that heavy work should wait. */
+    fun isOverheating(): Boolean =
+        context.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
     fun observe(): Flow<Int> = callbackFlow {
         val receiver = object : BroadcastReceiver() {

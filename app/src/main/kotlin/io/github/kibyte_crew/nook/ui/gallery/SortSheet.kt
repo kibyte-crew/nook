@@ -37,10 +37,15 @@ import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 
 /** Under the title: what is shown, one tap each, and the order, with a sheet to change it. */
 @Composable
-fun ViewControls(view: GalleryView, onChange: (GalleryView) -> Unit, onPickSort: () -> Unit) {
+fun ViewControls(
+    view: GalleryView,
+    onChange: (GalleryView) -> Unit,
+    onPickSort: () -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
     Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(Modifier.pill().padding(3.dp).selectableGroup()) {
@@ -67,6 +72,7 @@ fun ViewControls(view: GalleryView, onChange: (GalleryView) -> Unit, onPickSort:
             Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(view.sort.label()), style = MaterialTheme.typography.labelLarge)
         }
+        trailing()
     }
 }
 
@@ -82,7 +88,7 @@ private fun Segment(label: String, chosen: Boolean, modifier: Modifier) {
             .background(if (chosen) colors.primary else Color.Transparent)
             .then(modifier)
             .height(34.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         Alignment.Center
     ) {
         Text(

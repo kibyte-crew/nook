@@ -8,7 +8,7 @@ you add exists only on that phone: uninstalling Nook or resetting the phone dele
 ## What works today
 
 - 6-digit PIN with increasing delays after wrong attempts, plus your screen lock or biometrics
-- Auto-lock when you leave the app or the screen turns off; screenshots are blocked
+- Auto-lock when you leave the app or the screen turns off, at once or after a delay you choose; screenshots are blocked unless you allow them
 - Import from the system photo picker or the share sheet, with duplicate detection
 - Photo viewer with zoom, video playback, details
 - Albums and Trash

@@ -32,12 +32,10 @@ class MainActivity : FragmentActivity() {
         applySecureWindow()
         enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DEBUG) {
-            lifecycleScope.launch {
-                repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    settings.settings.map { it.debugAllowScreenshots }.distinctUntilChanged().collect {
-                        applySecureWindow(allowScreenshots = it)
-                    }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settings.settings.map { it.allowScreenshots }.distinctUntilChanged().collect {
+                    applySecureWindow(allowScreenshots = it)
                 }
             }
         }

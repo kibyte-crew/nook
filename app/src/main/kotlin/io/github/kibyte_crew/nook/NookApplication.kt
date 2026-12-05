@@ -52,7 +52,7 @@ class NookApplication :
     override fun onCreate() {
         super.onCreate()
         registerAutoLock()
-        appScope.launch { settings.settings.collect { appLock.autoLock = it.autoLock } }
+        appScope.launch { settings.settings.collect { appLock.lockDelayMs = it.autoLockDelay.millis } }
         // Startup cleanup: stale staging,
         // leftover share-inbox batches and expired share copies.
         val startedAt = clock.nowMillis()
@@ -83,7 +83,11 @@ class NookApplication :
                 private var started = 0
 
                 override fun onActivityStarted(activity: Activity) {
-                    if (started++ == 0) appLock.onAppForegrounded()
+                    if (started++ == 0) {
+                        appLock.onAppForegrounded()
+                        // Videos can only start compressing while Nook is in front.
+                        ProcessingWorker.enqueue(this@NookApplication)
+                    }
                 }
 
                 override fun onActivityStopped(activity: Activity) {
@@ -93,7 +97,8 @@ class NookApplication :
 
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
-                override fun onActivityResumed(activity: Activity) = Unit
+                // Covers a return before the activity stopped, which has no onStart.
+                override fun onActivityResumed(activity: Activity) = appLock.onAppForegrounded()
 
                 override fun onActivityPaused(activity: Activity) = Unit
 

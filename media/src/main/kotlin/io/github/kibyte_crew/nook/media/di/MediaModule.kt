@@ -7,9 +7,11 @@ import dagger.hilt.components.SingletonComponent
 import io.github.kibyte_crew.nook.data.media.MediaMetadataReader
 import io.github.kibyte_crew.nook.data.media.PhotoProcessor
 import io.github.kibyte_crew.nook.data.media.ThumbnailGenerator
+import io.github.kibyte_crew.nook.data.media.VideoProcessor
 import io.github.kibyte_crew.nook.media.AndroidMediaMetadataReader
 import io.github.kibyte_crew.nook.media.AndroidPhotoProcessor
 import io.github.kibyte_crew.nook.media.AndroidThumbnailGenerator
+import io.github.kibyte_crew.nook.media.AndroidVideoProcessor
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -22,4 +24,7 @@ abstract class MediaModule {
 
     @Binds
     abstract fun photoProcessor(impl: AndroidPhotoProcessor): PhotoProcessor
+
+    @Binds
+    abstract fun videoProcessor(impl: AndroidVideoProcessor): VideoProcessor
 }

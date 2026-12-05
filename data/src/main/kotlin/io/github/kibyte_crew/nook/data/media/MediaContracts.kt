@@ -26,17 +26,41 @@ fun interface ThumbnailGenerator {
     fun generate(source: File, kind: ItemKind, output: File): Boolean
 }
 
-/** Why a photo was left exactly as imported. */
-enum class KeptReason { FORMAT, ANIMATED, NOT_SMALLER, METADATA, UNREADABLE }
+/** How hard to compress: HIGH keeps the look closest to the original, MEDIUM saves more. */
+enum class CompressionLevel { HIGH, MEDIUM }
 
-sealed interface PhotoResult {
-    /** [file] should replace the stored photo, under the extension [ext]. */
-    data class Replaced(val file: File, val ext: String, val width: Int, val height: Int) : PhotoResult
+/** Why an item was left exactly as imported. */
+enum class KeptReason { FORMAT, ANIMATED, NOT_NEEDED, NOT_SMALLER, METADATA, UNREADABLE }
 
-    data class Kept(val reason: KeptReason) : PhotoResult
+/** The numbers behind a [KeptReason], where there are any. */
+data class KeptDetail(
+    val width: Int = 0,
+    val height: Int = 0,
+    /** Bits per second of the source, and the rate above which it would have been compressed. */
+    val bitrate: Int = 0,
+    val bitrateLimit: Int = 0,
+    /** Size of the compressed copy that was thrown away. */
+    val resultBytes: Long = 0
+)
+
+sealed interface ProcessingResult {
+    /** [file] should replace the stored one, under the extension [ext]. */
+    data class Replaced(val file: File, val ext: String, val width: Int, val height: Int) : ProcessingResult
+
+    data class Kept(val reason: KeptReason, val detail: KeptDetail = KeptDetail()) : ProcessingResult
 }
 
 /** Implemented in `:media`. Writes only inside [workDir]; never touches [source]. */
 fun interface PhotoProcessor {
-    fun process(source: File, workDir: File): PhotoResult
+    fun process(source: File, workDir: File, level: CompressionLevel): ProcessingResult
+}
+
+/** Implemented in `:media`, with the same rules as [PhotoProcessor]. Cancellable. */
+fun interface VideoProcessor {
+    suspend fun process(
+        source: File,
+        workDir: File,
+        level: CompressionLevel,
+        onProgress: (percent: Int) -> Unit
+    ): ProcessingResult
 }

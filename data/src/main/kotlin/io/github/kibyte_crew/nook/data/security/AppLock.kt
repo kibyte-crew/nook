@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Nook-initiated external flows during which leaving the app must not lock it. */
-enum class ExternalFlow { PHOTO_PICKER, SHARE_SHEET, FOLDER_CHOOSER, DELETE_CONFIRMATION }
+enum class ExternalFlow { PHOTO_PICKER, SHARE_SHEET, FOLDER_CHOOSER, DELETE_CONFIRMATION, PERMISSION_REQUEST }
 
 /**
  * App-lock state machine. Pure logic: Android lifecycle and screen-off callbacks
@@ -18,14 +18,18 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
 
     private data class Exemption(val flow: ExternalFlow, val startedRealtime: Long)
 
-    /** Off means leaving Nook or turning the screen off doesn't lock; a new process still starts locked. */
-    @Volatile var autoLock = true
+    /** How long Nook may be away before locking; null never locks. A new process starts locked anyway. */
+    @Volatile var lockDelayMs: Long? = 0L
+
+    /** When Nook was last left, while a delay is running. */
+    @Volatile private var leftAt: Long? = null
 
     @Volatile private var exemption: Exemption? = null
 
     @Volatile private var leftDuringExemption = false
 
     fun unlock() {
+        leftAt = null
         _isLocked.value = false
     }
 
@@ -33,6 +37,7 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
         _isLocked.value = true
         exemption = null
         leftDuringExemption = false
+        leftAt = null
     }
 
     /** Call right before launching a system picker, share sheet, SAF chooser or delete dialog. */
@@ -54,17 +59,24 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
     /** ACTION_SCREEN_OFF. */
     fun onScreenOff() = onLeave()
 
-    /** ProcessLifecycleOwner ON_START: enforce the 5-minute cap on an exemption used while away. */
+    /** Back in view: lock if the delay, or the 5-minute cap on an exemption, ran out while away. */
     fun onAppForegrounded() {
         if (leftDuringExemption && isExemptionExpired()) lock()
+        val left = leftAt ?: return
+        leftAt = null
+        val delay = lockDelayMs ?: return
+        val away = clock.elapsedRealtime() - left
+        if (away < 0 || away >= delay) lock()
     }
 
     private fun onLeave() {
-        if (!autoLock) return
+        val delay = lockDelayMs ?: return
         if (exemption != null && !isExemptionExpired()) {
             leftDuringExemption = true
-        } else {
+        } else if (delay <= 0) {
             lock()
+        } else if (leftAt == null) {
+            leftAt = clock.elapsedRealtime()
         }
     }
 

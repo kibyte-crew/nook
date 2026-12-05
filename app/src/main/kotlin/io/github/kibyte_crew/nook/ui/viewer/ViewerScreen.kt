@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
@@ -26,10 +23,7 @@ import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -68,13 +62,13 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.size.Size
 import io.github.kibyte_crew.nook.R
-import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
-import io.github.kibyte_crew.nook.data.model.ProcessingState
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
+import io.github.kibyte_crew.nook.ui.compress.CompressSheets
+import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
@@ -115,6 +109,8 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
     var pickAlbum by rememberSaveable { mutableStateOf(false) }
     var newAlbum by rememberSaveable { mutableStateOf(false) }
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val compress: CompressViewModel = hiltViewModel()
+    CompressSheets(compress)
 
     val transitioning = isInTransition()
     val page = pager.settledPage.coerceIn(0, list.lastIndex)
@@ -235,7 +231,18 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
 
     if (showInfo) {
         shownItem?.let { item ->
-            ModalBottomSheet(onDismissRequest = { showInfo = false }) { InfoContent(item) }
+            ItemInfoSheet(
+                item,
+                onDismiss = { showInfo = false },
+                onCompress = if (viewModel.inTrash) {
+                    null
+                } else {
+                    {
+                        showInfo = false
+                        compress.ask(listOf(item.id))
+                    }
+                }
+            )
         }
     }
     if (pickAlbum) {
@@ -322,7 +329,7 @@ private fun ViewerPage(
     onAttachPlayer: (Player) -> Unit,
     onDetachPlayer: (Player) -> Unit
 ) {
-    val file = remember(item?.id) { item?.let(viewModel::mediaFile) }
+    val file = remember(item?.id, item?.mediaExt, item?.mediaSizeBytes) { item?.let(viewModel::mediaFile) }
     val video = item?.kind == ItemKind.VIDEO && file != null
     val imageState = rememberZoomableImageState()
     // The full-resolution viewer is costly to set up. Leaving it out of the first frames lets the
@@ -400,56 +407,4 @@ private fun Thumbnail(viewModel: ViewerViewModel, id: ItemId, modifier: Modifier
             .build()
     }
     AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
-}
-
-@Composable
-private fun InfoContent(item: Item) {
-    val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        @Composable
-        fun row(label: Int, value: String) {
-            ListItem(
-                overlineContent = { Text(stringResource(label)) },
-                headlineContent = { Text(value) },
-                colors = colors
-            )
-        }
-        // The vault's own name. Picker sources only offer meaningless names like "20.png".
-        row(R.string.info_name, "${item.id}.${item.mediaExt}")
-        row(
-            if (item.capturedAt != null) R.string.info_taken else R.string.info_added,
-            Format.dateTime(item.displayTime)
-        )
-        row(R.string.info_size, Format.bytes(item.mediaSizeBytes))
-        // Older items have no recorded original size; unless compressed, it is the current one.
-        val original = item.originalSizeBytes
-            ?: item.mediaSizeBytes.takeIf { item.processingState != ProcessingState.DONE }
-        original?.let { row(R.string.info_original_size, Format.bytes(it)) }
-        row(
-            R.string.info_compression,
-            when (item.processingState) {
-                ProcessingState.PENDING, ProcessingState.PROCESSING -> stringResource(R.string.processing_waiting)
-                ProcessingState.DONE ->
-                    original
-                        ?.let { stringResource(R.string.processing_percent, 100 - item.mediaSizeBytes * 100 / it) }
-                        ?: stringResource(R.string.processing_done)
-                ProcessingState.KEPT_AS_IS -> stringResource(R.string.processing_none)
-            }
-        )
-        row(R.string.info_dimensions, "${item.width} × ${item.height}")
-        item.durationMs?.let { row(R.string.info_duration, Format.duration(it)) }
-        val lat = item.latitude
-        val lon = item.longitude
-        if (lat != null && lon != null) row(R.string.info_location, Format.coordinates(lat, lon))
-        row(
-            R.string.info_backup,
-            stringResource(
-                when (item.backupState) {
-                    BackupState.BACKED_UP -> R.string.backup_done
-                    BackupState.UPLOADING, BackupState.VERIFYING, BackupState.QUEUED -> R.string.backup_uploading
-                    else -> R.string.backup_none
-                }
-            )
-        )
-    }
 }

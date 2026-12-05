@@ -32,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
@@ -56,6 +57,7 @@ fun TrashScreen(
     onOpenItem: (ItemId) -> Unit,
     viewModel: TrashViewModel = hiltViewModel()
 ) {
+    val trashDays by viewModel.trashDays.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
     val selection = rememberSelectionState()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +135,11 @@ fun TrashScreen(
                     contentPadding = PaddingValues(top = top),
                     header = {
                         Text(
-                            stringResource(R.string.trash_retention),
+                            if (trashDays == 0) {
+                                stringResource(R.string.trash_retention)
+                            } else {
+                                pluralStringResource(R.plurals.trash_retention_days, trashDays, trashDays)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(16.dp)
                         )

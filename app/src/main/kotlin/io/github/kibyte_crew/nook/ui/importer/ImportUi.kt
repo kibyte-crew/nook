@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
+import io.github.kibyte_crew.nook.ui.designsystem.AskNotificationPermission
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.CompressionStatus
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
@@ -39,6 +40,12 @@ fun rememberImportLauncher(viewModel: ImportViewModel = hiltViewModel()): () -> 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
+
+    AskNotificationPermission(
+        needed = (state as? ImportUiState.Compressing)?.summary?.queuedVideos == true,
+        onAsking = viewModel::onPermissionAsking,
+        onAnswered = viewModel::onPermissionAnswered
+    )
 
     if (choosing) {
         QualitySheet(
@@ -77,13 +84,14 @@ private fun QualitySheet(initial: MediaQuality, onChoose: (MediaQuality) -> Unit
 @Composable
 private fun CompressionSheet(state: ImportUiState.Compressing, onDismiss: () -> Unit) {
     // Anything skipped or failed during the import itself needs reading.
-    val clean = state.summary.copy(added = 0, addedIds = emptyList(), queuedIds = emptyList()) == ImportSummary()
+    val clean = !state.summary.hasNotes
     BottomSheet(onDismiss) { close ->
         CompressionStatus(state.progress)
         if (!clean) {
             Text(importSummaryText(state.summary), modifier = Modifier.padding(horizontal = 24.dp))
         }
-        if (state.progress.finished && clean) {
+        // Stays open if something wasn't compressed, so the reasons can be read.
+        if (state.progress.finished && clean && state.progress.skipped.isEmpty()) {
             LaunchedEffect(Unit) {
                 delay(CLOSE_AFTER_RESULT_MS)
                 close(onDismiss)
@@ -121,7 +129,7 @@ fun ImportSummarySheet(summary: ImportSummary, onDismiss: () -> Unit) {
 @Composable
 fun importSummaryText(summary: ImportSummary): String = buildList {
     // "0 items added" only matters when there is nothing else to say.
-    val nothingElse = summary.copy(added = 0, addedIds = emptyList(), queuedIds = emptyList()) == ImportSummary()
+    val nothingElse = !summary.hasNotes
     if (summary.added > 0 || nothingElse) {
         add(pluralStringResource(R.plurals.import_added, summary.added, summary.added))
     }

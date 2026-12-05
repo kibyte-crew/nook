@@ -51,9 +51,15 @@ data class ImportSummary(
     val stoppedForSpace: Boolean = false,
     val cancelled: Boolean = false,
     val addedIds: List<ItemId> = emptyList(),
-    /** The added photos waiting to be compressed. */
-    val queuedIds: List<ItemId> = emptyList()
-)
+    /** The added items waiting to be compressed. */
+    val queuedIds: List<ItemId> = emptyList(),
+    val queuedVideos: Boolean = false
+) {
+    /** True when there is something to tell beyond "these were added". */
+    val hasNotes: Boolean
+        get() = copy(added = 0, addedIds = emptyList(), queuedIds = emptyList(), queuedVideos = false) !=
+            ImportSummary()
+}
 
 sealed interface ImportEvent {
     data class Progress(val done: Int, val total: Int) : ImportEvent
@@ -81,7 +87,7 @@ data class StagedBatch(
 )
 
 private sealed interface IngestResult {
-    data class Added(val id: ItemId, val queued: Boolean) : IngestResult
+    data class Added(val id: ItemId, val queued: Boolean, val video: Boolean) : IngestResult
 
     data object Duplicate : IngestResult
 
@@ -89,8 +95,8 @@ private sealed interface IngestResult {
 }
 
 /**
- * Import pipeline. Files are stored as they came; photos added as compressed are then queued
- * for conversion (ProcessingRepository). Videos stay as they are until video compression exists.
+ * Import pipeline. Files are stored as they came; anything added as compressed is then queued
+ * (ProcessingRepository).
  * Imports are single-writer, so the duplicate check plus insert happen under one lock and one
  * DB transaction.
  */
@@ -283,7 +289,11 @@ class ImportRepository @Inject constructor(
                             albumDao.addItems(listOf(AlbumItemEntity(albumId.value, id.value, now)))
                             albumDao.touch(albumId.value, now)
                         }
-                        IngestResult.Added(id, queued = item.processingState == ProcessingState.PENDING)
+                        IngestResult.Added(
+                            id,
+                            queued = item.processingState == ProcessingState.PENDING,
+                            video = item.kind == ItemKind.VIDEO
+                        )
                     }
                 }
                 if (result !is IngestResult.Added) vaultFiles.deleteItemFiles(id, entry.ext, null)
@@ -323,7 +333,7 @@ class ImportRepository @Inject constructor(
         originalExt = null,
         originalSizeBytes = entry.copy.sizeBytes.coerceAtLeast(1),
         originalMd5 = null,
-        processingState = if (entry.kind == ItemKind.PHOTO && quality == MediaQuality.COMPRESSED) {
+        processingState = if (quality == MediaQuality.COMPRESSED) {
             ProcessingState.PENDING
         } else {
             ProcessingState.KEPT_AS_IS
@@ -343,7 +353,11 @@ class ImportRepository @Inject constructor(
     private fun ImportSummary.record(result: IngestResult, added: MutableList<ItemId>): ImportSummary = when (result) {
         is IngestResult.Added -> {
             added += result.id
-            copy(added = this.added + 1, queuedIds = if (result.queued) queuedIds + result.id else queuedIds)
+            copy(
+                added = this.added + 1,
+                queuedIds = if (result.queued) queuedIds + result.id else queuedIds,
+                queuedVideos = queuedVideos || (result.queued && result.video)
+            )
         }
         IngestResult.Duplicate -> copy(alreadyInVault = alreadyInVault + 1)
         IngestResult.InTrash -> copy(inTrash = inTrash + 1)

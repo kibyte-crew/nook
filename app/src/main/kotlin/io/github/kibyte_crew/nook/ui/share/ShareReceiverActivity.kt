@@ -10,7 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.kibyte_crew.nook.applySecureWindow
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
@@ -19,7 +22,9 @@ import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.ui.designsystem.NookTheme
 import io.github.kibyte_crew.nook.ui.designsystem.enableDarkEdgeToEdge
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Share target. Exported, so everything in the intent is untrusted. */
 @AndroidEntryPoint
@@ -34,6 +39,13 @@ class ShareReceiverActivity : FragmentActivity() {
         applySecureWindow()
         enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settings.settings.map { it.allowScreenshots }.distinctUntilChanged().collect {
+                    applySecureWindow(allowScreenshots = it)
+                }
+            }
+        }
         viewModel.start(sharedUris(intent))
         setContent {
             val accent by remember { settings.settings.map { it.accent } }
