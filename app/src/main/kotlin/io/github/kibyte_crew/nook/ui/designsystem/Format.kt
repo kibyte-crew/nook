@@ -37,6 +37,12 @@ object Format {
         return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(date)
     }
 
+    fun month(epochMs: Long): String {
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMyyyy")
+        val date = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
+        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(date)
+    }
+
     fun date(epochMs: Long): String = day(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate())
 
     fun time(epochMs: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMs))

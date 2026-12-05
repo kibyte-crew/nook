@@ -6,7 +6,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Nook-initiated external flows during which leaving the app must not lock it. */
-enum class ExternalFlow { PHOTO_PICKER, SHARE_SHEET, FOLDER_CHOOSER, DELETE_CONFIRMATION, PERMISSION_REQUEST }
+enum class ExternalFlow {
+    PHOTO_PICKER,
+    SHARE_SHEET,
+    FOLDER_CHOOSER,
+    DELETE_CONFIRMATION,
+    PERMISSION_REQUEST,
+    DEVICE_AUTH
+}
 
 /**
  * App-lock state machine. Pure logic: Android lifecycle and screen-off callbacks
@@ -28,12 +35,21 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
 
     @Volatile private var leftDuringExemption = false
 
+    /** False when the user has chosen no lock at all. Locked until the choice is known. */
+    @Volatile private var required = true
+
+    fun setRequired(value: Boolean) {
+        required = value
+        if (!value) unlock()
+    }
+
     fun unlock() {
         leftAt = null
         _isLocked.value = false
     }
 
     fun lock() {
+        if (!required) return
         _isLocked.value = true
         exemption = null
         leftDuringExemption = false
@@ -68,6 +84,9 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
         val away = clock.elapsedRealtime() - left
         if (away < 0 || away >= delay) lock()
     }
+
+    /** True while Nook itself opened the picker or dialog the user is in. */
+    val inExternalFlow: Boolean get() = exemption != null && !isExemptionExpired()
 
     private fun onLeave() {
         val delay = lockDelayMs ?: return

@@ -38,7 +38,8 @@ fun ItemEntity.toModel(): Item = Item(
     lastError = lastError,
     attemptCount = attemptCount,
     nextAttemptAt = nextAttemptAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    favorite = favorite
 )
 
 fun Item.toEntity(): ItemEntity = ItemEntity(
@@ -74,7 +75,8 @@ fun Item.toEntity(): ItemEntity = ItemEntity(
     lastError = lastError,
     attemptCount = attemptCount,
     nextAttemptAt = nextAttemptAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    favorite = favorite
 )
 
 fun AlbumEntity.toModel(): Album = Album(
@@ -83,5 +85,6 @@ fun AlbumEntity.toModel(): Album = Album(
     coverItemId = coverItemId?.let(::ItemId),
     createdAt = createdAt,
     updatedAt = updatedAt,
-    sortOrder = sortOrder
+    sortOrder = sortOrder,
+    locked = locked
 )

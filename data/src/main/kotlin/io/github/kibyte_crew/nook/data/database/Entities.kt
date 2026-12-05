@@ -61,7 +61,10 @@ data class ItemEntity(
     val lastError: String?,
     @ColumnInfo(defaultValue = "0") val attemptCount: Int,
     val nextAttemptAt: Long?,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    /** Belongs to the decoy vault, which the second PIN opens. */
+    @ColumnInfo(defaultValue = "0") val decoy: Boolean = false
 )
 
 @Entity(
@@ -103,7 +106,10 @@ data class AlbumEntity(
     val coverItemId: String?,
     val createdAt: Long,
     val updatedAt: Long,
-    @ColumnInfo(defaultValue = "0") val sortOrder: Int
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int,
+    /** Asks for the phone's lock to open; its items stay out of Pictures. */
+    @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val decoy: Boolean = false
 )
 
 @Entity(

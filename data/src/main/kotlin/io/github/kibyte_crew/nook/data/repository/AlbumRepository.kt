@@ -8,6 +8,7 @@ import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.database.AlbumDao
 import io.github.kibyte_crew.nook.data.database.AlbumEntity
 import io.github.kibyte_crew.nook.data.database.AlbumItemEntity
+import io.github.kibyte_crew.nook.data.database.AlbumSummaryRow
 import io.github.kibyte_crew.nook.data.database.NookDatabase
 import io.github.kibyte_crew.nook.data.database.toModel
 import io.github.kibyte_crew.nook.data.model.Album
@@ -15,41 +16,71 @@ import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.AlbumSummary
 import io.github.kibyte_crew.nook.data.model.GridItem
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @Singleton
 class AlbumRepository @Inject constructor(
     private val db: NookDatabase,
     private val albumDao: AlbumDao,
-    private val clock: Clock
+    private val clock: Clock,
+    private val space: VaultSpace
 ) {
-    fun observeSummaries(): Flow<List<AlbumSummary>> = albumDao.observeSummaries().map { rows ->
-        rows.map { r ->
-            AlbumSummary(
-                album = Album(
-                    AlbumId(r.id),
-                    r.name,
-                    r.coverItemId?.let(::ItemId),
-                    r.createdAt,
-                    r.updatedAt,
-                    r.sortOrder
-                ),
-                itemCount = r.itemCount,
-                previewIds = listOfNotNull(r.recent0, r.recent1, r.recent2, r.recent3).map(::ItemId)
-            )
-        }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeSummaries(): Flow<List<AlbumSummary>> = space.decoy.flatMapLatest { albumDao.observeSummaries(it) }
+        .map { rows -> rows.map(::summary) }
+
+    private fun summary(r: AlbumSummaryRow): AlbumSummary {
+        val recent = listOfNotNull(r.recent0, r.recent1, r.recent2, r.recent3)
+        val cover = r.chosenCover
+        return AlbumSummary(
+            album = Album(
+                AlbumId(r.id),
+                r.name,
+                r.coverItemId?.let(::ItemId),
+                r.createdAt,
+                r.updatedAt,
+                r.sortOrder,
+                r.locked
+            ),
+            itemCount = r.itemCount,
+            // A locked album shows nothing of what is in it.
+            previewIds = if (r.locked) emptyList() else (cover?.let(::listOf) ?: recent).map(::ItemId),
+            chosenCover = cover != null
+        )
     }
 
     fun observeAlbum(id: AlbumId): Flow<Album?> = albumDao.observe(id.value).map { it?.toModel() }
 
-    fun pagedItems(id: AlbumId): Flow<PagingData<GridItem>> =
-        Pager(GRID_PAGING) { albumDao.pagedAlbumItems(id.value) }.flow.map { data -> data.map { it.toModel() } }
+    fun pagedItems(id: AlbumId): Flow<PagingData<GridItem>> = whenOpen(id, PagingData.empty()) {
+        Pager(GRID_PAGING) { albumDao.pagedAlbumItems(id.value) }.flow
+            .map { data -> data.map { it.toModel() } }
+    }
 
-    fun observeItemIds(id: AlbumId): Flow<List<ItemId>> =
+    fun observeItemIds(id: AlbumId): Flow<List<ItemId>> = whenOpen(id, emptyList()) {
         albumDao.observeAlbumItemIds(id.value).map { ids -> ids.map(::ItemId) }
+    }
+
+    /** [closed] instead of the contents while the album is locked and hasn't been opened. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> whenOpen(id: AlbumId, closed: T, contents: () -> Flow<T>): Flow<T> =
+        combine(albumDao.observe(id.value), space.openAlbums) { album, open ->
+            album?.locked == true && id.value !in open
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { shut -> if (shut) flowOf(closed) else contents() }
+
+    suspend fun setCover(id: AlbumId, item: ItemId?) = albumDao.setCover(id.value, item?.value)
+
+    suspend fun setLocked(id: AlbumId, locked: Boolean) = albumDao.setLocked(id.value, locked)
 
     fun observeAlbumsContaining(id: ItemId): Flow<Set<AlbumId>> =
         albumDao.observeAlbumIdsContaining(id.value).map { ids -> ids.mapTo(mutableSetOf(), ::AlbumId) }
@@ -58,7 +89,7 @@ class AlbumRepository @Inject constructor(
         val clean = validateName(name)
         val now = clock.nowMillis()
         val id = AlbumId.random()
-        albumDao.insert(AlbumEntity(id.value, clean, null, now, now, 0))
+        albumDao.insert(AlbumEntity(id.value, clean, null, now, now, 0, decoy = space.decoy.value))
         return id
     }
 

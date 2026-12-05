@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.CompressionProgress
 import io.github.kibyte_crew.nook.data.repository.ContentUriSource
 import io.github.kibyte_crew.nook.data.repository.ImportEvent
@@ -18,13 +19,14 @@ import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.StagedBatch
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.ExternalFlow
-import io.github.kibyte_crew.nook.data.security.PinManager
+import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -49,7 +51,12 @@ sealed interface ShareState {
 
     data class Finished(val summary: ImportSummary) : ShareState
 
-    data class Compressing(val summary: ImportSummary, val progress: CompressionProgress) : ShareState
+    /** [videoStarted]: a video is being compressed, so the work carries on once this closes. */
+    data class Compressing(
+        val summary: ImportSummary,
+        val progress: CompressionProgress,
+        val videoStarted: Boolean
+    ) : ShareState
 }
 
 /**
@@ -61,7 +68,7 @@ sealed interface ShareState {
 class ShareViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val importRepository: ImportRepository,
-    private val pinManager: PinManager,
+    private val lockSetup: LockSetupRepository,
     private val processingRepository: ProcessingRepository,
     private val appLock: AppLock,
     settings: SettingsRepository,
@@ -84,7 +91,7 @@ class ShareViewModel @Inject constructor(
     fun start(uris: List<Uri>) {
         if (job != null) return
         job = viewModelScope.launch {
-            if (!pinManager.isPinSet.first()) {
+            if (!lockSetup.setup.first().onboarded) {
                 _state.value = ShareState.NotSetUp
                 return@launch
             }
@@ -120,8 +127,15 @@ class ShareViewModel @Inject constructor(
             if (summary.queuedIds.isEmpty()) {
                 _state.value = ShareState.Finished(summary)
             } else {
-                processingRepository.observeProgress(summary.queuedIds)
-                    .collect { _state.value = ShareState.Compressing(summary, it) }
+                var videoStarted = false
+                combine(
+                    processingRepository.observeProgress(summary.queuedIds),
+                    processingRepository.observeActivity()
+                ) { progress, activity -> progress to (activity.current == ItemKind.VIDEO) }
+                    .collect { (progress, video) ->
+                        videoStarted = videoStarted || video
+                        _state.value = ShareState.Compressing(summary, progress, videoStarted)
+                    }
             }
         }
     }

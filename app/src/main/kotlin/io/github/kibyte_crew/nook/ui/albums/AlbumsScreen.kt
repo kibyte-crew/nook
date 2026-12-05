@@ -1,7 +1,8 @@
 package io.github.kibyte_crew.nook.ui.albums
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,25 +11,26 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +41,9 @@ import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
+import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
+import io.github.kibyte_crew.nook.ui.designsystem.panel
+import io.github.kibyte_crew.nook.ui.designsystem.pressDown
 import java.io.File
 
 /**
@@ -56,33 +61,39 @@ fun AlbumsScreen(
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val trashedCount by viewModel.trashedCount.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
+    val unlock = rememberAlbumPrompt()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { LargeTitleBar(stringResource(R.string.nav_albums), scrollBehavior) }
+        topBar = { StatusStrip() }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             val list = albums ?: return@Box
             LazyVerticalGrid(
                 columns = GridCells.Fixed(ALBUM_COLUMNS),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalTabBarInset.current),
+                contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp + LocalTabBarInset.current),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
+                item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+                    LargeTitleBar(stringResource(R.string.nav_albums), painted = false)
+                }
                 items(list, key = { it.album.id.value }) { summary ->
                     AlbumTile(
+                        modifier = Modifier.animateItem(),
                         name = summary.album.name,
                         count = summary.itemCount,
-                        icon = Icons.Outlined.PhotoAlbum,
+                        icon = if (summary.album.locked) Icons.Outlined.Lock else Icons.Outlined.PhotoAlbum,
                         covers = summary.previewIds.map(viewModel::thumbnailFile),
-                        onClick = { onOpenAlbum(summary.album.id) }
+                        onClick = {
+                            val id = summary.album.id
+                            if (summary.album.locked) unlock(id) { onOpenAlbum(id) } else onOpenAlbum(id)
+                        }
                     )
                 }
                 // Always there, and never previews what was thrown away.
                 item(key = "trash") {
                     AlbumTile(
+                        modifier = Modifier.animateItem(),
                         name = stringResource(R.string.trash_title),
                         count = trashedCount,
                         icon = Icons.Outlined.Delete,
@@ -110,13 +121,25 @@ fun AlbumsScreen(
 private const val ALBUM_COLUMNS = 3
 
 @Composable
-private fun AlbumTile(name: String, count: Int, icon: ImageVector, covers: List<File>, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)) {
+private fun AlbumTile(
+    name: String,
+    count: Int,
+    icon: ImageVector,
+    covers: List<File>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier
+            .pressDown(interaction)
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(interaction, LocalIndication.current, onClick = onClick)
+    ) {
         Box(
             Modifier
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .panel(RoundedCornerShape(22.dp), MaterialTheme.colorScheme.surfaceVariant),
             Alignment.Center
         ) {
             if (covers.isEmpty()) {

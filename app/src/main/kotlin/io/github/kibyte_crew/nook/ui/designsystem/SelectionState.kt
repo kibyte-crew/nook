@@ -49,6 +49,19 @@ class SelectionState(initial: Set<ItemId> = emptySet()) {
         ids = emptySet()
     }
 
+    /** A drag: [base], what was chosen when it began, with [range] added or taken away. */
+    fun drag(base: Set<ItemId>, range: List<ItemId>, adding: Boolean) {
+        if (!adding) {
+            ids = base - range.toSet()
+            return
+        }
+        val extra = range.filterNot { it in base }
+        val room = MAX_SELECTION - base.size
+        val next = base + extra.take(room)
+        if (extra.size > room && next != ids) onLimit()
+        ids = next
+    }
+
     companion object {
         val Saver: Saver<SelectionState, Any> = listSaver(
             save = { state -> state.ids.map { it.value } },

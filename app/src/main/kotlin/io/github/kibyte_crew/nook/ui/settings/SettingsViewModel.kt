@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
+import io.github.kibyte_crew.nook.data.datastore.AppFont
+import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
+import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
 import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
@@ -15,10 +18,17 @@ import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.Savings
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
+import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.data.security.ExternalFlow
+import io.github.kibyte_crew.nook.data.security.LockSetupRepository
+import io.github.kibyte_crew.nook.data.security.PinManager
+import io.github.kibyte_crew.nook.data.security.VaultSpace
+import io.github.kibyte_crew.nook.ui.designsystem.look
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,9 +41,16 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val galleryView: GalleryViewRepository,
     private val trashRepository: TrashRepository,
+    private val appLock: AppLock,
+    space: VaultSpace,
+    private val pins: PinManager,
+    lockSetup: LockSetupRepository,
     itemRepository: ItemRepository
 ) : ViewModel() {
-    val itemCount = itemRepository.observeActiveCount()
+    val photoCount = itemRepository.observeActiveCount(GalleryFilter.PHOTOS)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val videoCount = itemRepository.observeActiveCount(GalleryFilter.VIDEOS)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val mediaBytes = itemRepository.observeLocalMediaBytes()
@@ -42,11 +59,52 @@ class SettingsViewModel @Inject constructor(
     val allowScreenshots = settings.settings.map { it.allowScreenshots }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val skipPin = settings.settings.map { it.debugSkipPin }
+    val censorThumbnails = settings.settings.map { it.censorThumbnails }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val accent = settings.settings.map { it.accent }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccentColor.WHITE)
+    /** The decoy vault's Settings leave out everything that belongs to the real one. */
+    val decoy = space.decoy
+
+    val secondPin = pins.isDecoySet.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun removeSecondPin() {
+        viewModelScope.launch { pins.clearDecoyPin() }
+    }
+
+    /** Which locks are on; null until known. */
+    val locks = lockSetup.setup.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setDeviceAuthLock(value: Boolean) {
+        viewModelScope.launch {
+            // Turning a lock on must not throw the person out of Settings.
+            appLock.unlock()
+            val s = settings.settings.first()
+            val firstLock = value && locks.value?.required == false
+            settings.setDeviceAuthLock(value)
+            if (firstLock && s.autoLockDelay == AutoLockDelay.NEVER) {
+                settings.setAutoLockDelay(AutoLockDelay.IMMEDIATELY)
+            }
+        }
+    }
+
+    fun onDeviceAuthAsking() = appLock.beginExternalFlow(ExternalFlow.DEVICE_AUTH)
+
+    fun onDeviceAuthAnswered() = appLock.endExternalFlow()
+
+    val look = settings.settings.map { it.look }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NookSettings().look)
+
+    fun setTheme(value: AppTheme) {
+        viewModelScope.launch { settings.setTheme(value) }
+    }
+
+    fun setFont(value: AppFont) {
+        viewModelScope.launch { settings.setFont(value) }
+    }
+
+    fun setGlassTint(value: Float) {
+        viewModelScope.launch { settings.setGlassTint(value) }
+    }
 
     val defaultQuality = settings.settings.map { it.defaultQuality }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaQuality.COMPRESSED)
@@ -122,8 +180,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setAccent(value) }
     }
 
-    fun setSkipPin(value: Boolean) {
-        viewModelScope.launch { settings.setDebugSkipPin(value) }
+    fun setCensorThumbnails(value: Boolean) {
+        viewModelScope.launch { settings.setCensorThumbnails(value) }
     }
 
     fun setAllowScreenshots(value: Boolean) {

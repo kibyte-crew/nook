@@ -1,32 +1,33 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,16 +41,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -69,26 +69,30 @@ import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
-import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
+import io.github.kibyte_crew.nook.ui.designsystem.OnPhotos
 import io.github.kibyte_crew.nook.ui.designsystem.aboveItemTransition
+import io.github.kibyte_crew.nook.ui.designsystem.censoredCacheKey
 import io.github.kibyte_crew.nook.ui.designsystem.isInTransition
 import io.github.kibyte_crew.nook.ui.designsystem.itemTransition
 import io.github.kibyte_crew.nook.ui.designsystem.thumbnailCacheKey
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 
-private val BarColor = Color.Black.copy(alpha = 0.55f)
-private val BottomShade = Color.Black.copy(alpha = 0.75f)
 private const val FRAMES_BEFORE_FULL_IMAGE = 2
 private const val ZOOMED_FRACTION = 0.01f
 
 /** Full-screen photo and video pager. Tap toggles the bars; swipe down closes. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel()) {
+    OnPhotos { Viewer(onBack, viewModel) }
+}
+
+@Composable
+private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
     val ids by viewModel.ids.collectAsStateWithLifecycle()
     // Everything in view was removed (e.g. the last item moved to Trash).
     if (ids?.isEmpty() == true) {
@@ -130,10 +134,15 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
         Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
     }
 
+    val share = rememberShareOut(viewModel)
+
     val swipes = rememberVerticalSwipes()
+    // Sideways there is little height, so the actions move up into the top bar.
+    val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var zoomed by remember { mutableStateOf(false) }
 
     SystemBars(visible = barsVisible)
+    RestoreOrientationOnLeave()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(swipes.detector(enabled = { !zoomed }, onDown = onBack)) {
@@ -161,70 +170,76 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
             }
         }
         Box(Modifier.fillMaxSize().aboveItemTransition()) {
-            if (barsVisible) {
-                TopAppBar(
-                    title = {
-                        shownItem?.let {
-                            Column {
-                                Text(Format.date(it.displayTime), style = MaterialTheme.typography.titleMedium)
-                                Text(Format.time(it.displayTime), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
+            val favorite = shownItem?.favorite == true
+            val actions = if (viewModel.inTrash) {
+                listOf(
+                    BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
+                        viewModel.restore(shownId)
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
-                        }
+                    BarAction(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_now)) {
+                        confirmDelete = true
+                    }
+                )
+            } else {
+                listOf(
+                    BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.viewer_album)) {
+                        pickAlbum = true
+                    },
+                    BarAction(
+                        if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        stringResource(if (favorite) R.string.viewer_favourited else R.string.viewer_favourite)
+                    ) { viewModel.setFavorite(shownId, !favorite) },
+                    BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
+                        confirmTrash = true
+                    }
+                )
+            }
+            // Taking a copy out of Nook is a step further away.
+            val menu = if (viewModel.inTrash) {
+                emptyList()
+            } else {
+                listOf(
+                    BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
+                        shownItem?.let(share)
+                    },
+                    BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
+                        shownItem?.let(::saveToPhone)
+                    }
+                )
+            }
+            AnimatedVisibility(
+                barsVisible,
+                Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(tween(MOTION_MS)) + slideInVertically(tween(MOTION_MS)) { -it },
+                exit = fadeOut(tween(MOTION_MS)) + slideOutVertically(tween(MOTION_MS)) { -it }
+            ) {
+                ViewerTopBar(
+                    title = shownItem?.let { Format.date(it.displayTime) }.orEmpty(),
+                    subtitle = shownItem?.let { Format.time(it.displayTime) }.orEmpty(),
+                    back = {
+                        ViewerButton(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            stringResource(R.string.action_back),
+                            onClick = onBack
+                        )
                     },
                     actions = {
-                        IconButton(onClick = { showInfo = true }) {
-                            Icon(Icons.Outlined.Info, stringResource(R.string.viewer_info))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = BarColor,
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White,
-                        actionIconContentColor = Color.White
-                    )
-                )
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, BottomShade)))
-                        .padding(top = 24.dp)
-                ) {
-                    videoPlayer?.let { VideoControls(it) }
-                    if (viewModel.inTrash) {
-                        ActionBar(
-                            listOf(
-                                BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
-                                    viewModel.restore(shownId)
-                                },
-                                BarAction(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_now)) {
-                                    confirmDelete = true
-                                }
-                            ),
-                            containerColor = Color.Transparent
-                        )
-                    } else {
-                        ActionBar(
-                            listOf(
-                                BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
-                                    pickAlbum = true
-                                },
-                                BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
-                                    shownItem?.let(::saveToPhone)
-                                },
-                                BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
-                                    confirmTrash = true
-                                }
-                            ),
-                            containerColor = Color.Transparent,
-                            showLabels = false
-                        )
+                        val video = shownItem?.kind == ItemKind.VIDEO
+                        // Sideways there is room for these.
+                        if (wide) actions.forEach { ViewerButton(it.icon, it.label, onClick = it.onClick) }
+                        ViewerButton(Icons.Outlined.Info, stringResource(R.string.viewer_info)) { showInfo = true }
+                        // Sideways, loop is already among the video controls.
+                        ViewerMenu(menu, !video, videoPlayer.takeIf { video && !wide })
                     }
-                }
+                )
+            }
+            AnimatedVisibility(
+                barsVisible,
+                Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(MOTION_MS)) + slideInVertically(tween(MOTION_MS)) { it },
+                exit = fadeOut(tween(MOTION_MS)) + slideOutVertically(tween(MOTION_MS)) { it }
+            ) {
+                ViewerBottomBar(actions.takeUnless { wide }) { videoPlayer?.let { VideoControls(it, wide) } }
             }
         }
     }
@@ -302,7 +317,7 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
 
 /** Hides the status and navigation bars along with the viewer's own bars. */
 @Composable
-private fun SystemBars(visible: Boolean) {
+internal fun SystemBars(visible: Boolean) {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
@@ -386,7 +401,11 @@ private fun ViewerPage(
 private fun rememberAspectRatio(id: ItemId, item: Item?): Float {
     val context = LocalContext.current
     val cached = remember(id) {
-        SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(thumbnailCacheKey(id)))?.image
+        val cache = SingletonImageLoader.get(context).memoryCache
+        // Either copy has the right shape.
+        listOf(thumbnailCacheKey(id), censoredCacheKey(id)).firstNotNullOfOrNull {
+            cache?.get(MemoryCache.Key(it))
+        }?.image
     }
     return when {
         cached != null && cached.width > 0 && cached.height > 0 -> cached.width.toFloat() / cached.height

@@ -5,7 +5,10 @@ import android.content.ContextWrapper
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Compress
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -49,7 +55,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
+import io.github.kibyte_crew.nook.navigation.enterScreen
+import io.github.kibyte_crew.nook.navigation.exitScreen
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
 import io.github.kibyte_crew.nook.ui.designsystem.LockArt
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
@@ -59,6 +68,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.PinCard
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
 import io.github.kibyte_crew.nook.ui.designsystem.WarningAmber
+import io.github.kibyte_crew.nook.ui.designsystem.backdrop
 
 /** Full-screen, opaque unlock. */
 @Composable
@@ -76,6 +86,8 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
                     viewModel.onDeviceAuthSucceeded()
+
+                override fun onAuthenticationFailed() = viewModel.onDeviceAuthRejected()
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) =
                     viewModel.onDeviceAuthFailed()
@@ -100,13 +112,20 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
     }
 
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.safeDrawingPadding()) {
-            when (state.step) {
-                UnlockStep.DEVICE_AUTH -> DeviceAuthStep(
-                    state,
-                    onUnlock = ::showPrompt
-                )
-                UnlockStep.PIN -> PinStep(state, viewModel)
+        Box(Modifier.backdrop().safeDrawingPadding()) {
+            AnimatedContent(
+                state.step,
+                transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = false) },
+                label = "step"
+            ) { step ->
+                when (step) {
+                    UnlockStep.LOADING -> Box(Modifier.fillMaxSize())
+                    UnlockStep.DEVICE_AUTH -> DeviceAuthStep(
+                        state,
+                        onUnlock = ::showPrompt
+                    )
+                    UnlockStep.PIN -> PinStep(state, viewModel)
+                }
             }
         }
     }
@@ -133,7 +152,15 @@ private fun DeviceAuthStep(state: UnlockState, onUnlock: () -> Unit) {
         },
         bottom = {
             val label = stringResource(R.string.unlock_action)
-            FilledIconButton(onClick = onUnlock, modifier = Modifier.size(80.dp)) {
+            FilledIconButton(
+                onClick = onUnlock,
+                modifier = Modifier.size(80.dp).background(LocalAccentBrush.current, CircleShape),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.Transparent,
+                    // Not worked out from a see-through container: the accent is painted behind it.
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
                 Icon(Icons.Outlined.Fingerprint, contentDescription = label, modifier = Modifier.size(40.dp))
             }
             Spacer(Modifier.height(10.dp))

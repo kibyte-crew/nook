@@ -34,7 +34,8 @@ data class Item(
     val lastError: String?,
     val attemptCount: Int,
     val nextAttemptAt: Long?,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val favorite: Boolean = false
 ) {
     /** Capture time if known, else import time. Used for sorting and display. */
     val displayTime: Long get() = capturedAt ?: importedAt
@@ -46,7 +47,8 @@ data class Album(
     val coverItemId: ItemId?,
     val createdAt: Long,
     val updatedAt: Long,
-    val sortOrder: Int
+    val sortOrder: Int,
+    val locked: Boolean = false
 )
 
 /** Album list row: album plus derived count and cover (the most recently added item). */
@@ -54,7 +56,9 @@ data class AlbumSummary(
     val album: Album,
     val itemCount: Int,
     /** Up to four items to show on the album tile, newest first. */
-    val previewIds: List<ItemId>
+    val previewIds: List<ItemId>,
+    /** The one preview is a cover the user chose. */
+    val chosenCover: Boolean = false
 )
 
 enum class ThumbPackState { BUILDING, UPLOADED, SUPERSEDED }

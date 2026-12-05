@@ -1,0 +1,130 @@
+package io.github.kibyte_crew.nook.ui.designsystem
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastAny
+import androidx.compose.ui.util.fastForEach
+import io.github.kibyte_crew.nook.data.model.ItemId
+
+/**
+ * Long-press a cell, then drag: everything between where the press began and the finger is chosen,
+ * or let go of again if the drag began on a chosen cell. Near the top and bottom the grid scrolls.
+ *
+ * [idAt] gives the item at a grid position, or null for headings and anything that can't be chosen.
+ */
+@Composable
+internal fun Modifier.dragSelect(state: LazyGridState, selection: SelectionState?, idAt: (Int) -> ItemId?): Modifier {
+    if (selection == null) return this
+    val lookUp by rememberUpdatedState(idAt)
+    val view = LocalView.current
+    val edge = with(LocalDensity.current) { EDGE.toPx() }
+    val drag = remember(state, selection) { Drag(state, selection) }
+    var speed by remember { mutableFloatStateOf(0f) }
+    // Keyed on whether, not how fast, so a moving finger doesn't keep restarting it.
+    val scrolling = speed != 0f
+    LaunchedEffect(scrolling) {
+        while (speed != 0f) {
+            withFrameNanos {}
+            state.scrollBy(speed)
+            drag.reach(lookUp)
+        }
+    }
+    return pointerInput(drag) {
+        awaitEachGesture {
+            // Seen before the cells, so that once the press is a long one they can be left out of it.
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val moved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var done = false
+                while (!done) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    done = event.changes.size > 1 ||
+                        event.changes.fastAny {
+                            !it.pressed || (it.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        }
+                }
+                true
+            }
+            if (moved != null || !drag.start(down.position, lookUp)) return@awaitEachGesture
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            val top = -state.layoutInfo.viewportStartOffset
+            val bottom = size.height - state.layoutInfo.afterContentPadding
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.fastForEach { it.consume() }
+                val at = event.changes.firstOrNull { it.id == down.id }
+                if (at != null && at.pressed) {
+                    drag.pointer = at.position
+                    drag.reach(lookUp)
+                    val above = (top + edge) - at.position.y
+                    val below = at.position.y - (bottom - edge)
+                    speed = when {
+                        above > 0 -> -(above / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
+                        below > 0 -> (below / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
+                        else -> 0f
+                    }
+                }
+            } while (event.changes.fastAny { it.pressed })
+            speed = 0f
+        }
+    }
+}
+
+private class Drag(private val state: LazyGridState, private val selection: SelectionState) {
+    var pointer = Offset.Zero
+    private var anchor = 0
+    private var last = 0
+    private var base = emptySet<ItemId>()
+    private var adding = true
+
+    fun start(at: Offset, idAt: (Int) -> ItemId?): Boolean {
+        pointer = at
+        val index = indexUnder() ?: return false
+        val id = idAt(index) ?: return false
+        anchor = index
+        last = index
+        base = selection.ids
+        adding = id !in base
+        selection.drag(base, listOf(id), adding)
+        return true
+    }
+
+    fun reach(idAt: (Int) -> ItemId?) {
+        val index = indexUnder() ?: return
+        if (index == last) return
+        last = index
+        selection.drag(base, (minOf(anchor, index)..maxOf(anchor, index)).mapNotNull(idAt), adding)
+    }
+
+    private fun indexUnder(): Int? {
+        val info = state.layoutInfo
+        // Item offsets start after the top padding; the pointer starts at the very top.
+        val y = pointer.y + info.viewportStartOffset
+        return info.visibleItemsInfo.firstOrNull {
+            pointer.x >= it.offset.x &&
+                pointer.x < it.offset.x + it.size.width &&
+                y >= it.offset.y &&
+                y < it.offset.y + it.size.height
+        }?.index
+    }
+}
+
+private val EDGE = 72.dp
+private const val SCROLL_PER_FRAME = 0.35f

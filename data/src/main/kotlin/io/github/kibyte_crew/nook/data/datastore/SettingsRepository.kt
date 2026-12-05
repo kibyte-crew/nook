@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -13,8 +14,57 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The highlight colour. The background is always black. */
-enum class AccentColor { WHITE, BLUE, ORANGE, GREEN, PURPLE, PINK, YELLOW }
+/** The typeface. SYSTEM is the phone's; the rest ship with Nook. */
+enum class AppFont { SYSTEM, NUNITO, FIGTREE, DM_SANS, MANROPE, PLUS_JAKARTA }
+
+/** The highlight colour. Each [AppTheme] offers its own set; NEBULA to MINT are gradients. */
+enum class AccentColor { WHITE, BLUE, ORANGE, GREEN, PURPLE, PINK, GRAPHITE, NEBULA, OCEAN, SUNSET, MINT, EMBER, LIME }
+
+/** The look of the app. The first of [accents] is its default. */
+enum class AppTheme(val accents: List<AccentColor>) {
+    DARK(
+        listOf(
+            AccentColor.WHITE,
+            AccentColor.BLUE,
+            AccentColor.ORANGE,
+            AccentColor.GREEN,
+            AccentColor.PURPLE,
+            AccentColor.PINK
+        )
+    ),
+    LIGHT(
+        listOf(
+            AccentColor.GRAPHITE,
+            AccentColor.BLUE,
+            AccentColor.ORANGE,
+            AccentColor.GREEN,
+            AccentColor.PURPLE,
+            AccentColor.PINK
+        )
+    ),
+    AURORA(
+        listOf(
+            AccentColor.NEBULA,
+            AccentColor.OCEAN,
+            AccentColor.SUNSET,
+            AccentColor.MINT,
+            AccentColor.EMBER,
+            AccentColor.LIME
+        )
+    ),
+
+    /** WHITE is dark glass and GRAPHITE light glass; [NookSettings.glassTint] adjusts any of them. */
+    GLASS(
+        listOf(
+            AccentColor.WHITE,
+            AccentColor.GRAPHITE,
+            AccentColor.BLUE,
+            AccentColor.ORANGE,
+            AccentColor.NEBULA,
+            AccentColor.SUNSET
+        )
+    )
+}
 
 /** How newly added photos are stored. */
 enum class MediaQuality {
@@ -28,7 +78,12 @@ enum class MediaQuality {
 /** Order of the photo library, newest or largest first. */
 enum class GallerySort { TAKEN, ADDED, SIZE }
 
-enum class GalleryFilter(val kind: ItemKind?) { ALL(null), PHOTOS(ItemKind.PHOTO), VIDEOS(ItemKind.VIDEO) }
+enum class GalleryFilter(val kind: ItemKind?, val favorites: Boolean = false) {
+    ALL(null),
+    PHOTOS(ItemKind.PHOTO),
+    VIDEOS(ItemKind.VIDEO),
+    FAVOURITES(null, favorites = true)
+}
 
 data class GalleryView(val sort: GallerySort = GallerySort.TAKEN, val filter: GalleryFilter = GalleryFilter.ALL)
 
@@ -46,6 +101,10 @@ data class NookSettings(
     /** Counted from leaving Nook or the screen turning off. A new process always starts locked. */
     val autoLockDelay: AutoLockDelay = AutoLockDelay.IMMEDIATELY,
     val allowScreenshots: Boolean = false,
+    val censorThumbnails: Boolean = false,
+    /** Wrong PINs and fingerprints since the person last saw the count. */
+    val failedUnlocks: Int = 0,
+    val lastFailedUnlockAt: Long = 0,
     val compressionLevel: CompressionLevel = CompressionLevel.HIGH,
     /** Items in Trash longer than this are deleted for good; 0 keeps them. */
     val trashDays: Int = DEFAULT_TRASH_DAYS,
@@ -57,13 +116,21 @@ data class NookSettings(
     val updateCheckEnabled: Boolean = true,
     val lastUpdateCheckAt: Long = 0,
     val gridColumns: Int = DEFAULT_GRID_COLUMNS,
-    /** Debug builds only; ignored in release. */
-    val debugSkipPin: Boolean = false,
-    val accent: AccentColor = AccentColor.WHITE
+    /** The welcome screens have been finished. */
+    val onboarded: Boolean = false,
+    /** Ask for the fingerprint or screen lock to open Nook. The PIN is separate. */
+    val deviceAuthLock: Boolean = false,
+    val theme: AppTheme = AppTheme.DARK,
+    /** The accent chosen for [theme]. */
+    val accent: AccentColor = AccentColor.WHITE,
+    /** For the glass theme: 0 is clear glass, 1 is fully tinted. */
+    val glassTint: Float = DEFAULT_GLASS_TINT,
+    val font: AppFont = AppFont.SYSTEM
 ) {
     companion object {
         const val DEFAULT_REMOTE_CACHE_BYTES = 2_000_000_000L
         const val DEFAULT_GRID_COLUMNS = 4
+        const val DEFAULT_GLASS_TINT = 0.4f
         const val DEFAULT_COMPRESS_MIN_BATTERY = 15
         val COMPRESS_MIN_BATTERY_CHOICES = listOf(0, 15, 30, 50)
         val GRID_COLUMN_RANGE = 3..8
@@ -91,13 +158,36 @@ interface SettingsRepository {
 
     suspend fun setAllowScreenshots(value: Boolean)
 
+    suspend fun setCensorThumbnails(value: Boolean)
+
+    suspend fun recordFailedUnlock(atMs: Long)
+
+    suspend fun clearFailedUnlocks()
+
     suspend fun setCompressionLevel(value: CompressionLevel)
 
     suspend fun setTrashDays(days: Int)
 
-    suspend fun setDebugSkipPin(value: Boolean)
+    suspend fun setDeviceAuthLock(value: Boolean)
 
+    /** Ends onboarding. A fresh install starts with auto-lock off unless a lock was chosen. */
+    suspend fun completeOnboarding(autoLockDelay: AutoLockDelay)
+
+    /**
+     * For an install from before onboarding was recorded: it had a PIN and always asked for the
+     * fingerprint first. Does nothing once onboarded. True if the PIN was being skipped, in which
+     * case the caller removes it, as its owner may not remember it.
+     */
+    suspend fun adoptExistingInstall(): Boolean
+
+    /** Remembered for the current theme only. */
     suspend fun setAccent(value: AccentColor)
+
+    suspend fun setTheme(value: AppTheme)
+
+    suspend fun setGlassTint(value: Float)
+
+    suspend fun setFont(value: AppFont)
 
     suspend fun clear()
 }
@@ -112,11 +202,22 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
+        val CENSOR_THUMBNAILS = booleanPreferencesKey("censor_thumbnails")
+        val FAILED_UNLOCKS = intPreferencesKey("failed_unlocks")
+        val LAST_FAILED_UNLOCK = longPreferencesKey("last_failed_unlock_at")
         val AUTO_LOCK_DELAY = stringPreferencesKey("auto_lock_delay")
         val COMPRESSION_LEVEL = stringPreferencesKey("compression_level")
         val TRASH_DAYS = intPreferencesKey("trash_days")
         val DEBUG_SKIP_PIN = booleanPreferencesKey("debug_skip_pin")
+        val ONBOARDED = booleanPreferencesKey("onboarded")
+        val DEVICE_AUTH_LOCK = booleanPreferencesKey("device_auth_lock")
+        val THEME = stringPreferencesKey("theme")
         val ACCENT = stringPreferencesKey("accent")
+        val ACCENT_LIGHT = stringPreferencesKey("accent_light")
+        val ACCENT_AURORA = stringPreferencesKey("accent_aurora")
+        val ACCENT_GLASS = stringPreferencesKey("accent_glass")
+        val GLASS_TINT = floatPreferencesKey("glass_tint")
+        val FONT = stringPreferencesKey("font")
         val GALLERY_SORT = stringPreferencesKey("gallery_sort")
         val AUTO_LOCK = booleanPreferencesKey("auto_lock")
     }
@@ -128,6 +229,9 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
                 // Carries over the earlier on/off switch.
                 ?: if (p[Keys.AUTO_LOCK] == false) AutoLockDelay.NEVER else AutoLockDelay.IMMEDIATELY,
             allowScreenshots = p[Keys.ALLOW_SCREENSHOTS] ?: false,
+            censorThumbnails = p[Keys.CENSOR_THUMBNAILS] ?: false,
+            failedUnlocks = p[Keys.FAILED_UNLOCKS] ?: 0,
+            lastFailedUnlockAt = p[Keys.LAST_FAILED_UNLOCK] ?: 0,
             compressionLevel = CompressionLevel.entries.firstOrNull { it.name == p[Keys.COMPRESSION_LEVEL] }
                 ?: CompressionLevel.HIGH,
             trashDays = p[Keys.TRASH_DAYS] ?: NookSettings.DEFAULT_TRASH_DAYS,
@@ -140,8 +244,14 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0,
             gridColumns = (p[Keys.GRID_COLUMNS] ?: NookSettings.DEFAULT_GRID_COLUMNS)
                 .coerceIn(NookSettings.GRID_COLUMN_RANGE),
-            debugSkipPin = p[Keys.DEBUG_SKIP_PIN] ?: false,
-            accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.WHITE
+            onboarded = p[Keys.ONBOARDED] ?: false,
+            deviceAuthLock = p[Keys.DEVICE_AUTH_LOCK] ?: false,
+            theme = theme(p),
+            accent = theme(p).let { theme ->
+                theme.accents.firstOrNull { it.name == p[accentKey(theme)] } ?: theme.accents.first()
+            },
+            glassTint = p[Keys.GLASS_TINT] ?: NookSettings.DEFAULT_GLASS_TINT,
+            font = AppFont.entries.firstOrNull { it.name == p[Keys.FONT] } ?: AppFont.SYSTEM
         )
     }.distinctUntilChanged()
 
@@ -158,13 +268,62 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
 
     override suspend fun setAllowScreenshots(value: Boolean) = set(Keys.ALLOW_SCREENSHOTS, value)
 
+    override suspend fun setCensorThumbnails(value: Boolean) = set(Keys.CENSOR_THUMBNAILS, value)
+
+    override suspend fun recordFailedUnlock(atMs: Long) {
+        store.edit {
+            it[Keys.FAILED_UNLOCKS] = (it[Keys.FAILED_UNLOCKS] ?: 0) + 1
+            it[Keys.LAST_FAILED_UNLOCK] = atMs
+        }
+    }
+
+    override suspend fun clearFailedUnlocks() {
+        store.edit { it.remove(Keys.FAILED_UNLOCKS) }
+    }
+
     override suspend fun setCompressionLevel(value: CompressionLevel) = set(Keys.COMPRESSION_LEVEL, value.name)
 
     override suspend fun setTrashDays(days: Int) = set(Keys.TRASH_DAYS, days.coerceAtLeast(0))
 
-    override suspend fun setDebugSkipPin(value: Boolean) = set(Keys.DEBUG_SKIP_PIN, value)
+    override suspend fun setDeviceAuthLock(value: Boolean) = set(Keys.DEVICE_AUTH_LOCK, value)
 
-    override suspend fun setAccent(value: AccentColor) = set(Keys.ACCENT, value.name)
+    override suspend fun completeOnboarding(autoLockDelay: AutoLockDelay) {
+        store.edit {
+            it[Keys.ONBOARDED] = true
+            it[Keys.AUTO_LOCK_DELAY] = autoLockDelay.name
+        }
+    }
+
+    override suspend fun adoptExistingInstall(): Boolean {
+        var skipped = false
+        store.edit {
+            if (it[Keys.ONBOARDED] == true) return@edit
+            it[Keys.ONBOARDED] = true
+            it[Keys.DEVICE_AUTH_LOCK] = true
+            skipped = it[Keys.DEBUG_SKIP_PIN] == true
+            it.remove(Keys.DEBUG_SKIP_PIN)
+        }
+        return skipped
+    }
+
+    override suspend fun setAccent(value: AccentColor) {
+        store.edit { it[accentKey(theme(it))] = value.name }
+    }
+
+    override suspend fun setTheme(value: AppTheme) = set(Keys.THEME, value.name)
+
+    override suspend fun setGlassTint(value: Float) = set(Keys.GLASS_TINT, value.coerceIn(0f, 1f))
+
+    override suspend fun setFont(value: AppFont) = set(Keys.FONT, value.name)
+
+    private fun theme(p: Preferences) = AppTheme.entries.firstOrNull { it.name == p[Keys.THEME] } ?: AppTheme.DARK
+
+    private fun accentKey(theme: AppTheme) = when (theme) {
+        AppTheme.DARK -> Keys.ACCENT
+        AppTheme.LIGHT -> Keys.ACCENT_LIGHT
+        AppTheme.AURORA -> Keys.ACCENT_AURORA
+        AppTheme.GLASS -> Keys.ACCENT_GLASS
+    }
 
     override suspend fun setDefaultSort(value: GallerySort) = set(Keys.GALLERY_SORT, value.name)
 

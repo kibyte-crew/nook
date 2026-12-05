@@ -11,6 +11,7 @@ import io.github.kibyte_crew.nook.data.media.MediaMetadataReader
 import io.github.kibyte_crew.nook.data.media.ThumbnailGenerator
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ProcessingState
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.io.IOException
 import java.io.InputStream
@@ -58,10 +59,11 @@ class ImportRepositoryTest {
 
     private val importer by lazy {
         ImportRepository(
-            db, db.itemDao(), db.albumDao(), files, metadata, thumbnails, clock, TestDispatchers, SilentLogger
+            db, db.itemDao(), db.albumDao(), files, metadata, thumbnails, clock, TestDispatchers, SilentLogger,
+            VaultSpace()
         )
     }
-    private val trash by lazy { TrashRepository(db, db.itemDao(), files, clock, TestDispatchers) }
+    private val trash by lazy { TrashRepository(db, db.itemDao(), files, clock, TestDispatchers, VaultSpace()) }
 
     @After
     fun close() = db.close()
@@ -137,9 +139,9 @@ class ImportRepositoryTest {
     @Test
     fun `shared batch is imported after staging and then removed`() = runTest {
         val batch = importer.stageInbox(listOf(Source("shared"))) { _, _, _ -> }
-        assertEquals(0, db.itemDao().observeActiveCount().first())
+        assertEquals(0, db.itemDao().observeActiveCount(decoy = false).first())
         importer.importInbox(batch, null).last()
-        assertEquals(1, db.itemDao().observeActiveCount().first())
+        assertEquals(1, db.itemDao().observeActiveCount(decoy = false).first())
         assertFalse(files.inboxDir.resolve(batch.batchId).exists())
     }
 
@@ -148,6 +150,6 @@ class ImportRepositoryTest {
         val ids: List<ItemId> = import(Source("a")).addedIds
         trash.trash(ids)
         assertEquals(1, trash.restore(ids))
-        assertEquals(1, db.itemDao().observeActiveCount().first())
+        assertEquals(1, db.itemDao().observeActiveCount(decoy = false).first())
     }
 }

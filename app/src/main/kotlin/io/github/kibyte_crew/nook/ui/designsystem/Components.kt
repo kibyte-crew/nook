@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.datastore.AppTheme
 
 /** Centered empty-state message with an optional action (e.g. "No photos yet" + Import). */
 @Composable
@@ -52,7 +54,9 @@ fun EmptyState(
     onAction: (() -> Unit)? = null
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier
+            .appear()
+            .fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -154,18 +158,23 @@ private fun PinKey(digit: Char, letters: String, enabled: Boolean, onClick: () -
     val scale by animateFloatAsState(if (pressed) PRESSED_KEY_SCALE else 1f, label = "key")
     val colors = MaterialTheme.colorScheme
     val showLetters = LocalDensity.current.fontScale <= MAX_FONT_SCALE_FOR_LETTERS
+    val glassy = LocalAppTheme.current == AppTheme.GLASS
+    val rest = if (glassy) Color.Transparent else colors.surfaceContainerHigh
     Surface(
         onClick = {
             tick()
             onClick()
         },
-        modifier = Modifier.size(KEY_SIZE).graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+        modifier = Modifier
+            .size(KEY_SIZE)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(if (glassy) Modifier.glass(CircleShape) else Modifier),
         enabled = enabled,
         shape = CircleShape,
-        color = if (pressed) colors.primary else colors.surfaceContainerHigh,
+        color = if (pressed) colors.primary else rest,
         contentColor = if (pressed) colors.onPrimary else colors.onSurface,
         interactionSource = interaction
     ) {

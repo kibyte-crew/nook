@@ -1,31 +1,45 @@
 package io.github.kibyte_crew.nook.ui.albums
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -36,15 +50,21 @@ import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
+import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
+import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
-import io.github.kibyte_crew.nook.ui.designsystem.SelectAllToggle
-import io.github.kibyte_crew.nook.ui.designsystem.rememberHidingHeader
+import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
+import io.github.kibyte_crew.nook.ui.designsystem.SheetRow
+import io.github.kibyte_crew.nook.ui.designsystem.glassSource
+import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
+import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 
-private enum class AlbumDialog { NONE, RENAME, DELETE, REMOVE }
+private enum class AlbumDialog { NONE, OPTIONS, RENAME, DELETE, REMOVE }
 
 /** One album. Removing or deleting here never deletes photos. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,79 +73,119 @@ fun AlbumDetailScreen(
     onBack: () -> Unit,
     onOpenItem: (ItemId) -> Unit,
     onAddItems: () -> Unit,
+    onSlideshow: () -> Unit,
     viewModel: AlbumDetailViewModel = hiltViewModel()
 ) {
     val album by viewModel.album.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
+    val shut by viewModel.shut.collectAsStateWithLifecycle()
+    val unlock = rememberAlbumPrompt()
+    val send = rememberSendOut(onStarted = selection::clear)
+    val context = LocalContext.current
+    val coverSet = stringResource(R.string.album_cover_set)
+    // Left Nook and came back: what was chosen is hidden again.
+    LaunchedEffect(shut) { if (shut) selection.clear() }
     var dialog by rememberSaveable { mutableStateOf(AlbumDialog.NONE) }
 
     BackHandler(enabled = selection.active) { selection.clear() }
 
-    val header = rememberHidingHeader()
+    val grid = rememberLazyGridState()
 
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
 
+    // What the floating bars frost under the glass theme.
+    val behind = rememberGlassSource()
+
     Scaffold(
-        modifier = Modifier.nestedScroll(header.connection),
         topBar = {
-            HidingTitleBar(
-                title = if (selection.active) {
-                    pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
-                } else {
-                    album?.name.orEmpty()
-                },
-                header = header,
-                pinned = selection.active,
-                navigationIcon = {
-                    if (selection.active) {
-                        SelectAllToggle(
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                HidingTitleBar(
+                    title = if (selection.active) {
+                        pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
+                    } else {
+                        album?.name.orEmpty()
+                    },
+                    grid = grid.takeIf { items.itemCount > 0 },
+                    selection = if (selection.active) {
+                        SelectionTools(
                             allSelected = selection.isFull(items.itemCount),
+                            onClose = selection::clear,
                             onSelectAll = { viewModel.selectAll(selection::selectAll) },
                             onClear = selection::clear
                         )
                     } else {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                        null
+                    },
+                    navigationIcon = {
+                        if (!selection.active) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                            }
+                        }
+                    },
+                    actions = {
+                        if (!selection.active && !shut) {
+                            IconButton(onClick = onAddItems) {
+                                Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.album_add_items))
+                            }
+                            if (items.itemCount > 0) {
+                                IconButton(onClick = onSlideshow) {
+                                    Icon(Icons.Outlined.Slideshow, stringResource(R.string.slideshow))
+                                }
+                            }
+                            IconButton(onClick = { dialog = AlbumDialog.OPTIONS }) {
+                                Icon(Icons.Outlined.MoreVert, stringResource(R.string.album_options))
+                            }
                         }
                     }
-                },
-                actions = {
-                    if (!selection.active) {
-                        IconButton(onClick = onAddItems) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.album_add_items))
-                        }
-                        IconButton(onClick = { dialog = AlbumDialog.RENAME }) {
-                            Icon(Icons.Outlined.Edit, stringResource(R.string.album_rename))
-                        }
-                        IconButton(onClick = { dialog = AlbumDialog.DELETE }) {
-                            Icon(Icons.Outlined.Delete, stringResource(R.string.album_delete))
-                        }
-                    }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
-            if (selection.active) {
-                ActionBar(
-                    listOf(
-                        BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
-                            compress.ask(selection.ids.toList())
-                            selection.clear()
-                        },
-                        BarAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.album_remove_items)) {
-                            dialog = AlbumDialog.REMOVE
-                        }
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                RisingBar(selection.active) {
+                    ActionBar(
+                        listOfNotNull(
+                            BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
+                                send.share(selection.ids)
+                            },
+                            BarAction(Icons.Outlined.FileDownload, stringResource(R.string.viewer_save)) {
+                                send.save(selection.ids)
+                            },
+                            // A cover is one photo.
+                            BarAction(Icons.Outlined.Wallpaper, stringResource(R.string.album_cover)) {
+                                viewModel.setCover(selection.ids.single())
+                                selection.clear()
+                                Toast.makeText(context.applicationContext, coverSet, Toast.LENGTH_SHORT).show()
+                            }.takeIf { selection.count == 1 },
+                            BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
+                                compress.ask(selection.ids.toList())
+                                selection.clear()
+                            },
+                            BarAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.action_remove)) {
+                                dialog = AlbumDialog.REMOVE
+                            }
+                        )
                     )
-                )
+                }
             }
         }
     ) { padding ->
         val top = padding.calculateTopPadding()
-        Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+        val bottom = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(behind)) {
+            if (shut) {
+                EmptyState(
+                    modifier = Modifier.padding(top = top),
+                    icon = Icons.Outlined.Lock,
+                    message = stringResource(R.string.album_locked),
+                    actionLabel = stringResource(R.string.album_unlock),
+                    onAction = { unlock(viewModel.id) {} }
+                )
+            } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
                     icon = Icons.Outlined.PhotoAlbum,
@@ -138,11 +198,13 @@ fun AlbumDetailScreen(
                     items = items,
                     columns = columns,
                     selection = selection.ids,
+                    state = grid,
                     thumbnailFor = viewModel::thumbnailFile,
                     onClick = { item, _ -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
                     onLongClick = { selection.toggle(it.id) },
+                    dragSelect = selection,
                     onColumnsChange = viewModel::setColumns,
-                    contentPadding = PaddingValues(top = top)
+                    contentPadding = PaddingValues(top = top, bottom = bottom)
                 )
             }
         }
@@ -151,6 +213,24 @@ fun AlbumDetailScreen(
     val close = { dialog = AlbumDialog.NONE }
     when (dialog) {
         AlbumDialog.NONE -> Unit
+        AlbumDialog.OPTIONS -> AlbumOptionsSheet(
+            locked = album?.locked == true,
+            canLock = viewModel.canLock,
+            hasCover = album?.coverItemId != null,
+            onRename = { dialog = AlbumDialog.RENAME },
+            onLock = {
+                close()
+                val lock = album?.locked != true
+                // Asked either way: to prove it works, and to guard taking it off.
+                unlock(viewModel.id) { viewModel.setLocked(lock) }
+            },
+            onResetCover = {
+                close()
+                viewModel.setCover(null)
+            },
+            onDelete = { dialog = AlbumDialog.DELETE },
+            onDismiss = { if (dialog == AlbumDialog.OPTIONS) close() }
+        )
         AlbumDialog.RENAME -> AlbumNameSheet(
             title = stringResource(R.string.album_rename),
             confirmLabel = stringResource(R.string.action_save),
@@ -183,5 +263,32 @@ fun AlbumDetailScreen(
             },
             onDismiss = close
         )
+    }
+}
+
+@Composable
+private fun AlbumOptionsSheet(
+    locked: Boolean,
+    canLock: Boolean,
+    hasCover: Boolean,
+    onRename: () -> Unit,
+    onLock: () -> Unit,
+    onResetCover: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    BottomSheet(onDismiss, stringResource(R.string.album_options)) { close ->
+        SheetRow(Icons.Outlined.Edit, stringResource(R.string.album_rename)) { close(onRename) }
+        if (canLock) {
+            SheetRow(
+                if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                stringResource(if (locked) R.string.album_unlock_remove else R.string.album_lock)
+            ) { close(onLock) }
+        }
+        if (hasCover) {
+            SheetRow(Icons.Outlined.Wallpaper, stringResource(R.string.album_cover_reset)) { close(onResetCover) }
+        }
+        SheetRow(Icons.Outlined.Delete, stringResource(R.string.album_delete), destructive = true) { close(onDelete) }
+        Spacer(Modifier.height(16.dp))
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.rounded.Sync
@@ -24,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -34,6 +31,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.CompressionActivity
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
+import io.github.kibyte_crew.nook.ui.designsystem.gliding
 
 /**
  * Beside the sort control while something is going on in the background. Turns while it is being
@@ -54,8 +52,7 @@ fun ActivityButton(activity: CompressionActivity, onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .pill()
             .clickable(onClick = onClick),
         Alignment.Center
     ) {
@@ -97,7 +94,8 @@ private fun CompressionSection(activity: CompressionActivity) {
     if (activity.pending == 0) return
 
     if (activity.current == ItemKind.VIDEO) {
-        LinearProgressIndicator(progress = { activity.fraction }, modifier = Modifier.fillMaxWidth())
+        val shown = gliding(activity.fraction)
+        LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth())
         Detail(stringResource(R.string.activity_percent, (activity.fraction * 100).toInt()))
     } else if (activity.current == ItemKind.PHOTO) {
         LinearProgressIndicator(Modifier.fillMaxWidth())

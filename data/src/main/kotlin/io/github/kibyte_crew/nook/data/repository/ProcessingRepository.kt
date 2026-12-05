@@ -18,6 +18,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.model.Lifecycle
 import io.github.kibyte_crew.nook.data.model.ProcessingState
 import io.github.kibyte_crew.nook.data.model.Residency
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.InsufficientSpaceException
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.io.File
@@ -26,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -105,7 +108,8 @@ class ProcessingRepository @Inject constructor(
     private val battery: BatteryMonitor,
     private val clock: Clock,
     private val dispatchers: AppDispatchers,
-    private val logger: Logger
+    private val logger: Logger,
+    private val space: VaultSpace
 ) {
     private val lock = Mutex()
 
@@ -121,12 +125,15 @@ class ProcessingRepository @Inject constructor(
     /** Reasons for the explanation on screen; not worth a database column. */
     private val keptReasons = ConcurrentHashMap<String, ProcessingResult.Kept>()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeActivity(): Flow<CompressionActivity> {
-        val queued = combine(
-            itemDao.observeUnprocessedCountOfKind(ItemKind.PHOTO.name),
-            itemDao.observeUnprocessedCountOfKind(ItemKind.VIDEO.name),
-            ::Pair
-        )
+        val queued = space.decoy.flatMapLatest { decoy ->
+            combine(
+                itemDao.observeUnprocessedCountOfKind(ItemKind.PHOTO.name, decoy),
+                itemDao.observeUnprocessedCountOfKind(ItemKind.VIDEO.name, decoy),
+                ::Pair
+            )
+        }
         val conditions = combine(battery.observe(), settings.settings, pausedForHeat) { level, s, hot ->
             s.compressMinBattery.takeIf { level < it } to hot
         }
@@ -233,7 +240,7 @@ class ProcessingRepository @Inject constructor(
                 if (video) {
                     videos = readyForVideo(videos, prepareForVideo)
                     if (videos == false) continue
-                    val queued = itemDao.observeUnprocessedCountOfKind(ItemKind.VIDEO.name).first()
+                    val queued = itemDao.observeUnprocessedCountOfKind(ItemKind.VIDEO.name, null).first()
                     videoPosition.value = videosDone + 1 to videosDone + queued
                 }
                 outcome = process(item)

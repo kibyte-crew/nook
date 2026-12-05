@@ -1,35 +1,43 @@
 package io.github.kibyte_crew.nook.ui.gallery
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,11 +61,18 @@ import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
+import io.github.kibyte_crew.nook.ui.designsystem.LocalCensored
+import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
+import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
+import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
-import io.github.kibyte_crew.nook.ui.designsystem.SelectAllToggle
-import io.github.kibyte_crew.nook.ui.designsystem.rememberHidingHeader
+import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
+import io.github.kibyte_crew.nook.ui.designsystem.glassSource
+import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
+import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -78,7 +93,6 @@ fun GalleryScreen(
     viewModel: GalleryViewModel = hiltViewModel()
 ) {
     val picking = addToAlbumId != null
-    val items = viewModel.items.collectAsLazyPagingItems()
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val view by viewModel.view.collectAsStateWithLifecycle()
     var sorting by rememberSaveable { mutableStateOf(false) }
@@ -106,142 +120,176 @@ fun GalleryScreen(
     }
 
     LaunchedEffect(selection.active) { onSelectionActive(selection.active) }
-    val header = rememberHidingHeader()
+    // The grid on screen; the title follows it.
+    var grid by remember { mutableStateOf<LazyGridState?>(null) }
 
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
+    val send = rememberSendOut(onStarted = selection::clear)
+
+    // What the floating bars frost under the glass theme.
+    val behind = rememberGlassSource()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(header.connection),
         snackbarHost = {
             SnackbarHost(snackbar, Modifier.padding(bottom = if (selection.active) 0.dp else LocalTabBarInset.current))
         },
         topBar = {
-            val total by viewModel.total.collectAsStateWithLifecycle()
-            HidingTitleBar(
-                title = when {
-                    selection.active -> pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
-                    picking -> stringResource(R.string.gallery_pick_title)
-                    else -> stringResource(R.string.gallery_title)
-                },
-                header = header,
-                pinned = selection.active,
-                navigationIcon = {
-                    if (selection.active) {
-                        SelectAllToggle(
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                val total by viewModel.total.collectAsStateWithLifecycle()
+                HidingTitleBar(
+                    title = when {
+                        selection.active -> pluralStringResource(
+                            R.plurals.selected_count,
+                            selection.count,
+                            selection.count
+                        )
+                        picking -> stringResource(R.string.gallery_pick_title)
+                        else -> stringResource(R.string.gallery_title)
+                    },
+                    grid = grid,
+                    selection = if (picking || selection.active) {
+                        SelectionTools(
                             allSelected = selection.isFull(total - alreadyIn.size),
+                            onClose = { if (picking) onDone() else selection.clear() },
                             onSelectAll = selectAll,
                             onClear = selection::clear
                         )
-                    } else if (picking) {
-                        IconButton(onClick = onDone) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
-                        }
-                    }
-                },
-                actions = {
-                    if (picking) {
-                        if (!selection.active) {
-                            IconButton(onClick = selectAll) {
-                                Icon(Icons.Outlined.SelectAll, stringResource(R.string.action_select_all))
+                    } else {
+                        null
+                    },
+                    controls = if (picking || selection.active) {
+                        null
+                    } else {
+                        {
+                            ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) {
+                                CensorButton(LocalCensored.current, viewModel::setCensored)
+                                AnimatedVisibility(
+                                    busy,
+                                    enter = fadeIn() + scaleIn(),
+                                    exit = fadeOut() + scaleOut()
+                                ) { ActivityButton(activity, onClick = { showingActivity = true }) }
                             }
                         }
                     }
-                },
-                controls = if (picking || selection.active) {
-                    null
-                } else {
-                    {
-                        ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) {
-                            if (busy) ActivityButton(activity, onClick = { showingActivity = true })
-                        }
-                    }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
-            if (picking) {
-                ActionBar(
-                    listOf(
-                        BarAction(
-                            Icons.Outlined.Check,
-                            stringResource(R.string.action_add_to_album),
-                            enabled = selection.active
-                        ) { viewModel.addToAlbum(AlbumId(addToAlbumId!!), selection.ids) { onDone() } }
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                if (picking) {
+                    ActionBar(
+                        listOf(
+                            BarAction(
+                                Icons.Outlined.Check,
+                                stringResource(R.string.action_add_to_album),
+                                enabled = selection.active
+                            ) { viewModel.addToAlbum(AlbumId(addToAlbumId!!), selection.ids) { onDone() } }
+                        )
                     )
-                )
-            } else if (selection.active) {
-                ActionBar(
-                    listOf(
-                        BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
-                            dialog = GalleryDialog.PICK_ALBUM
-                        },
-                        BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
-                            compress.ask(selection.ids.toList())
-                            selection.clear()
-                        },
-                        BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
-                            dialog = GalleryDialog.CONFIRM_TRASH
-                        }
-                    )
-                )
+                } else {
+                    RisingBar(selection.active) {
+                        ActionBar(
+                            listOf(
+                                BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.viewer_album)) {
+                                    dialog = GalleryDialog.PICK_ALBUM
+                                },
+                                BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
+                                    send.share(selection.ids)
+                                },
+                                BarAction(Icons.Outlined.FileDownload, stringResource(R.string.viewer_save)) {
+                                    send.save(selection.ids)
+                                },
+                                BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
+                                    compress.ask(selection.ids.toList())
+                                    selection.clear()
+                                },
+                                BarAction(
+                                    Icons.Outlined.Delete,
+                                    stringResource(R.string.action_delete),
+                                    destructive = true
+                                ) {
+                                    dialog = GalleryDialog.CONFIRM_TRASH
+                                }
+                            )
+                        )
+                    }
+                }
             }
         }
     ) { padding ->
-        // With no action bar the grid runs to the bottom edge, behind the floating tab bar.
+        // The grid runs to the bottom edge, behind whichever bar floats there.
         val actionBar = picking || selection.active
-        val bottom = if (actionBar) padding.calculateBottomPadding() else 0.dp
-        val underBar = if (actionBar) 0.dp else LocalTabBarInset.current
+        val underBar = if (actionBar) padding.calculateBottomPadding() else LocalTabBarInset.current
         val top = padding.calculateTopPadding()
-        Box(Modifier.fillMaxSize().padding(bottom = bottom)) {
-            if (items.itemCount == 0 &&
-                items.loadState.refresh is LoadState.NotLoading &&
-                view.filter != GalleryFilter.ALL
-            ) {
-                EmptyState(
-                    modifier = Modifier.padding(top = top),
-                    icon = Icons.Outlined.PhotoLibrary,
-                    message = stringResource(
-                        if (view.filter ==
-                            GalleryFilter.VIDEOS
-                        ) {
-                            R.string.filter_no_videos
-                        } else {
-                            R.string.filter_no_photos
-                        }
-                    ),
-                    actionLabel = stringResource(R.string.filter_show_all),
-                    onAction = { viewModel.setView(view.copy(filter = GalleryFilter.ALL)) }
-                )
-            } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
-                EmptyState(
-                    modifier = Modifier.padding(top = top),
-                    icon = Icons.Outlined.PhotoLibrary,
-                    message = stringResource(R.string.gallery_empty),
-                    actionLabel = openPicker?.let { stringResource(R.string.action_import) },
-                    onAction = openPicker
-                )
-            } else {
-                // A new order or filter starts again from the top.
-                key(view) {
-                    MediaGrid(
-                        items = items,
-                        columns = columns,
-                        selection = selection.ids,
-                        added = alreadyIn,
-                        thumbnailFor = viewModel::thumbnailFile,
-                        onClick = { item, _ ->
-                            if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
-                        },
-                        onLongClick = { selection.toggle(it.id) },
-                        onColumnsChange = viewModel::setColumns,
-                        caption = if (view.sort == GallerySort.SIZE) {
-                            { Format.bytes(it.sizeBytes) }
-                        } else {
-                            null
-                        },
-                        contentPadding = PaddingValues(top = top, bottom = underBar)
-                    )
+        val destination = LocalDestinationScope.current
+        // A new order or filter cross-fades to a whole new grid, which starts from the top.
+        AnimatedContent(
+            view,
+            modifier = Modifier.fillMaxSize().glassSource(behind),
+            transitionSpec = { fadeIn(tween(MOTION_MS)) togetherWith fadeOut(tween(MOTION_MS)) },
+            label = "view"
+        ) { shown ->
+            val items = remember(shown) { viewModel.items(shown) }.collectAsLazyPagingItems()
+            val state = rememberLazyGridState()
+            SideEffect { if (shown == view) grid = state.takeIf { items.itemCount > 0 } }
+            // The grid fading out must not claim the same shared photos as the one fading in.
+            CompositionLocalProvider(LocalDestinationScope provides destination.takeIf { shown == view }) {
+                Box(Modifier.fillMaxSize()) {
+                    if (items.itemCount == 0 &&
+                        items.loadState.refresh is LoadState.NotLoading &&
+                        shown.filter != GalleryFilter.ALL
+                    ) {
+                        EmptyState(
+                            modifier = Modifier.padding(top = top),
+                            icon = Icons.Outlined.PhotoLibrary,
+                            message = stringResource(
+                                when (shown.filter) {
+                                    GalleryFilter.VIDEOS -> R.string.filter_no_videos
+                                    GalleryFilter.FAVOURITES -> R.string.filter_no_favourites
+                                    else -> R.string.filter_no_photos
+                                }
+                            ),
+                            actionLabel = stringResource(R.string.filter_show_all),
+                            onAction = { viewModel.setView(view.copy(filter = GalleryFilter.ALL)) }
+                        )
+                    } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+                        EmptyState(
+                            modifier = Modifier.padding(top = top),
+                            icon = Icons.Outlined.PhotoLibrary,
+                            message = stringResource(R.string.gallery_empty),
+                            actionLabel = openPicker?.let { stringResource(R.string.action_import) },
+                            onAction = openPicker
+                        )
+                    } else {
+                        MediaGrid(
+                            items = items,
+                            columns = columns,
+                            state = state,
+                            selection = selection.ids,
+                            added = alreadyIn,
+                            thumbnailFor = viewModel::thumbnailFile,
+                            onClick = { item, _ ->
+                                if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
+                            },
+                            onLongClick = { selection.toggle(it.id) },
+                            dragSelect = selection,
+                            onColumnsChange = viewModel::setColumns,
+                            caption = if (shown.sort == GallerySort.SIZE) {
+                                { Format.bytes(it.sizeBytes) }
+                            } else {
+                                null
+                            },
+                            scrollLabel = {
+                                when (shown.sort) {
+                                    GallerySort.TAKEN -> Format.month(it.takenAt)
+                                    GallerySort.SIZE -> Format.bytes(it.sizeBytes)
+                                    GallerySort.ADDED -> null
+                                }
+                            },
+                            contentPadding = PaddingValues(top = top, bottom = underBar)
+                        )
+                    }
                 }
             }
         }

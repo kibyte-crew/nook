@@ -4,6 +4,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.database.GridItemRow
 import io.github.kibyte_crew.nook.data.database.ItemDao
 import io.github.kibyte_crew.nook.data.database.toModel
@@ -12,11 +13,14 @@ import io.github.kibyte_crew.nook.data.datastore.GalleryView
 import io.github.kibyte_crew.nook.data.model.GridItem
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /** Ids per query. SQLite before 3.32 (Android 11) allows 999 values, minus the other arguments. */
@@ -30,8 +34,11 @@ data class Savings(val count: Int = 0, val beforeBytes: Long = 0, val afterBytes
 
 internal val GRID_PAGING = PagingConfig(pageSize = 120, prefetchDistance = 120, enablePlaceholders = true)
 
-/** For the gallery: date headings can't be counted into placeholders, which made positions jump. */
-private val GROUPED_PAGING = PagingConfig(pageSize = 120, prefetchDistance = 120, enablePlaceholders = false)
+/**
+ * For the gallery: date headings can't be counted into placeholders, which made positions jump.
+ * Everything after the first page loads in the background, so the scroll pill spans the library.
+ */
+private val GROUPED_PAGING = PagingConfig(pageSize = 300, prefetchDistance = 100_000, enablePlaceholders = false)
 
 internal fun GridItemRow.toModel() = GridItem(
     id = ItemId(id),
@@ -48,27 +55,45 @@ internal fun GridItemRow.toModel() = GridItem(
 @Singleton
 class ItemRepository @Inject constructor(
     private val itemDao: ItemDao,
-    private val vaultFiles: VaultFiles
+    private val vaultFiles: VaultFiles,
+    private val space: VaultSpace,
+    private val clock: Clock
 ) {
-    fun pagedActive(view: GalleryView = GalleryView()): Flow<PagingData<GridItem>> =
-        Pager(GROUPED_PAGING) { itemDao.pagedActive(view.sort.name, view.filter.kind?.name) }
-            .flow.map { data -> data.map { it.toModel() } }
+    /** Follows the open vault, so nothing outlives a change to the other one. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> inSpace(query: (Boolean) -> Flow<T>): Flow<T> = space.decoy.flatMapLatest(query)
 
-    fun observeActiveIds(view: GalleryView = GalleryView()): Flow<List<ItemId>> =
-        itemDao.observeActiveIds(view.sort.name, view.filter.kind?.name).map { ids -> ids.map(::ItemId) }
+    fun pagedActive(view: GalleryView = GalleryView()): Flow<PagingData<GridItem>> = inSpace { decoy ->
+        Pager(GROUPED_PAGING) {
+            itemDao.pagedActive(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
+        }.flow
+    }.map { data -> data.map { it.toModel() } }
 
-    fun observeActiveCount(filter: GalleryFilter): Flow<Int> = itemDao.observeActiveCountOfKind(filter.kind?.name)
+    fun observeActiveIds(view: GalleryView = GalleryView()): Flow<List<ItemId>> = inSpace { decoy ->
+        itemDao.observeActiveIds(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
+    }.map { ids -> ids.map(::ItemId) }
 
-    fun observeActiveCount(): Flow<Int> = itemDao.observeActiveCount()
+    fun observeActiveCount(filter: GalleryFilter): Flow<Int> =
+        inSpace { itemDao.observeActiveCountOfKind(filter.kind?.name, filter.favorites, it) }
+
+    fun observeActiveCount(): Flow<Int> = inSpace { itemDao.observeActiveCount(it) }
+
+    suspend fun setFavorite(id: ItemId, favorite: Boolean) = itemDao.setFavorite(id.value, favorite, clock.nowMillis())
+
+    /** In the order asked for; ids that no longer exist are left out. */
+    suspend fun getItems(ids: Collection<ItemId>): List<Item> {
+        val found = ids.map { it.value }.chunked(QUERY_CHUNK).flatMap { itemDao.getAll(it) }.associateBy { it.id }
+        return ids.mapNotNull { found[it.value]?.toModel() }
+    }
 
     fun observeItem(id: ItemId): Flow<Item?> = itemDao.observe(id.value).map { it?.toModel() }
 
-    fun observeLocalMediaBytes(): Flow<Long> = itemDao.observeLocalMediaBytes()
+    fun observeLocalMediaBytes(): Flow<Long> = inSpace { itemDao.observeLocalMediaBytes(it) }
 
     fun observeSavings(): Flow<Savings> =
-        itemDao.observeSavings().map { Savings(it.count, it.beforeBytes, it.afterBytes) }
+        inSpace { itemDao.observeSavings(it) }.map { Savings(it.count, it.beforeBytes, it.afterBytes) }
 
-    fun observePendingBackupCount(): Flow<Int> = itemDao.observePendingBackupCount()
+    fun observePendingBackupCount(): Flow<Int> = inSpace { itemDao.observePendingBackupCount(it) }
 
     suspend fun countNotBackedUp(): Int = itemDao.countNotBackedUp()
 

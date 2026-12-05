@@ -67,3 +67,6 @@ fun isInTransition(): Boolean {
 
 /** Memory-cache key for a grid thumbnail, so the viewer can show it on its very first frame. */
 fun thumbnailCacheKey(id: ItemId): String = "thumb-${id.value}"
+
+/** Kept apart, so a clear copy is never shown where a censored one belongs. */
+fun censoredCacheKey(id: ItemId): String = "censored-${id.value}"

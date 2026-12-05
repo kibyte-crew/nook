@@ -6,9 +6,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object WelcomeRoute
 
-@Serializable data object NewOrRestoreRoute
-
-@Serializable data object SetPinRoute
+/** [task] is a PinTask name. */
+@Serializable data class PinRoute(val task: String)
 
 @Serializable data object GalleryRoute
 
@@ -25,3 +24,5 @@ import kotlinx.serialization.Serializable
 
 /** [albumId] null = all items; otherwise swipe within that album. [trashed] swipes within Trash. */
 @Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null, val trashed: Boolean = false)
+
+@Serializable data class SlideshowRoute(val albumId: String)

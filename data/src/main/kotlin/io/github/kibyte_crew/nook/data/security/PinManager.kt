@@ -3,6 +3,7 @@ package io.github.kibyte_crew.nook.data.security
 import android.util.Base64
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.common.Clock
+import io.github.kibyte_crew.nook.data.datastore.LockState
 import io.github.kibyte_crew.nook.data.datastore.LockStateStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -13,6 +14,9 @@ import kotlinx.coroutines.withContext
 
 sealed interface PinCheck {
     data object Correct : PinCheck
+
+    /** The second PIN, which opens the decoy vault. */
+    data object Decoy : PinCheck
 
     /** Wrong PIN; [lockoutMs] is the delay now imposed (0 while free attempts remain). */
     data class Wrong(val failedAttempts: Int, val lockoutMs: Long) : PinCheck
@@ -47,7 +51,11 @@ class PinManager(
 
     val isPinSet: Flow<Boolean> = store.state.map { it.isPinSet }.distinctUntilChanged()
 
-    suspend fun setPin(pin: String) {
+    val isDecoySet: Flow<Boolean> = store.state.map { it.isDecoySet }.distinctUntilChanged()
+
+    /** False, and nothing changes, if it is the same as the second PIN. */
+    suspend fun setPin(pin: String): Boolean {
+        if (matches(pin, store.current().decoyRecord())) return false
         val record = withContext(dispatchers.default) { hasher.create(pin) }
         mutex.withLock {
             store.update {
@@ -60,7 +68,46 @@ class PinManager(
                 )
             }
         }
+        return true
     }
+
+    /** The second PIN. False, and nothing changes, if it is the same as the first. */
+    suspend fun setDecoyPin(pin: String): Boolean {
+        if (matches(pin, store.current().pinRecord())) return false
+        val record = withContext(dispatchers.default) { hasher.create(pin) }
+        mutex.withLock {
+            store.update {
+                it.copy(
+                    decoySalt = base64.encode(record.salt),
+                    decoyIterations = record.iterations,
+                    decoyMac = base64.encode(record.mac)
+                )
+            }
+        }
+        return true
+    }
+
+    suspend fun clearDecoyPin() {
+        mutex.withLock { store.update { it.copy(decoySalt = null, decoyIterations = 0, decoyMac = null) } }
+    }
+
+    private fun LockState.pinRecord(): PinRecord? =
+        if (isPinSet) PinRecord(base64.decode(pinSalt!!), pinIterations, base64.decode(pinMac!!)) else null
+
+    private fun LockState.decoyRecord(): PinRecord? =
+        if (isDecoySet) PinRecord(base64.decode(decoySalt!!), decoyIterations, base64.decode(decoyMac!!)) else null
+
+    private suspend fun matches(pin: String, record: PinRecord?): Boolean = record != null &&
+        withContext(dispatchers.default) {
+            try {
+                hasher.verify(pin, record)
+            } catch (_: PinKeyUnavailableException) {
+                false
+            }
+        }
+
+    /** Removes the PIN along with its failed attempts. */
+    suspend fun clearPin() = mutex.withLock { store.clear() }
 
     suspend fun lockoutRemainingMs(): Long = LockoutPolicy.remainingMs(store.current().lockout, clock)
 
@@ -72,15 +119,20 @@ class PinManager(
         val remaining = LockoutPolicy.remainingMs(state.lockout, clock)
         if (remaining > 0) return@withLock PinCheck.LockedOut(remaining)
 
-        val record = PinRecord(base64.decode(state.pinSalt!!), state.pinIterations, base64.decode(state.pinMac!!))
+        var decoy = false
         val correct = try {
-            withContext(dispatchers.default) { hasher.verify(pin, record) }
+            withContext(dispatchers.default) {
+                val first = hasher.verify(pin, state.pinRecord()!!)
+                // Checked either way, so both PINs take as long.
+                decoy = state.decoyRecord()?.let { hasher.verify(pin, it) } == true
+                first
+            }
         } catch (_: PinKeyUnavailableException) {
             return@withLock PinCheck.KeyUnavailable
         }
-        if (correct) {
+        if (correct || decoy) {
             store.update { it.copy(failedAttempts = 0, lockout = null) }
-            PinCheck.Correct
+            if (correct) PinCheck.Correct else PinCheck.Decoy
         } else {
             val failures = state.failedAttempts + 1
             val delay = LockoutPolicy.delayAfterFailures(failures)

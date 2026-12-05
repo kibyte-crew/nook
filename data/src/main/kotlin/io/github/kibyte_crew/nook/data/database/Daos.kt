@@ -8,6 +8,14 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** Not in any locked album. */
+private const val UNLOCKED_ONLY = """NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+    WHERE li.itemId = items.id AND la.locked = 1)"""
+
+/** Not in a locked album, other than those opened this time. */
+private const val NOT_HIDDEN = """NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+    WHERE li.itemId = items.id AND la.locked = 1 AND la.id NOT IN (:open))"""
+
 /** Thin row used by grids: only what a thumbnail cell needs (no SELECT * in hot paths). */
 data class GridItemRow(
     val id: String,
@@ -28,6 +36,9 @@ data class AlbumSummaryRow(
     val updatedAt: Long,
     val sortOrder: Int,
     val coverItemId: String?,
+    val locked: Boolean,
+    /** The chosen cover, if it is still in the album. */
+    val chosenCover: String?,
     val itemCount: Int,
     /** The four most recently added active items, newest first. */
     val recent0: String?,
@@ -60,50 +71,71 @@ interface ItemDao {
         SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,
           CASE :sort WHEN 'ADDED' THEN importedAt ELSE COALESCE(capturedAt, importedAt) END AS takenAt
         FROM items
-        WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)
+        WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
+          AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
         ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
           ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun pagedActive(sort: String, kind: String?): PagingSource<Int, GridItemRow>
+    fun pagedActive(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): PagingSource<Int, GridItemRow>
 
     /** Ordered ids for the viewer pager; same order as [pagedActive]. */
     @Query(
         """
         SELECT id FROM items
-        WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)
+        WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
+          AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
         ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
           ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun observeActiveIds(sort: String, kind: String?): Flow<List<String>>
+    fun observeActiveIds(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): Flow<List<String>>
 
-    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)")
-    fun observeActiveCountOfKind(kind: String?): Flow<Int>
+    @Query(
+        """
+        SELECT COUNT(*) FROM items
+        WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
+          AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
+        """
+    )
+    fun observeActiveCountOfKind(kind: String?, favorites: Boolean, decoy: Boolean): Flow<Int>
 
     @Query(
         """
         SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,
           COALESCE(capturedAt, importedAt) AS takenAt FROM items
-        WHERE lifecycle = 'TRASHED'
+        WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN
         ORDER BY trashedAt DESC
         """
     )
-    fun pagedTrashed(): PagingSource<Int, GridItemRow>
+    fun pagedTrashed(decoy: Boolean, open: List<String>): PagingSource<Int, GridItemRow>
 
     /** Same order as [pagedTrashed]. */
-    @Query("SELECT id FROM items WHERE lifecycle = 'TRASHED' ORDER BY trashedAt DESC")
-    fun observeTrashedIds(): Flow<List<String>>
+    @Query(
+        """
+        SELECT id FROM items WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN
+        ORDER BY trashedAt DESC
+        """
+    )
+    fun observeTrashedIds(decoy: Boolean, open: List<String>): Flow<List<String>>
 
-    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'TRASHED'")
-    fun observeTrashedCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN")
+    fun observeTrashedCount(decoy: Boolean, open: List<String>): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'ACTIVE'")
-    fun observeActiveCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND $UNLOCKED_ONLY")
+    fun observeActiveCount(decoy: Boolean): Flow<Int>
 
     /** The duplicate check ignores PURGED tombstones. */
-    @Query("SELECT id, lifecycle FROM items WHERE sourceSha256 = :sha256 AND lifecycle != 'PURGED' LIMIT 1")
-    suspend fun findLiveBySha256(sha256: String): LifecycleMatch?
+    @Query(
+        """
+        SELECT id, lifecycle FROM items
+        WHERE sourceSha256 = :sha256 AND lifecycle != 'PURGED' AND decoy = :decoy LIMIT 1
+        """
+    )
+    suspend fun findLiveBySha256(sha256: String, decoy: Boolean): LifecycleMatch?
+
+    @Query("UPDATE items SET favorite = :favorite, updatedAt = :now WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean, now: Long)
 
     @Query(
         """
@@ -220,10 +252,16 @@ interface ItemDao {
     )
     suspend fun getFreeUpSpaceCandidates(): List<ItemEntity>
 
-    @Query("SELECT COUNT(*) FROM items WHERE backupState != 'BACKED_UP' AND lifecycle = 'ACTIVE'")
-    fun observePendingBackupCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM items WHERE backupState != 'BACKED_UP' AND lifecycle = 'ACTIVE' AND decoy = :decoy")
+    fun observePendingBackupCount(decoy: Boolean): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM items WHERE backupState != 'BACKED_UP' AND lifecycle IN ('ACTIVE', 'TRASHED')")
+    /** The main vault only: asked from the lock screen. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM items
+        WHERE backupState != 'BACKED_UP' AND lifecycle IN ('ACTIVE', 'TRASHED') AND decoy = 0
+        """
+    )
     suspend fun countNotBackedUp(): Int
 
     @Query("SELECT id FROM items")
@@ -233,12 +271,18 @@ interface ItemDao {
         """
         SELECT COUNT(*) FROM items
         WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE' AND kind = :kind
+          AND (:decoy IS NULL OR decoy = :decoy)
         """
     )
-    fun observeUnprocessedCountOfKind(kind: String): Flow<Int>
+    fun observeUnprocessedCountOfKind(kind: String, decoy: Boolean?): Flow<Int>
 
-    @Query("SELECT id FROM items WHERE lifecycle = 'TRASHED' AND trashedAt < :before")
-    suspend fun getTrashedBefore(before: Long): List<String>
+    @Query(
+        """
+        SELECT id FROM items
+        WHERE lifecycle = 'TRASHED' AND trashedAt < :before AND (:decoy IS NULL OR decoy = :decoy)
+        """
+    )
+    suspend fun getTrashedBefore(before: Long, decoy: Boolean?): List<String>
 
     /** Queues items again that were added as they were, or left alone last time. */
     @Query(
@@ -258,20 +302,20 @@ interface ItemDao {
         SELECT COUNT(*) AS count, COALESCE(SUM(originalSizeBytes), 0) AS beforeBytes,
           COALESCE(SUM(mediaSizeBytes), 0) AS afterBytes FROM items
         WHERE processingState = 'DONE' AND hasKeptOriginal = 0 AND originalSizeBytes IS NOT NULL
-          AND lifecycle IN ('ACTIVE', 'TRASHED')
+          AND lifecycle IN ('ACTIVE', 'TRASHED') AND decoy = :decoy
         """
     )
-    fun observeSavings(): Flow<SavingsRow>
+    fun observeSavings(decoy: Boolean): Flow<SavingsRow>
 
     @Query(
         """
         SELECT COALESCE(SUM(mediaSizeBytes + CASE WHEN hasKeptOriginal THEN originalSizeBytes ELSE 0 END), 0)
         FROM items
         WHERE residency = 'LOCAL_FULL'
-          AND lifecycle IN ('ACTIVE', 'TRASHED')
+          AND lifecycle IN ('ACTIVE', 'TRASHED') AND decoy = :decoy
         """
     )
-    fun observeLocalMediaBytes(): Flow<Long>
+    fun observeLocalMediaBytes(decoy: Boolean): Flow<Long>
 }
 
 @Dao
@@ -296,26 +340,41 @@ interface AlbumDao {
      */
     @Query(
         """
-        SELECT a.id, a.name, a.createdAt, a.updatedAt, a.sortOrder, a.coverItemId,
-          (SELECT COUNT(*) FROM album_items ai JOIN items i ON i.id = ai.itemId
-             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE') AS itemCount,
+        SELECT a.id, a.name, a.createdAt, a.updatedAt, a.sortOrder, a.coverItemId, a.locked,
           (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
-             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             WHERE ai.albumId = a.id AND ai.itemId = a.coverItemId AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)) AS chosenCover,
+          (SELECT COUNT(*) FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)) AS itemCount,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 0) AS recent0,
           (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
-             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 1) AS recent1,
           (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
-             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 2) AS recent2,
           (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
-             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != a.id)
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 3) AS recent3
         FROM albums a
+        WHERE a.decoy = :decoy
         ORDER BY a.updatedAt DESC
         """
     )
-    fun observeSummaries(): Flow<List<AlbumSummaryRow>>
+    fun observeSummaries(decoy: Boolean): Flow<List<AlbumSummaryRow>>
+
+    @Query("UPDATE albums SET coverItemId = :itemId WHERE id = :id")
+    suspend fun setCover(id: String, itemId: String?)
+
+    @Query("UPDATE albums SET locked = :locked WHERE id = :id")
+    suspend fun setLocked(id: String, locked: Boolean)
 
     /** Insert ignores pairs that already exist (no duplicate additions). */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -330,6 +389,8 @@ interface AlbumDao {
           COALESCE(i.capturedAt, i.importedAt) AS takenAt
         FROM items i JOIN album_items ai ON i.id = ai.itemId
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
+        AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
         ORDER BY ai.addedAt DESC
         """
     )
@@ -339,6 +400,8 @@ interface AlbumDao {
         """
         SELECT i.id FROM items i JOIN album_items ai ON i.id = ai.itemId
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
+        AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
+            WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
         ORDER BY ai.addedAt DESC
         """
     )

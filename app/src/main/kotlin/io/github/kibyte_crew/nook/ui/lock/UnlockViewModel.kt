@@ -6,27 +6,30 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.kibyte_crew.nook.data.common.AppConfig
+import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.data.security.LockSetup
+import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import io.github.kibyte_crew.nook.data.security.LockoutPolicy
 import io.github.kibyte_crew.nook.data.security.PinCheck
 import io.github.kibyte_crew.nook.data.security.PinHasher
 import io.github.kibyte_crew.nook.data.security.PinManager
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class UnlockStep { DEVICE_AUTH, PIN }
+/** LOADING until it is known which locks are on. */
+enum class UnlockStep { LOADING, DEVICE_AUTH, PIN }
 
 data class UnlockState(
     val step: UnlockStep,
@@ -44,23 +47,26 @@ data class UnlockState(
     val allowScreenshots: Boolean = false
 )
 
-/** Unlock flow: device auth (biometric or screen lock), then always the Nook PIN. */
+/** Unlock flow: the fingerprint or screen lock and then the PIN, whichever of them are on. */
 @HiltViewModel
 class UnlockViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val pinManager: PinManager,
     private val appLock: AppLock,
     private val itemRepository: ItemRepository,
-    private val config: AppConfig,
-    private val settings: SettingsRepository
+    private val lockSetup: LockSetupRepository,
+    private val settings: SettingsRepository,
+    private val space: VaultSpace,
+    private val clock: Clock
 ) : ViewModel() {
-    private val deviceSecure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
 
-    // No screen lock: skip step 1 and warn that the phone itself is unprotected.
     private val _state = MutableStateFlow(
-        UnlockState(step = if (deviceSecure) UnlockStep.DEVICE_AUTH else UnlockStep.PIN, deviceSecure = deviceSecure)
+        UnlockState(step = UnlockStep.LOADING, deviceSecure = keyguard.isDeviceSecure)
     )
     val state: StateFlow<UnlockState> = _state.asStateFlow()
+
+    private var setup: LockSetup? = null
 
     private var countdown: Job? = null
 
@@ -71,28 +77,49 @@ class UnlockViewModel @Inject constructor(
                 _state.update { it.copy(autoLockDelay = s.autoLockDelay, allowScreenshots = s.allowScreenshots) }
             }
         }
+        viewModelScope.launch {
+            lockSetup.setup.collect {
+                setup = it
+                restart()
+            }
+        }
         // This ViewModel outlives an unlock, so every new lock starts again from the first step.
         viewModelScope.launch { appLock.isLocked.collect { locked -> if (locked) restart() } }
     }
 
     /** Back to the first step: a passed fingerprint check never carries over to a later visit. */
-    fun restart() = _state.update {
-        if (it.step == UnlockStep.PIN && it.deviceSecure) {
-            it.copy(step = UnlockStep.DEVICE_AUTH, entered = "", deviceAuthFailed = false)
-        } else {
-            it.copy(entered = "")
+    fun restart() {
+        val current = setup ?: return
+        val secure = keyguard.isDeviceSecure
+        // Without a screen lock there is nothing to ask for; only the PIN can protect.
+        val step = when {
+            current.deviceAuth && secure -> UnlockStep.DEVICE_AUTH
+            current.pin -> UnlockStep.PIN
+            else -> null
         }
+        if (step == null) {
+            if (current.onboarded) open(decoy = false)
+            return
+        }
+        _state.update { it.copy(step = step, deviceSecure = secure, entered = "", deviceAuthFailed = false) }
     }
 
     fun onDeviceAuthSucceeded() {
-        viewModelScope.launch {
-            // A testing shortcut. Release builds never read the setting.
-            if (config.isDebug && settings.settings.first().debugSkipPin) {
-                appLock.unlock()
-            } else {
-                _state.update { it.copy(step = UnlockStep.PIN, deviceAuthFailed = false) }
-            }
+        if (setup?.pin == true) {
+            _state.update { it.copy(step = UnlockStep.PIN, deviceAuthFailed = false) }
+        } else {
+            open(decoy = false)
         }
+    }
+
+    /** A finger or face that wasn't recognised; cancelling is not an attempt. */
+    fun onDeviceAuthRejected() {
+        viewModelScope.launch { settings.recordFailedUnlock(clock.nowMillis()) }
+    }
+
+    private fun open(decoy: Boolean) {
+        space.enter(decoy)
+        appLock.unlock()
     }
 
     fun onDeviceAuthFailed() = _state.update { it.copy(deviceAuthFailed = true) }
@@ -121,11 +148,12 @@ class UnlockViewModel @Inject constructor(
         _state.update { it.copy(verifying = true) }
         viewModelScope.launch {
             when (val result = pinManager.verify(pin)) {
-                PinCheck.Correct -> {
+                PinCheck.Correct, PinCheck.Decoy -> {
                     _state.update { it.copy(entered = "", verifying = false, wrongAttempts = 0) }
-                    appLock.unlock()
+                    open(decoy = result == PinCheck.Decoy)
                 }
                 is PinCheck.Wrong -> {
+                    settings.recordFailedUnlock(clock.nowMillis())
                     _state.update {
                         it.copy(
                             entered = "",

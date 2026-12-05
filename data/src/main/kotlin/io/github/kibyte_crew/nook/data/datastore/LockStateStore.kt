@@ -19,9 +19,14 @@ data class LockState(
     val pinIterations: Int = 0,
     val pinMac: String? = null,
     val failedAttempts: Int = 0,
-    val lockout: StoredLockout? = null
+    val lockout: StoredLockout? = null,
+    val decoySalt: String? = null,
+    val decoyIterations: Int = 0,
+    val decoyMac: String? = null
 ) {
     val isPinSet: Boolean get() = pinSalt != null && pinMac != null && pinIterations > 0
+
+    val isDecoySet: Boolean get() = decoySalt != null && decoyMac != null && decoyIterations > 0
 }
 
 /** One lockout window, measured on both clocks. */

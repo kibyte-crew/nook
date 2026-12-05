@@ -1,5 +1,6 @@
 package io.github.kibyte_crew.nook.ui.designsystem
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -153,8 +154,9 @@ fun CompressionStatus(progress: CompressionProgress) {
 
             else -> {
                 Headline(stringResource(R.string.compression_running))
+                val shown = gliding((progress.done + progress.currentFraction) / progress.total)
                 LinearProgressIndicator(
-                    progress = { (progress.done + progress.currentFraction) / progress.total },
+                    progress = { shown },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Detail(stringResource(R.string.compression_count, progress.done, progress.total))
@@ -172,12 +174,13 @@ private fun StatsForNerds(skipped: List<SkippedItem>) {
         Text(stringResource(R.string.nerds_title))
         Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
     }
-    if (!open) return
-    Column(
-        Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        skipped.forEach { SkippedCard(it) }
+    AnimatedVisibility(open) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            skipped.forEach { SkippedCard(it) }
+        }
     }
 }
 

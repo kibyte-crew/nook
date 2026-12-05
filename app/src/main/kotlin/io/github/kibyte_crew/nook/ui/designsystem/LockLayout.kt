@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,7 +85,7 @@ fun LockCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
         modifier
             .widthIn(max = 420.dp)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
+            .panel(RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainer)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content
@@ -135,7 +134,7 @@ fun LockStatus(points: List<LockPoint>) {
         Modifier
             .widthIn(max = 420.dp)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
+            .panel(RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 6.dp, vertical = 16.dp)
     ) {
         points.forEach { point ->

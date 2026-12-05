@@ -22,6 +22,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.model.Lifecycle
 import io.github.kibyte_crew.nook.data.model.ProcessingState
 import io.github.kibyte_crew.nook.data.model.Residency
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.CopyResult
 import io.github.kibyte_crew.nook.data.storage.InsufficientSpaceException
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
@@ -110,7 +111,8 @@ class ImportRepository @Inject constructor(
     private val thumbnailGenerator: ThumbnailGenerator,
     private val clock: Clock,
     private val dispatchers: AppDispatchers,
-    private val logger: Logger
+    private val logger: Logger,
+    private val space: VaultSpace
 ) {
     private val writeLock = Mutex()
 
@@ -122,6 +124,8 @@ class ImportRepository @Inject constructor(
     ): Flow<ImportEvent> = flow {
         var summary = ImportSummary()
         val added = mutableListOf<ItemId>()
+        // The vault that was open when this started.
+        val decoy = space.decoy.value
         for ((index, source) in sources.withIndex()) {
             if (!currentCoroutineContext().isActive) {
                 summary = summary.copy(cancelled = true)
@@ -153,7 +157,7 @@ class ImportRepository @Inject constructor(
                         sourceUri = source.uriString,
                         sourceDeletable = source.sourceDeletable
                     )
-                    summary = summary.record(ingest(entry, albumId, quality), added)
+                    summary = summary.record(ingest(entry, albumId, quality, decoy), added)
                 } catch (e: InsufficientSpaceException) {
                     summary = summary.copy(stoppedForSpace = true)
                     break
@@ -240,7 +244,7 @@ class ImportRepository @Inject constructor(
                     break
                 }
                 summary = try {
-                    summary.record(ingest(entry, albumId, quality), added)
+                    summary.record(ingest(entry, albumId, quality, decoy = false), added)
                 } catch (e: IOException) {
                     logger.w(TAG, "Import of one shared item failed", e)
                     summary.copy(failed = summary.failed + 1)
@@ -258,11 +262,12 @@ class ImportRepository @Inject constructor(
     private suspend fun ingest(
         entry: StagedEntry,
         albumId: AlbumId?,
-        quality: MediaQuality
+        quality: MediaQuality,
+        decoy: Boolean
     ): IngestResult = writeLock.withLock {
         val id = entry.itemId
         try {
-            duplicateOf(entry.copy.sha256)?.let { return@withLock it }
+            duplicateOf(entry.copy.sha256, decoy)?.let { return@withLock it }
 
             val meta = runCatching { metadataReader.read(entry.copy.file, entry.kind, entry.mime) }
                 .onFailure { logger.w(TAG, "Metadata read failed", it) }
@@ -283,8 +288,8 @@ class ImportRepository @Inject constructor(
                 if (thumbOk) vaultFiles.commitThumbnail(id, stagedThumb)
 
                 val result = db.withTransaction {
-                    duplicateOf(entry.copy.sha256) ?: run {
-                        itemDao.insert(item.toEntity())
+                    duplicateOf(entry.copy.sha256, decoy) ?: run {
+                        itemDao.insert(item.toEntity().copy(decoy = decoy))
                         if (albumId != null) {
                             albumDao.addItems(listOf(AlbumItemEntity(albumId.value, id.value, now)))
                             albumDao.touch(albumId.value, now)
@@ -305,8 +310,8 @@ class ImportRepository @Inject constructor(
         }
     }
 
-    private suspend fun duplicateOf(sha256: String): IngestResult? {
-        val match = itemDao.findLiveBySha256(sha256) ?: return null
+    private suspend fun duplicateOf(sha256: String, decoy: Boolean): IngestResult? {
+        val match = itemDao.findLiveBySha256(sha256, decoy) ?: return null
         return if (match.lifecycle == Lifecycle.TRASHED) IngestResult.InTrash else IngestResult.Duplicate
     }
 

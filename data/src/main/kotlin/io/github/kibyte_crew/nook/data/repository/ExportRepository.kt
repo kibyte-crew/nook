@@ -14,6 +14,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.withContext
 
@@ -26,13 +27,34 @@ class ExportRepository @Inject constructor(
     private val vaultFiles: VaultFiles,
     private val dispatchers: AppDispatchers
 ) {
+    /**
+     * A temporary copy for another app to read, kept the same way as a saved one: the original if
+     * there is one. Null if it couldn't be made.
+     */
+    suspend fun copyForSharing(item: Item): File? = withContext(dispatchers.io) {
+        val source = bestCopy(item) ?: return@withContext null
+        // A folder of its own, so the name can stay readable.
+        val folder = File(vaultFiles.shareDir, UUID.randomUUID().toString())
+        val name = item.sourceName.substringBeforeLast('.').ifBlank { item.id.value }
+        // Names come from other apps, so nothing that could leave the folder.
+        val target = File(folder, "${name.replace('/', '_')}.${source.extension}")
+        try {
+            vaultFiles.requireSpaceFor(source.length())
+            source.copyTo(target)
+        } catch (_: IOException) {
+            folder.deleteRecursively()
+            null
+        }
+    }
+
+    private fun bestCopy(item: Item): File? {
+        val original = item.originalExt?.let { vaultFiles.originalFile(item.id, it) }?.takeIf { it.exists() }
+        return (original ?: vaultFiles.mediaFile(item.id, item.mediaExt)).takeIf { it.exists() }
+    }
+
     /** Returns the folder the copy went to, such as `Pictures/Nook`, or null if it couldn't be saved. */
     suspend fun saveToPhone(item: Item): String? = withContext(dispatchers.io) {
-        val source = item.originalExt
-            ?.let { vaultFiles.originalFile(item.id, it) }
-            ?.takeIf { it.exists() }
-            ?: vaultFiles.mediaFile(item.id, item.mediaExt)
-        if (!source.exists()) return@withContext null
+        val source = bestCopy(item) ?: return@withContext null
 
         val video = item.kind == ItemKind.VIDEO
         val folder = (if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES) + "/" + FOLDER

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
@@ -19,6 +20,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,9 +44,12 @@ import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
 import io.github.kibyte_crew.nook.ui.designsystem.GridEntry
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
+import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
-import io.github.kibyte_crew.nook.ui.designsystem.SelectAllToggle
-import io.github.kibyte_crew.nook.ui.designsystem.rememberHidingHeader
+import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
+import io.github.kibyte_crew.nook.ui.designsystem.glassSource
+import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import kotlinx.coroutines.launch
 
@@ -70,57 +74,73 @@ fun TrashScreen(
 
     BackHandler(enabled = selection.active) { selection.clear() }
 
-    val header = rememberHidingHeader()
+    val grid = rememberLazyGridState()
+
+    // What the floating bars frost under the glass theme.
+    val behind = rememberGlassSource()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(header.connection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            HidingTitleBar(
-                title = if (selection.active) {
-                    pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
-                } else {
-                    stringResource(R.string.trash_title)
-                },
-                header = header,
-                pinned = selection.active,
-                navigationIcon = {
-                    if (selection.active) {
-                        SelectAllToggle(
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                HidingTitleBar(
+                    title = if (selection.active) {
+                        pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
+                    } else {
+                        stringResource(R.string.trash_title)
+                    },
+                    grid = grid.takeIf { items.itemCount > 0 },
+                    selection = if (selection.active) {
+                        SelectionTools(
                             allSelected = selection.isFull(items.itemCount),
+                            onClose = selection::clear,
                             onSelectAll = {
                                 selection.selectAll(
-                                    items.itemSnapshotList.items.filterIsInstance<GridEntry.Cell>().map { it.item.id }
+                                    items.itemSnapshotList.items.filterIsInstance<GridEntry.Cell>().map {
+                                        it.item.id
+                                    }
                                 )
                             },
                             onClear = selection::clear
                         )
                     } else {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                        null
+                    },
+                    navigationIcon = {
+                        if (!selection.active) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
-            if (selection.active) {
-                ActionBar(
-                    listOf(
-                        BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
-                            viewModel.restore(selection.ids) { report(R.plurals.trash_restored, it) }
-                            selection.clear()
-                        },
-                        BarAction(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_now)) {
-                            confirmDelete = true
-                        }
+            CompositionLocalProvider(LocalGlassSource provides behind) {
+                RisingBar(selection.active) {
+                    ActionBar(
+                        listOf(
+                            BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
+                                viewModel.restore(selection.ids) { report(R.plurals.trash_restored, it) }
+                                selection.clear()
+                            },
+                            BarAction(
+                                Icons.Outlined.DeleteForever,
+                                stringResource(R.string.trash_delete_now),
+                                destructive = true
+                            ) {
+                                confirmDelete = true
+                            }
+                        )
                     )
-                )
+                }
             }
         }
     ) { padding ->
         val top = padding.calculateTopPadding()
-        Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+        val bottom = padding.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().glassSource(behind)) {
             if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
                 EmptyState(Icons.Outlined.Delete, stringResource(R.string.trash_empty), Modifier.padding(top = top))
             } else {
@@ -128,11 +148,13 @@ fun TrashScreen(
                     items = items,
                     columns = 4,
                     selection = selection.ids,
+                    dragSelect = selection,
+                    state = grid,
                     thumbnailFor = viewModel::thumbnailFile,
                     onClick = { item, _ -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
                     onLongClick = { selection.toggle(it.id) },
                     showBackupBadge = false,
-                    contentPadding = PaddingValues(top = top),
+                    contentPadding = PaddingValues(top = top, bottom = bottom),
                     header = {
                         Text(
                             if (trashDays == 0) {

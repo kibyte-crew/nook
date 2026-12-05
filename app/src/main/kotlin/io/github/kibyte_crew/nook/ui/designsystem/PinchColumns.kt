@@ -64,6 +64,12 @@ class PinchColumns(initial: Int, private val layer: GraphicsLayer, private val s
     private var fading: Job? = null
     private var settling: Job? = null
 
+    /** While the pinch moves cells itself. */
+    val pinching get() = recording
+
+    /** What the grid sits on. */
+    var ground = Color.Black
+
     /** Goes on the grid itself. */
     val scaling = Modifier
         .graphicsLayer {
@@ -74,7 +80,7 @@ class PinchColumns(initial: Int, private val layer: GraphicsLayer, private val s
         .drawWithContent {
             if (recording) {
                 layer.record {
-                    drawRect(Color.Black)
+                    drawRect(ground)
                     this@drawWithContent.drawContent()
                 }
                 drawLayer(layer)

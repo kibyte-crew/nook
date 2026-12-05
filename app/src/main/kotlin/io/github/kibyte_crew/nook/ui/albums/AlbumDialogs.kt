@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -106,7 +107,7 @@ fun AlbumPickerSheet(
             items(albums, key = { it.album.id.value }) { summary ->
                 PickerTile(
                     name = summary.album.name,
-                    icon = Icons.Outlined.PhotoAlbum,
+                    icon = if (summary.album.locked) Icons.Outlined.Lock else Icons.Outlined.PhotoAlbum,
                     covers = summary.previewIds.map(thumbnailFile),
                     added = summary.album.id in containing
                 ) { close { onPick(summary.album.id) } }

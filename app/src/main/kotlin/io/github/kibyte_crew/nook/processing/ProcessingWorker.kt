@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -13,15 +14,18 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import io.github.kibyte_crew.nook.data.repository.VideoStatus
+import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -41,11 +45,15 @@ class ProcessingWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val processing: ProcessingRepository,
     private val trash: TrashRepository,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val vaultFiles: VaultFiles,
+    private val clock: Clock
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = coroutineScope {
         // This runs whenever Nook is opened and every half hour, which is often enough for Trash.
         trash.purgeExpired(settings.settings.first().trashDays)
+        // Copies handed to other apps don't stay long.
+        vaultFiles.cleanupShareDir(clock.nowMillis())
         var foreground = false
         val updates = launch {
             processing.observeVideoStatus()
@@ -108,11 +116,23 @@ class ProcessingWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 1
 
         fun enqueue(context: Context) {
-            // Appending means items queued while a run is finishing aren't missed.
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                NAME,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<ProcessingWorker>().build()
+            val manager = WorkManager.getInstance(context)
+            val queued = manager.getWorkInfosForUniqueWork(NAME)
+            queued.addListener(
+                {
+                    // An interrupted run waits ever longer before retrying, and anything appended
+                    // waits behind it. Start afresh then, so opening Nook really does resume.
+                    val states = queued.get()
+                    val stuck = states.none { it.state == WorkInfo.State.RUNNING } &&
+                        states.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+                    manager.enqueueUniqueWork(
+                        NAME,
+                        // Appending means items queued while a run is finishing aren't missed.
+                        if (stuck) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE,
+                        OneTimeWorkRequestBuilder<ProcessingWorker>().build()
+                    )
+                },
+                ContextCompat.getMainExecutor(context)
             )
         }
 

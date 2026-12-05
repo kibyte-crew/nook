@@ -13,6 +13,8 @@ import io.github.kibyte_crew.nook.data.repository.ExportRepository
 import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
+import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.data.security.ExternalFlow
 import io.github.kibyte_crew.nook.navigation.ViewerRoute
 import java.io.File
 import javax.inject.Inject
@@ -30,7 +32,8 @@ class ViewerViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
     private val trashRepository: TrashRepository,
     galleryView: GalleryViewRepository,
-    private val exportRepository: ExportRepository
+    private val exportRepository: ExportRepository,
+    private val appLock: AppLock
 ) : ViewModel() {
     private val route = savedState.toRoute<ViewerRoute>()
 
@@ -66,6 +69,10 @@ class ViewerViewModel @Inject constructor(
 
     fun observeItem(id: ItemId): Flow<Item?> = itemRepository.observeItem(id)
 
+    fun setFavorite(id: ItemId, favorite: Boolean) {
+        viewModelScope.launch { itemRepository.setFavorite(id, favorite) }
+    }
+
     fun mediaFile(item: Item): File? = itemRepository.localMediaFile(item)
 
     fun thumbnailFile(id: ItemId): File = itemRepository.thumbnailFile(id)
@@ -83,6 +90,25 @@ class ViewerViewModel @Inject constructor(
             }
         }
     }
+
+    /** [onReady] gets a temporary copy to hand over, or null if one couldn't be made. */
+    fun prepareShare(item: Item, onReady: (File?) -> Unit) {
+        if (!sharing.add(item.id)) return
+        viewModelScope.launch {
+            try {
+                onReady(exportRepository.copyForSharing(item))
+            } finally {
+                sharing.remove(item.id)
+            }
+        }
+    }
+
+    /** The system's share sheet must not lock Nook. */
+    fun onShareOpening() = appLock.beginExternalFlow(ExternalFlow.SHARE_SHEET)
+
+    fun onShareClosed() = appLock.endExternalFlow()
+
+    private val sharing = mutableSetOf<ItemId>()
 
     fun restore(id: ItemId) {
         viewModelScope.launch { trashRepository.restore(listOf(id)) }

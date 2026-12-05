@@ -1,12 +1,17 @@
 package io.github.kibyte_crew.nook.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,18 +58,24 @@ import io.github.kibyte_crew.nook.ui.albums.AlbumDetailScreen
 import io.github.kibyte_crew.nook.ui.albums.AlbumsScreen
 import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
+import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.LocalSharedTransitionScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
+import io.github.kibyte_crew.nook.ui.designsystem.backdrop
+import io.github.kibyte_crew.nook.ui.designsystem.glassSource
+import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
 import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
 import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
+import io.github.kibyte_crew.nook.ui.lock.FailedUnlockNotice
+import io.github.kibyte_crew.nook.ui.lock.PinScreen
+import io.github.kibyte_crew.nook.ui.lock.PinTask
 import io.github.kibyte_crew.nook.ui.lock.UnlockScreen
-import io.github.kibyte_crew.nook.ui.onboarding.NewOrRestoreScreen
-import io.github.kibyte_crew.nook.ui.onboarding.SetPinScreen
-import io.github.kibyte_crew.nook.ui.onboarding.WelcomeScreen
+import io.github.kibyte_crew.nook.ui.onboarding.OnboardingScreen
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
+import io.github.kibyte_crew.nook.ui.viewer.SlideshowScreen
 import io.github.kibyte_crew.nook.ui.viewer.ViewerScreen
 import kotlin.reflect.KClass
 
@@ -81,18 +92,48 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val vaultState = rememberSaveableStateHolder()
     Surface(Modifier.fillMaxSize()) {
-        when (val s = state) {
-            RootState.Loading -> Unit
-            RootState.Onboarding -> OnboardingNavHost()
-            is RootState.Vault ->
-                if (s.locked) {
-                    UnlockScreen()
+        Box(Modifier.fillMaxSize().backdrop())
+        // Only entering the vault is animated. Locking must take it off the screen at once.
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = {
+                if (targetState.screen == Screen.VAULT && initialState.screen != Screen.LOADING) {
+                    (fadeIn(tween(TRANSITION_MS)) + scaleIn(tween(TRANSITION_MS), initialScale = UNLOCK_SCALE))
+                        .togetherWith(fadeOut(tween(TRANSITION_MS)))
                 } else {
-                    vaultState.SaveableStateProvider("vault") { VaultNavHost() }
+                    EnterTransition.None togetherWith ExitTransition.None
                 }
+            },
+            contentKey = { it.screen },
+            label = "root"
+        ) { shown ->
+            when (shown.screen) {
+                Screen.LOADING -> Unit
+                Screen.ONBOARDING -> OnboardingNavHost()
+                Screen.LOCK -> UnlockScreen()
+                Screen.VAULT -> {
+                    val decoy = (shown as RootState.Vault).decoy
+                    // Each vault keeps its own place, so neither shows the other's screens.
+                    vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
+                        VaultNavHost(decoy)
+                        if (!decoy) FailedUnlockNotice()
+                    }
+                }
+            }
         }
     }
 }
+
+private enum class Screen { LOADING, ONBOARDING, LOCK, VAULT }
+
+private val RootState.screen
+    get() = when (this) {
+        RootState.Loading -> Screen.LOADING
+        RootState.Onboarding -> Screen.ONBOARDING
+        is RootState.Vault -> if (locked) Screen.LOCK else Screen.VAULT
+    }
+
+private const val UNLOCK_SCALE = 0.96f
 
 @Composable
 private fun OnboardingNavHost() {
@@ -107,12 +148,8 @@ private fun OnboardingNavHost() {
         predictivePopEnterTransition = { enterScreen(slide = false) },
         predictivePopExitTransition = { exitScreen(slide = true) }
     ) {
-        composable<WelcomeRoute> { WelcomeScreen(onNewVault = { nav.navigate(NewOrRestoreRoute) }) }
-        composable<NewOrRestoreRoute> {
-            NewOrRestoreScreen(onBack = nav::popBackStack, onBackUpLater = { nav.navigate(SetPinRoute) })
-        }
-        // Setting the PIN unlocks the vault; RootViewModel then swaps to VaultNavHost.
-        composable<SetPinRoute> { SetPinScreen(onBack = nav::popBackStack) }
+        composable<WelcomeRoute> { OnboardingScreen(onSetPin = { nav.navigate(PinRoute(PinTask.SET.name)) }) }
+        composable<PinRoute> { PinScreen(onDone = nav::popBackStack) }
     }
 }
 
@@ -126,7 +163,8 @@ private val topLevels = listOf(
 
 private fun NavBackStackEntry.isTab() = topLevels.any { destination.hasRoute(it.routeClass) }
 
-private fun NavBackStackEntry.isViewer() = destination.hasRoute(ViewerRoute::class)
+private fun NavBackStackEntry.isViewer() =
+    destination.hasRoute(ViewerRoute::class) || destination.hasRoute(SlideshowRoute::class)
 
 /** Sideways movement is for going deeper or back. Tab switches and the viewer only fade. */
 private fun slides(from: NavBackStackEntry, to: NavBackStackEntry) =
@@ -138,13 +176,13 @@ private fun slides(from: NavBackStackEntry, to: NavBackStackEntry) =
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun VaultNavHost() {
+private fun VaultNavHost(decoy: Boolean) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
     var selecting by remember { mutableStateOf(false) }
     // Hosted here so the floating bar and the empty gallery share one picker and progress dialog.
-    val importPhotos = rememberImportLauncher()
+    val importPhotos = rememberImportLauncher(decoy)
     var creatingAlbum by rememberSaveable { mutableStateOf(false) }
     val onTab = topLevels.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
     // Selection mode puts its own actions where the tabs are.
@@ -155,8 +193,9 @@ private fun VaultNavHost() {
     var measuredBar by remember { mutableStateOf<Dp?>(null) }
     val barHeight = measuredBar ?: (76.dp + systemBar)
 
+    val frosted = rememberGlassSource()
     Box(Modifier.fillMaxSize()) {
-        SharedTransitionLayout {
+        SharedTransitionLayout(Modifier.glassSource(frosted)) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 NavHost(
                     nav,
@@ -202,7 +241,8 @@ private fun VaultNavHost() {
                             AlbumDetailScreen(
                                 onBack = nav::popBackStack,
                                 onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, albumId)) },
-                                onAddItems = { nav.navigate(AddToAlbumRoute(albumId)) }
+                                onAddItems = { nav.navigate(AddToAlbumRoute(albumId)) },
+                                onSlideshow = { nav.navigate(SlideshowRoute(albumId)) }
                             )
                         }
                     }
@@ -214,7 +254,13 @@ private fun VaultNavHost() {
                             )
                         }
                     }
-                    composable<SettingsRoute> { TabDestination(barHeight) { SettingsScreen() } }
+                    composable<SettingsRoute> {
+                        TabDestination(barHeight) { SettingsScreen(onPin = { nav.navigate(PinRoute(it.name)) }) }
+                    }
+                    composable<PinRoute> { Destination { PinScreen(onDone = nav::popBackStack) } }
+                    composable<SlideshowRoute> {
+                        Destination(PaddingValues()) { SlideshowScreen(onBack = nav::popBackStack) }
+                    }
                     // Full bleed: the viewer handles system bars itself.
                     composable<ViewerRoute> {
                         Destination(PaddingValues()) { ViewerScreen(onBack = nav::popBackStack) }
@@ -237,21 +283,25 @@ private fun VaultNavHost() {
                 }
             }
             val settings = topLevels.last()
-            FloatingTabBar(
-                tabs = topLevels.dropLast(1).map { t -> Tab(stringResource(t.label), isOn(t)) { open(t) } },
-                buttonIcon = settings.icon,
-                buttonLabel = stringResource(settings.label),
-                buttonSelected = isOn(settings),
-                onButtonClick = { open(settings) },
-                modifier = Modifier.onSizeChanged { measuredBar = with(density) { it.height.toDp() } },
-                action = when {
-                    destination?.hasRoute(GalleryRoute::class) == true ->
-                        TabBarAction(Icons.Outlined.Add, stringResource(R.string.action_import), importPhotos)
-                    destination?.hasRoute(AlbumsRoute::class) == true ->
-                        TabBarAction(Icons.Outlined.Add, stringResource(R.string.album_new)) { creatingAlbum = true }
-                    else -> null
-                }
-            )
+            CompositionLocalProvider(LocalGlassSource provides frosted) {
+                FloatingTabBar(
+                    tabs = topLevels.dropLast(1).map { t -> Tab(stringResource(t.label), isOn(t)) { open(t) } },
+                    buttonIcon = settings.icon,
+                    buttonLabel = stringResource(settings.label),
+                    buttonSelected = isOn(settings),
+                    onButtonClick = { open(settings) },
+                    modifier = Modifier.onSizeChanged { measuredBar = with(density) { it.height.toDp() } },
+                    action = when {
+                        destination?.hasRoute(GalleryRoute::class) == true ->
+                            TabBarAction(Icons.Outlined.Add, stringResource(R.string.action_import), importPhotos)
+                        destination?.hasRoute(AlbumsRoute::class) == true ->
+                            TabBarAction(Icons.Outlined.Add, stringResource(R.string.album_new)) {
+                                creatingAlbum = true
+                            }
+                        else -> null
+                    }
+                )
+            }
         }
     }
 }
@@ -271,7 +321,7 @@ private fun AnimatedVisibilityScope.Destination(padding: PaddingValues? = null, 
         ?: PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     CompositionLocalProvider(LocalDestinationScope provides this) {
         Surface(Modifier.fillMaxSize()) {
-            Box(Modifier.padding(reserved).consumeWindowInsets(reserved)) { content() }
+            Box(Modifier.backdrop().padding(reserved).consumeWindowInsets(reserved)) { content() }
         }
     }
 }

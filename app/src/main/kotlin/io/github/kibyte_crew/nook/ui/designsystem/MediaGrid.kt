@@ -1,7 +1,19 @@
 package io.github.kibyte_crew.nook.ui.designsystem
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,17 +30,16 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,6 +63,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.GridItem
@@ -78,19 +90,28 @@ fun MediaGrid(
     state: LazyGridState = rememberLazyGridState(),
     showBackupBadge: Boolean = true,
     caption: ((GridItem) -> String?)? = null,
+    scrollLabel: ((GridItem) -> String?)? = null,
     header: (@Composable () -> Unit)? = null,
-    added: Set<ItemId> = emptySet()
+    added: Set<ItemId> = emptySet(),
+    /** Lets a long press be dragged on to choose a range. */
+    dragSelect: SelectionState? = null
 ) {
     val zoom = rememberPinchColumns(columns)
+    zoom.ground = MaterialTheme.colorScheme.surface
     val persist by rememberUpdatedState(onColumnsChange)
     // Fixed grids (no [onColumnsChange]) use [columns] as given.
     val shownColumns = if (onColumnsChange != null) zoom.columns else columns
     val pinch = if (onColumnsChange != null) zoom.detector { { persist?.invoke(it) } } else Modifier
+    val behind = rememberGlassSource()
     Box(modifier.then(pinch).clipToBounds()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(shownColumns),
             state = state,
-            modifier = Modifier.fillMaxSize().then(zoom.scaling),
+            modifier = Modifier.fillMaxSize().glassSource(behind).then(zoom.scaling).dragSelect(state, dragSelect) {
+                val index = it - if (header != null) 1 else 0
+                (index.takeIf { i -> i in 0 until items.itemCount }?.let(items::peek) as? GridEntry.Cell)
+                    ?.item?.id?.takeIf { id -> id !in added }
+            },
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -110,28 +131,49 @@ fun MediaGrid(
                     GridItemSpan(if (items.peek(index) is GridEntry.Day) maxLineSpan else 1)
                 }
             ) { index ->
-                when (val entry = items[index]) {
-                    null -> Box(Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant))
-                    is GridEntry.Day -> DayHeading(entry.epochDay)
-                    is GridEntry.Cell -> {
-                        val item = entry.item
-                        ThumbnailCell(
-                            item = item,
-                            file = thumbnailFor(item.id),
-                            selected = item.id in selection,
-                            selectionMode = selection.isNotEmpty(),
-                            showBackupBadge = showBackupBadge,
-                            caption = caption?.invoke(item),
-                            compact = shownColumns > COMPACT_ABOVE,
-                            added = item.id in added,
-                            onClick = { onClick(item, index) },
-                            onLongClick = { onLongClick(item) }
-                        )
+                // Cells glide to new places after a delete or restore; a pinch has its own movement.
+                Box(
+                    Modifier.animateItem(
+                        fadeInSpec = tween(MOTION_MS),
+                        placementSpec = if (zoom.pinching) null else tween(MOTION_MS),
+                        fadeOutSpec = tween(MOTION_MS)
+                    )
+                ) {
+                    when (val entry = items[index]) {
+                        null -> Box(Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant))
+                        is GridEntry.Day -> DayHeading(entry.epochDay)
+                        is GridEntry.Cell -> {
+                            val item = entry.item
+                            ThumbnailCell(
+                                item = item,
+                                file = thumbnailFor(item.id),
+                                selected = item.id in selection,
+                                selectionMode = selection.isNotEmpty(),
+                                showBackupBadge = showBackupBadge,
+                                caption = caption?.invoke(item),
+                                compact = shownColumns > COMPACT_ABOVE,
+                                added = item.id in added,
+                                onClick = { onClick(item, index) },
+                                onLongClick = { onLongClick(item) },
+                                // The grid handles the press itself when it can be dragged.
+                                holds = dragSelect == null
+                            )
+                        }
                     }
                 }
             }
         }
         zoom.OldLayout()
+        CompositionLocalProvider(LocalGlassSource provides behind) {
+            ScrollTools(state, contentPadding.calculateBottomPadding()) { index ->
+                // The nearest photo at or after this place; a heading has no label of its own.
+                val from = (index - if (header != null) 1 else 0).coerceAtLeast(0)
+                val cell = (from until minOf(from + 2, items.itemCount)).firstNotNullOfOrNull {
+                    items.peek(it) as? GridEntry.Cell
+                }
+                cell?.let { scrollLabel?.invoke(it.item) }
+            }
+        }
     }
 }
 
@@ -163,18 +205,23 @@ fun ThumbnailCell(
     showBackupBadge: Boolean = true,
     caption: String? = null,
     compact: Boolean = false,
-    added: Boolean = false
+    added: Boolean = false,
+    holds: Boolean = true
 ) {
     val kindLabel = stringResource(if (item.kind == ItemKind.VIDEO) R.string.cd_video else R.string.cd_photo)
     val context = LocalContext.current
     // The decode size is stated, not measured, so a resized cell picks up a sharper copy. The old
     // one stays on screen while it loads.
-    val request = remember(file, compact) {
+    val censored = LocalCensored.current
+    val cacheKey = if (censored) censoredCacheKey(item.id) else thumbnailCacheKey(item.id)
+    val request = remember(file, compact, censored) {
         ImageRequest.Builder(context)
             .data(file)
             .size(if (compact) COMPACT_PIXELS else FULL_PIXELS)
-            .memoryCacheKey(thumbnailCacheKey(item.id))
-            .placeholderMemoryCacheKey(thumbnailCacheKey(item.id))
+            .censor(censored)
+            .crossfade(MOTION_MS)
+            .memoryCacheKey(cacheKey)
+            .placeholderMemoryCacheKey(cacheKey)
             .build()
     }
     Box(
@@ -184,19 +231,40 @@ fun ThumbnailCell(
             .semantics {
                 contentDescription = kindLabel
                 this.selected = selected
+                // Still there for screen readers when the grid does the holding.
+                if (!holds && !added) {
+                    this.onLongClick {
+                        onLongClick()
+                        true
+                    }
+                }
             }
-            .combinedClickable(enabled = !added, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(enabled = !added, onClick = onClick, onLongClick = onLongClick.takeIf { holds })
     ) {
         var failed by remember(file) { mutableStateOf(false) }
+        val chosenInset = if (compact) 3.dp else 6.dp
+        val chosenCorner = if (compact) 10.dp else 18.dp
+        val inset by animateDpAsState(if (selected) chosenInset else 0.dp, tween(MOTION_MS), label = "inset")
+        val corner by animateDpAsState(if (selected) chosenCorner else 0.dp, tween(MOTION_MS), label = "corner")
         AsyncImage(
             model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().itemTransition(item.id).padding(if (selected) 10.dp else 0.dp).clip(
-                if (selected) RoundedCornerShape(8.dp) else RectangleShape
-            ),
+            modifier = Modifier.fillMaxSize().itemTransition(
+                item.id
+            ).padding(inset).clip(RoundedCornerShape(corner)).censor(censored),
             onError = { failed = true }
         )
+        // An accent ring and a light shade mark what is chosen.
+        AnimatedVisibility(selected, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
+            val shape = RoundedCornerShape(chosenCorner)
+            Box(
+                Modifier
+                    .padding(chosenInset)
+                    .border(2.5.dp, LocalAccentBrush.current, shape)
+                    .background(Color.Black.copy(alpha = SELECTED_SCRIM), shape)
+            )
+        }
         if (failed) {
             Icon(Icons.Outlined.BrokenImage, null, Modifier.align(Alignment.Center), MaterialTheme.colorScheme.outline)
         }
@@ -236,19 +304,43 @@ fun ThumbnailCell(
                 modifier = Modifier.align(Alignment.Center).size(if (compact) 22.dp else 36.dp)
             )
         }
-        if (selectionMode && !added) {
-            Icon(
-                if (selected) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(4.dp)
-                    // The tick is cut out of the icon, so what is behind it must contrast with the accent.
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.onPrimary else Color.Black.copy(alpha = 0.25f),
-                        CircleShape
-                    )
+        AnimatedVisibility(
+            selectionMode && !added,
+            Modifier.align(Alignment.TopStart),
+            enter = fadeIn(tween(MOTION_MS)) + scaleIn(tween(MOTION_MS)),
+            exit = fadeOut(tween(MOTION_MS)) + scaleOut(tween(MOTION_MS))
+        ) { SelectionTick(selected, compact) }
+    }
+}
+
+/** The circle in a cell's corner; it fills and the tick pops in when it is chosen. */
+@Composable
+private fun SelectionTick(selected: Boolean, compact: Boolean) {
+    val size = if (compact) 18.dp else 24.dp
+    AnimatedContent(
+        selected,
+        modifier = Modifier.padding(if (compact) 5.dp else 10.dp),
+        transitionSpec = {
+            (fadeIn(tween(MOTION_MS)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy), 0.5f))
+                .togetherWith(fadeOut(tween(MOTION_MS)))
+        },
+        label = "tick"
+    ) { chosen ->
+        if (chosen) {
+            Box(Modifier.size(size).clip(CircleShape).background(LocalAccentBrush.current), Alignment.Center) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(size * 0.7f)
+                )
+            }
+        } else {
+            Box(
+                Modifier
+                    .size(size)
+                    .background(Color.Black.copy(alpha = 0.22f), CircleShape)
+                    .border(1.5.dp, Color.White, CircleShape)
             )
         }
     }
@@ -285,5 +377,6 @@ object BackupBadges {
 
 private const val COMPACT_ABOVE = 5
 private const val ADDED_SCRIM = 0.6f
+private const val SELECTED_SCRIM = 0.16f
 private const val COMPACT_PIXELS = 256
 private const val FULL_PIXELS = 512

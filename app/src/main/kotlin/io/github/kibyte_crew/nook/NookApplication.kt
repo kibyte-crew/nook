@@ -16,6 +16,8 @@ import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.data.security.LockSetupRepository
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
@@ -36,7 +38,11 @@ class NookApplication :
 
     @Inject lateinit var appLock: AppLock
 
+    @Inject lateinit var vaultSpace: VaultSpace
+
     @Inject lateinit var settings: SettingsRepository
+
+    @Inject lateinit var lockSetup: LockSetupRepository
 
     @Inject lateinit var vaultFiles: VaultFiles
 
@@ -53,6 +59,7 @@ class NookApplication :
         super.onCreate()
         registerAutoLock()
         appScope.launch { settings.settings.collect { appLock.lockDelayMs = it.autoLockDelay.millis } }
+        appScope.launch { lockSetup.setup.collect { appLock.setRequired(it.required) } }
         // Startup cleanup: stale staging,
         // leftover share-inbox batches and expired share copies.
         val startedAt = clock.nowMillis()
@@ -92,7 +99,11 @@ class NookApplication :
 
                 override fun onActivityStopped(activity: Activity) {
                     // A rotation stops and restarts the activity without the user leaving.
-                    if (--started == 0 && !activity.isChangingConfigurations) appLock.onAppBackgrounded()
+                    if (--started == 0 && !activity.isChangingConfigurations) {
+                        // A locked album is asked for again, unless Nook opened what is now in front.
+                        if (!appLock.inExternalFlow) vaultSpace.closeAlbums()
+                        appLock.onAppBackgrounded()
+                    }
                 }
 
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -111,7 +122,10 @@ class NookApplication :
             this,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action == Intent.ACTION_SCREEN_OFF) appLock.onScreenOff()
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                        vaultSpace.closeAlbums()
+                        appLock.onScreenOff()
+                    }
                 }
             },
             IntentFilter(Intent.ACTION_SCREEN_OFF),

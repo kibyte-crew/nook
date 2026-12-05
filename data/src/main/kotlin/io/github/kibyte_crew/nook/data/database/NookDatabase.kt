@@ -1,5 +1,6 @@
 package io.github.kibyte_crew.nook.data.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
@@ -14,7 +15,9 @@ import androidx.room.RoomDatabase
         RemoteCacheEntryEntity::class,
         SyncMetaEntity::class
     ],
-    version = 1,
+    version = 2,
+    // Added columns only, each with a default.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true
 )
 abstract class NookDatabase : RoomDatabase() {

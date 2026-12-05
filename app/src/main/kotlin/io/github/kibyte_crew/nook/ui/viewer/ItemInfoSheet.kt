@@ -42,6 +42,7 @@ import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.model.ProcessingState
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
 
 /** Details of one item: when, how much space it takes and what compression did, then the rest. */
 @Composable
@@ -113,7 +114,7 @@ private fun StorageCard(item: Item, onCompress: (() -> Unit)?) {
             // How much of the original size is left.
             val left = (item.mediaSizeBytes.toFloat() / original).coerceIn(0f, 1f)
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.surfaceContainerLow)) {
-                Box(Modifier.fillMaxWidth(left).fillMaxHeight().clip(CircleShape).background(colors.primary))
+                Box(Modifier.fillMaxWidth(left).fillMaxHeight().clip(CircleShape).background(LocalAccentBrush.current))
             }
             Label(stringResource(R.string.info_was, Format.bytes(original)))
         }

@@ -35,7 +35,10 @@ import kotlinx.coroutines.delay
  * pick files in the system photo picker. No storage permission is needed.
  */
 @Composable
-fun rememberImportLauncher(viewModel: ImportViewModel = hiltViewModel()): () -> Unit {
+fun rememberImportLauncher(
+    decoy: Boolean,
+    viewModel: ImportViewModel = hiltViewModel(key = if (decoy) "import-other" else "import")
+): () -> Unit {
     val launcher = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris -> viewModel.onPicked(uris) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()

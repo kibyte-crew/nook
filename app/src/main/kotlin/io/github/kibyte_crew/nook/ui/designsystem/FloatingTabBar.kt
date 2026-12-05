@@ -1,11 +1,7 @@
 package io.github.kibyte_crew.nook.ui.designsystem
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,18 +26,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import kotlin.math.roundToInt
 
 /** Space the floating tab bar covers at the bottom of a tab screen. Scrolling content ends above it. */
 val LocalTabBarInset = compositionLocalOf { 0.dp }
 
-private val GlassColor = Color(0xE61C1C1F)
-private val GlassBorder = BorderStroke(0.5.dp, Color(0x33FFFFFF))
-private val SelectedColor = Color(0x2EFFFFFF)
+/** The bar's capsules: frosted under the glass theme, nearly solid otherwise. */
+@Composable
+internal fun Modifier.bar(): Modifier = lift().then(
+    if (LocalAppTheme.current == AppTheme.GLASS) Modifier.glass(CircleShape) else Modifier.raisedSurface()
+)
 
 data class Tab(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
@@ -63,40 +63,46 @@ fun FloatingTabBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(GlassColor)
-                .border(GlassBorder, CircleShape)
-                .padding(4.dp)
-                .selectableGroup()
-        ) {
-            tabs.forEach { tab ->
-                val fill by animateColorAsState(if (tab.selected) SelectedColor else Color.Transparent)
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(fill)
-                        .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
-                        .defaultMinSize(minWidth = 104.dp, minHeight = 48.dp)
-                        .padding(horizontal = 18.dp),
-                    Alignment.Center
-                ) {
-                    Text(tab.label, color = Color.White, style = MaterialTheme.typography.titleSmall)
-                }
-            }
-        }
+        TabCapsule(tabs)
         // Grouped, so the row's spacing doesn't appear or vanish in one step with the extra button.
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(
                 buttonIcon,
                 buttonLabel,
-                tint = if (buttonSelected) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (buttonSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .background(if (buttonSelected) SelectedColor else Color.Transparent)
+                    .selectedPill(if (buttonSelected) 1f else 0f)
                     .selectable(selected = buttonSelected, role = Role.Tab, onClick = onButtonClick)
             )
             ExtraButton(action)
+        }
+    }
+}
+
+/** The tabs share one raised pill, which slides to the chosen one. */
+@Composable
+private fun TabCapsule(tabs: List<Tab>) {
+    val slots = rememberSlots()
+    Box(Modifier.bar().padding(4.dp)) {
+        SlidingHighlight(slots, tabs.indexOfFirst { it.selected }) { place -> Box(place.selectedPill(1f)) }
+        Row(Modifier.selectableGroup()) {
+            tabs.forEachIndexed { index, tab ->
+                Box(
+                    Modifier
+                        .then(slots.slot(index))
+                        .clip(CircleShape)
+                        .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
+                        .defaultMinSize(minWidth = 104.dp, minHeight = 48.dp)
+                        .padding(horizontal = 18.dp),
+                    Alignment.Center
+                ) {
+                    Text(
+                        tab.label,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+            }
         }
     }
 }
@@ -120,6 +126,8 @@ private fun ExtraButton(action: TabBarAction?) {
                 layout((button.width * progress).roundToInt(), button.height) {
                     button.placeWithLayer(0, 0) {
                         alpha = progress
+                        // An offscreen layer would cut the shadow off at the button's edge.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         scaleX = MIN_SCALE + (1 - MIN_SCALE) * progress
                         scaleY = scaleX
                     }
@@ -130,7 +138,7 @@ private fun ExtraButton(action: TabBarAction?) {
         RoundButton(
             shown.icon,
             shown.label,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.clickable(enabled = action != null, role = Role.Button, onClick = shown.onClick)
         )
     }
@@ -144,9 +152,7 @@ private fun RoundButton(icon: ImageVector, label: String, tint: Color, modifier:
     Box(
         Modifier
             .size(56.dp)
-            .clip(CircleShape)
-            .background(GlassColor)
-            .border(GlassBorder, CircleShape)
+            .bar()
             .then(modifier),
         Alignment.Center
     ) {

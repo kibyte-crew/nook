@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.security.AppLock
-import io.github.kibyte_crew.nook.data.security.PinManager
+import io.github.kibyte_crew.nook.data.security.LockSetupRepository
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,12 +17,13 @@ sealed interface RootState {
 
     data object Onboarding : RootState
 
-    data class Vault(val locked: Boolean) : RootState
+    data class Vault(val locked: Boolean, val decoy: Boolean) : RootState
 }
 
 @HiltViewModel
-class RootViewModel @Inject constructor(pinManager: PinManager, appLock: AppLock) : ViewModel() {
-    val state: StateFlow<RootState> = combine(pinManager.isPinSet, appLock.isLocked) { pinSet, locked ->
-        if (!pinSet) RootState.Onboarding else RootState.Vault(locked)
+class RootViewModel @Inject constructor(lockSetup: LockSetupRepository, appLock: AppLock, space: VaultSpace) :
+    ViewModel() {
+    val state: StateFlow<RootState> = combine(lockSetup.setup, appLock.isLocked, space.decoy) { setup, locked, decoy ->
+        if (!setup.onboarded) RootState.Onboarding else RootState.Vault(locked && setup.required, decoy)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RootState.Loading)
 }
