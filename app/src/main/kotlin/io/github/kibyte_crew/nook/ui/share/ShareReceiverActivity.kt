@@ -1,0 +1,64 @@
+package io.github.kibyte_crew.nook.ui.share
+
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.core.content.IntentCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.kibyte_crew.nook.applySecureWindow
+import io.github.kibyte_crew.nook.data.datastore.AccentColor
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.security.AppLock
+import io.github.kibyte_crew.nook.ui.designsystem.NookTheme
+import io.github.kibyte_crew.nook.ui.designsystem.enableDarkEdgeToEdge
+import javax.inject.Inject
+import kotlinx.coroutines.flow.map
+
+/** Share target. Exported, so everything in the intent is untrusted. */
+@AndroidEntryPoint
+class ShareReceiverActivity : FragmentActivity() {
+    private val viewModel: ShareViewModel by viewModels()
+
+    @Inject lateinit var appLock: AppLock
+
+    @Inject lateinit var settings: SettingsRepository
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applySecureWindow()
+        enableDarkEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        viewModel.start(sharedUris(intent))
+        setContent {
+            val accent by remember { settings.settings.map { it.accent } }
+                .collectAsStateWithLifecycle(AccentColor.WHITE)
+            NookTheme(accent) { ShareScreen(viewModel, onClose = ::finish) }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        appLock.onAppBackgrounded()
+    }
+
+    private fun sharedUris(intent: Intent): List<Uri> {
+        val uris = when (intent.action) {
+            Intent.ACTION_SEND ->
+                listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        // content:// from other apps only: a file:// path or our own provider could otherwise be
+        // used to make Nook read its private files on a stranger's behalf.
+        return uris.filterNotNull().filter {
+            it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.contains(packageName) == false
+        }
+    }
+}

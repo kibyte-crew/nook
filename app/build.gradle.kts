@@ -1,0 +1,129 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+// OAuth web client IDs come from the git-ignored oauth.properties file or
+// environment variables in CI. They are not secret, but keeping them out of git lets each crew
+// member build against their own test Cloud project.
+val oauthProps = Properties().apply {
+    val f = rootProject.file("oauth.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun oauthValue(key: String): String =
+    oauthProps.getProperty(key) ?: System.getenv(key.uppercase().replace('.', '_')) ?: ""
+
+// versionCode = major*10000 + minor*100 + patch
+val versionMajor = 0
+val versionMinor = 1
+val versionPatch = 0
+
+android {
+    namespace = "io.github.kibyte_crew.nook"
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+
+    defaultConfig {
+        applicationId = "io.github.kibyte_crew.nook"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
+        versionName = "$versionMajor.$versionMinor.$versionPatch"
+        testInstrumentationRunner = "io.github.kibyte_crew.nook.HiltTestRunner"
+        buildConfigField("String", "GITHUB_REPO", "\"kibyte-crew/nook\"")
+    }
+
+    // Two independent instances that can be installed side by side.
+    flavorDimensions += "instance"
+    productFlavors {
+        create("standard") {
+            dimension = "instance"
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("standard.webClientId")}\"")
+        }
+        create("clone") {
+            dimension = "instance"
+            applicationIdSuffix = ".clone"
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("clone.webClientId")}\"")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/LICENSE*")
+    }
+}
+
+dependencies {
+    implementation(project(":data"))
+    implementation(project(":media"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.bundles.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.biometric)
+    implementation(libs.bundles.media3)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.video)
+    implementation(libs.telephoto.zoomable.image.coil3)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.work.runtime)
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(libs.bundles.unit.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
+}

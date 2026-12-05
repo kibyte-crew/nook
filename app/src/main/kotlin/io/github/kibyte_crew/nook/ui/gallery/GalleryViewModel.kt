@@ -1,0 +1,72 @@
+package io.github.kibyte_crew.nook.ui.gallery
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.cachedIn
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.model.AlbumId
+import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.repository.AlbumRepository
+import io.github.kibyte_crew.nook.data.repository.ItemRepository
+import io.github.kibyte_crew.nook.data.repository.TrashRepository
+import io.github.kibyte_crew.nook.ui.designsystem.groupedByDay
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class GalleryViewModel @Inject constructor(
+    private val itemRepository: ItemRepository,
+    private val albumRepository: AlbumRepository,
+    private val trashRepository: TrashRepository,
+    private val settings: SettingsRepository
+) : ViewModel() {
+    val items = itemRepository.pagedActive().map { it.groupedByDay() }.cachedIn(viewModelScope)
+
+    val columns = settings.settings.map { it.gridColumns }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 4)
+
+    val albums = albumRepository.observeSummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    val total = itemRepository.observeActiveCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
+
+    fun observeAlbumItems(albumId: String): Flow<Set<ItemId>> =
+        albumRepository.observeItemIds(AlbumId(albumId)).map { it.toSet() }
+
+    fun thumbnailFile(id: ItemId): File = itemRepository.thumbnailFile(id)
+
+    fun setColumns(value: Int) {
+        viewModelScope.launch { settings.setGridColumns(value) }
+    }
+
+    fun selectAll(onIds: (List<ItemId>) -> Unit) {
+        viewModelScope.launch { onIds(itemRepository.observeActiveIds().first()) }
+    }
+
+    fun trash(ids: Set<ItemId>) {
+        viewModelScope.launch { trashRepository.trash(ids) }
+    }
+
+    fun addToAlbum(album: AlbumId, ids: Set<ItemId>, onAdded: (Int) -> Unit = {}) {
+        viewModelScope.launch { onAdded(albumRepository.addItems(album, ids)) }
+    }
+
+    fun createAlbumWith(name: String, ids: Set<ItemId>, onAdded: (Int) -> Unit) {
+        viewModelScope.launch {
+            val album = albumRepository.create(name)
+            onAdded(albumRepository.addItems(album, ids))
+        }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

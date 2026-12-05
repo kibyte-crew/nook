@@ -1,0 +1,292 @@
+package io.github.kibyte_crew.nook.data.database
+
+import androidx.paging.PagingSource
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Thin row used by grids: only what a thumbnail cell needs (no SELECT * in hot paths). */
+data class GridItemRow(
+    val id: String,
+    val kind: io.github.kibyte_crew.nook.data.model.ItemKind,
+    val durationMs: Long?,
+    val processingState: io.github.kibyte_crew.nook.data.model.ProcessingState,
+    val backupState: io.github.kibyte_crew.nook.data.model.BackupState,
+    val residency: io.github.kibyte_crew.nook.data.model.Residency,
+    val trashedAt: Long?,
+    val takenAt: Long
+)
+
+data class AlbumSummaryRow(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val sortOrder: Int,
+    val coverItemId: String?,
+    val itemCount: Int,
+    /** The four most recently added active items, newest first. */
+    val recent0: String?,
+    val recent1: String?,
+    val recent2: String?,
+    val recent3: String?
+)
+
+data class LifecycleMatch(val id: String, val lifecycle: io.github.kibyte_crew.nook.data.model.Lifecycle)
+
+@Dao
+interface ItemDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: ItemEntity)
+
+    @Query("SELECT * FROM items WHERE id = :id")
+    suspend fun get(id: String): ItemEntity?
+
+    @Query("SELECT * FROM items WHERE id = :id")
+    fun observe(id: String): Flow<ItemEntity?>
+
+    @Query("SELECT * FROM items WHERE id IN (:ids)")
+    suspend fun getAll(ids: List<String>): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT id, kind, durationMs, processingState, backupState, residency, trashedAt,
+          COALESCE(capturedAt, importedAt) AS takenAt FROM items
+        WHERE lifecycle = 'ACTIVE'
+        ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC
+        """
+    )
+    fun pagedActive(): PagingSource<Int, GridItemRow>
+
+    /** Ordered ids for the viewer pager; same order as [pagedActive]. */
+    @Query(
+        """
+        SELECT id FROM items WHERE lifecycle = 'ACTIVE'
+        ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC
+        """
+    )
+    fun observeActiveIds(): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT id, kind, durationMs, processingState, backupState, residency, trashedAt,
+          COALESCE(capturedAt, importedAt) AS takenAt FROM items
+        WHERE lifecycle = 'TRASHED'
+        ORDER BY trashedAt DESC
+        """
+    )
+    fun pagedTrashed(): PagingSource<Int, GridItemRow>
+
+    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'TRASHED'")
+    fun observeTrashedCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'ACTIVE'")
+    fun observeActiveCount(): Flow<Int>
+
+    /** The duplicate check ignores PURGED tombstones. */
+    @Query("SELECT id, lifecycle FROM items WHERE sourceSha256 = :sha256 AND lifecycle != 'PURGED' LIMIT 1")
+    suspend fun findLiveBySha256(sha256: String): LifecycleMatch?
+
+    @Query(
+        """
+        UPDATE items
+        SET lifecycle = 'TRASHED', trashedAt = :now, updatedAt = :now
+        WHERE id IN (:ids) AND lifecycle = 'ACTIVE'
+        """
+    )
+    suspend fun trash(ids: List<String>, now: Long): Int
+
+    @Query(
+        """
+        UPDATE items
+        SET lifecycle = 'ACTIVE', trashedAt = NULL, updatedAt = :now
+        WHERE id IN (:ids) AND lifecycle = 'TRASHED'
+        """
+    )
+    suspend fun restore(ids: List<String>, now: Long): Int
+
+    /** Local-only permanent delete: tombstone row, no local file (residency THUMB_ONLY per invariants). */
+    @Query(
+        """
+        UPDATE items SET lifecycle = 'PURGED', residency = 'THUMB_ONLY', updatedAt = :now
+        WHERE id IN (:ids) AND lifecycle = 'TRASHED'
+        """
+    )
+    suspend fun markPurged(ids: List<String>, now: Long): Int
+
+    @Query("SELECT * FROM items WHERE lifecycle = 'TRASHED' AND trashedAt <= :cutoffMs")
+    suspend fun getPurgeCandidates(cutoffMs: Long): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE processingState IN ('DONE', 'KEPT_AS_IS')
+          AND backupState IN ('QUEUED', 'FAILED')
+          AND lifecycle = 'ACTIVE'
+          AND (nextAttemptAt IS NULL OR nextAttemptAt <= :nowMs)
+        ORDER BY nextAttemptAt ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getUploadQueue(nowMs: Long, limit: Int): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE processingState = 'PENDING' AND lifecycle = 'ACTIVE' ORDER BY importedAt ASC LIMIT :limit
+        """
+    )
+    suspend fun getProcessingQueue(limit: Int): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE backupState = 'BACKED_UP' AND residency = 'LOCAL_FULL' AND lifecycle = 'ACTIVE'
+        ORDER BY mediaSizeBytes DESC
+        """
+    )
+    suspend fun getFreeUpSpaceCandidates(): List<ItemEntity>
+
+    @Query("SELECT COUNT(*) FROM items WHERE backupState != 'BACKED_UP' AND lifecycle = 'ACTIVE'")
+    fun observePendingBackupCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM items WHERE backupState != 'BACKED_UP' AND lifecycle IN ('ACTIVE', 'TRASHED')")
+    suspend fun countNotBackedUp(): Int
+
+    @Query("SELECT id FROM items")
+    suspend fun getAllItemIds(): List<String>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(mediaSizeBytes + COALESCE(originalSizeBytes, 0)), 0) FROM items
+        WHERE residency = 'LOCAL_FULL'
+          AND lifecycle IN ('ACTIVE', 'TRASHED')
+        """
+    )
+    fun observeLocalMediaBytes(): Flow<Long>
+}
+
+@Dao
+interface AlbumDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(album: AlbumEntity)
+
+    @Query("SELECT * FROM albums WHERE id = :id")
+    fun observe(id: String): Flow<AlbumEntity?>
+
+    @Query("UPDATE albums SET name = :name, updatedAt = :now WHERE id = :id")
+    suspend fun rename(id: String, name: String, now: Long)
+
+    @Query("DELETE FROM albums WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE albums SET updatedAt = :now WHERE id = :id")
+    suspend fun touch(id: String, now: Long)
+
+    /**
+     * Album list with active-item count and the most recently added active items as the preview.
+     */
+    @Query(
+        """
+        SELECT a.id, a.name, a.createdAt, a.updatedAt, a.sortOrder, a.coverItemId,
+          (SELECT COUNT(*) FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE') AS itemCount,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 0) AS recent0,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 1) AS recent1,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 2) AS recent2,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 3) AS recent3
+        FROM albums a
+        ORDER BY a.updatedAt DESC
+        """
+    )
+    fun observeSummaries(): Flow<List<AlbumSummaryRow>>
+
+    /** Insert ignores pairs that already exist (no duplicate additions). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addItems(rows: List<AlbumItemEntity>): List<Long>
+
+    @Query("DELETE FROM album_items WHERE albumId = :albumId AND itemId IN (:itemIds)")
+    suspend fun removeItems(albumId: String, itemIds: List<String>): Int
+
+    @Query(
+        """
+        SELECT i.id, i.kind, i.durationMs, i.processingState, i.backupState, i.residency, i.trashedAt,
+          COALESCE(i.capturedAt, i.importedAt) AS takenAt
+        FROM items i JOIN album_items ai ON i.id = ai.itemId
+        WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
+        ORDER BY ai.addedAt DESC
+        """
+    )
+    fun pagedAlbumItems(albumId: String): PagingSource<Int, GridItemRow>
+
+    @Query(
+        """
+        SELECT i.id FROM items i JOIN album_items ai ON i.id = ai.itemId
+        WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
+        ORDER BY ai.addedAt DESC
+        """
+    )
+    fun observeAlbumItemIds(albumId: String): Flow<List<String>>
+
+    @Query("SELECT albumId FROM album_items WHERE itemId = :itemId")
+    fun observeAlbumIdsContaining(itemId: String): Flow<List<String>>
+}
+
+@Dao
+interface UploadSessionDao {
+    @Upsert
+    suspend fun upsert(session: UploadSessionEntity)
+
+    @Query("SELECT * FROM upload_sessions WHERE itemId = :itemId AND fileRole = :fileRole")
+    suspend fun get(itemId: String, fileRole: String): UploadSessionEntity?
+
+    @Query("DELETE FROM upload_sessions WHERE itemId = :itemId AND fileRole = :fileRole")
+    suspend fun delete(itemId: String, fileRole: String)
+}
+
+@Dao
+interface ThumbPackDao {
+    @Upsert
+    suspend fun upsert(pack: ThumbPackEntity)
+
+    @Upsert
+    suspend fun upsertEntries(entries: List<ThumbPackEntryEntity>)
+
+    @Query("SELECT * FROM thumb_packs WHERE state = :state")
+    suspend fun byState(state: String): List<ThumbPackEntity>
+}
+
+@Dao
+interface RemoteCacheDao {
+    @Upsert
+    suspend fun upsert(entry: RemoteCacheEntryEntity)
+
+    @Query("SELECT * FROM remote_cache_entries ORDER BY lastAccessAt ASC")
+    suspend fun oldestFirst(): List<RemoteCacheEntryEntity>
+
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM remote_cache_entries")
+    suspend fun totalBytes(): Long
+
+    @Query("DELETE FROM remote_cache_entries WHERE itemId = :itemId")
+    suspend fun delete(itemId: String)
+}
+
+@Dao
+interface SyncMetaDao {
+    @Upsert
+    suspend fun put(entry: SyncMetaEntity)
+
+    @Query("SELECT value FROM sync_meta WHERE `key` = :key")
+    suspend fun get(key: String): String?
+}

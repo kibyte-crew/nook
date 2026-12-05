@@ -1,0 +1,270 @@
+package io.github.kibyte_crew.nook.navigation
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.ui.albums.AlbumDetailScreen
+import io.github.kibyte_crew.nook.ui.albums.AlbumsScreen
+import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
+import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
+import io.github.kibyte_crew.nook.ui.designsystem.LocalSharedTransitionScope
+import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
+import io.github.kibyte_crew.nook.ui.designsystem.Tab
+import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
+import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
+import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
+import io.github.kibyte_crew.nook.ui.lock.UnlockScreen
+import io.github.kibyte_crew.nook.ui.onboarding.NewOrRestoreScreen
+import io.github.kibyte_crew.nook.ui.onboarding.SetPinScreen
+import io.github.kibyte_crew.nook.ui.onboarding.WelcomeScreen
+import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
+import io.github.kibyte_crew.nook.ui.trash.TrashScreen
+import io.github.kibyte_crew.nook.ui.viewer.ViewerScreen
+import kotlin.reflect.KClass
+
+/**
+ * Gate: onboarding until a PIN exists; afterwards the vault UI, replaced by the unlock screen
+ * whenever [io.github.kibyte_crew.nook.data.security.AppLock] is locked.
+ *
+ * The vault leaves composition while locked rather than being covered: dialogs and bottom sheets
+ * are separate windows and would otherwise draw on top of the lock screen. The state holder and
+ * the back-stack ViewModels bring users back to where they were.
+ */
+@Composable
+fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val vaultState = rememberSaveableStateHolder()
+    Surface(Modifier.fillMaxSize()) {
+        when (val s = state) {
+            RootState.Loading -> Unit
+            RootState.Onboarding -> OnboardingNavHost()
+            is RootState.Vault ->
+                if (s.locked) {
+                    UnlockScreen()
+                } else {
+                    vaultState.SaveableStateProvider("vault") { VaultNavHost() }
+                }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingNavHost() {
+    val nav = rememberNavController()
+    NavHost(
+        nav,
+        startDestination = WelcomeRoute,
+        enterTransition = { enterScreen(slide = true) },
+        exitTransition = { exitScreen(slide = false) },
+        popEnterTransition = { enterScreen(slide = false) },
+        popExitTransition = { exitScreen(slide = true) },
+        predictivePopEnterTransition = { enterScreen(slide = false) },
+        predictivePopExitTransition = { exitScreen(slide = true) }
+    ) {
+        composable<WelcomeRoute> { WelcomeScreen(onNewVault = { nav.navigate(NewOrRestoreRoute) }) }
+        composable<NewOrRestoreRoute> {
+            NewOrRestoreScreen(onBack = nav::popBackStack, onBackUpLater = { nav.navigate(SetPinRoute) })
+        }
+        // Setting the PIN unlocks the vault; RootViewModel then swaps to VaultNavHost.
+        composable<SetPinRoute> { SetPinScreen(onBack = nav::popBackStack) }
+    }
+}
+
+private data class TopLevel(val route: Any, val routeClass: KClass<*>, val icon: ImageVector, val label: Int)
+
+private val topLevels = listOf(
+    TopLevel(GalleryRoute, GalleryRoute::class, Icons.Outlined.PhotoLibrary, R.string.nav_photos),
+    TopLevel(AlbumsRoute, AlbumsRoute::class, Icons.Outlined.PhotoAlbum, R.string.nav_albums),
+    TopLevel(SettingsRoute, SettingsRoute::class, Icons.Outlined.Settings, R.string.nav_settings)
+)
+
+private fun NavBackStackEntry.isTab() = topLevels.any { destination.hasRoute(it.routeClass) }
+
+private fun NavBackStackEntry.isViewer() = destination.hasRoute(ViewerRoute::class)
+
+/** Sideways movement is for going deeper or back. Tab switches and the viewer only fade. */
+private fun slides(from: NavBackStackEntry, to: NavBackStackEntry) =
+    !(from.isTab() && to.isTab()) && !from.isViewer() && !to.isViewer()
+
+/**
+ * The bottom bar floats over the navigation host instead of resizing it. Each destination reserves
+ * its own bottom space, so nothing shifts while one screen animates into another.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun VaultNavHost() {
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val destination = backStack?.destination
+    var selecting by remember { mutableStateOf(false) }
+    // Hosted here so the floating bar and the empty gallery share one picker and progress dialog.
+    val importPhotos = rememberImportLauncher()
+    var creatingAlbum by rememberSaveable { mutableStateOf(false) }
+    val onTab = topLevels.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
+    // Selection mode puts its own actions where the tabs are.
+    val showBottomBar = onTab && !selecting
+
+    val density = LocalDensity.current
+    val systemBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var measuredBar by remember { mutableStateOf<Dp?>(null) }
+    val barHeight = measuredBar ?: (76.dp + systemBar)
+
+    Box(Modifier.fillMaxSize()) {
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavHost(
+                    nav,
+                    startDestination = GalleryRoute,
+                    enterTransition = { enterScreen(slides(initialState, targetState)) },
+                    exitTransition = { exitScreen(slide = false) },
+                    popEnterTransition = { enterScreen(slide = false) },
+                    popExitTransition = { exitScreen(slides(initialState, targetState)) },
+                    predictivePopEnterTransition = { enterScreen(slide = false) },
+                    predictivePopExitTransition = { exitScreen(slides(initialState, targetState)) }
+                ) {
+                    composable<GalleryRoute> {
+                        TabDestination(barHeight) {
+                            GalleryScreen(
+                                onOpenItem = { id -> nav.navigate(ViewerRoute(id.value)) },
+                                onSelectionActive = { selecting = it },
+                                onImport = importPhotos
+                            )
+                        }
+                    }
+                    composable<AddToAlbumRoute> {
+                        Destination {
+                            GalleryScreen(
+                                addToAlbumId = it.toRoute<AddToAlbumRoute>().albumId,
+                                onOpenItem = { },
+                                onDone = nav::popBackStack
+                            )
+                        }
+                    }
+                    composable<AlbumsRoute> {
+                        TabDestination(barHeight) {
+                            AlbumsScreen(
+                                onOpenAlbum = { id -> nav.navigate(AlbumDetailRoute(id.value)) },
+                                onOpenTrash = { nav.navigate(TrashRoute) },
+                                creating = creatingAlbum,
+                                onCreatingDone = { creatingAlbum = false }
+                            )
+                        }
+                    }
+                    composable<AlbumDetailRoute> {
+                        val albumId = it.toRoute<AlbumDetailRoute>().albumId
+                        Destination {
+                            AlbumDetailScreen(
+                                onBack = nav::popBackStack,
+                                onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, albumId)) },
+                                onAddItems = { nav.navigate(AddToAlbumRoute(albumId)) }
+                            )
+                        }
+                    }
+                    composable<TrashRoute> { Destination { TrashScreen(onBack = nav::popBackStack) } }
+                    composable<SettingsRoute> { TabDestination(barHeight) { SettingsScreen() } }
+                    // Full bleed: the viewer handles system bars itself.
+                    composable<ViewerRoute> {
+                        Destination(PaddingValues()) { ViewerScreen(onBack = nav::popBackStack) }
+                    }
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = showBottomBar,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(TRANSITION_MS)),
+            exit = fadeOut(tween(TRANSITION_MS))
+        ) {
+            fun isOn(t: TopLevel) = destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true
+            fun open(t: TopLevel) {
+                nav.navigate(t.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+            val settings = topLevels.last()
+            FloatingTabBar(
+                tabs = topLevels.dropLast(1).map { t -> Tab(stringResource(t.label), isOn(t)) { open(t) } },
+                buttonIcon = settings.icon,
+                buttonLabel = stringResource(settings.label),
+                buttonSelected = isOn(settings),
+                onButtonClick = { open(settings) },
+                modifier = Modifier.onSizeChanged { measuredBar = with(density) { it.height.toDp() } },
+                action = when {
+                    destination?.hasRoute(GalleryRoute::class) == true ->
+                        TabBarAction(Icons.Outlined.Add, stringResource(R.string.action_import), importPhotos)
+                    destination?.hasRoute(AlbumsRoute::class) == true ->
+                        TabBarAction(Icons.Outlined.Add, stringResource(R.string.album_new)) { creatingAlbum = true }
+                    else -> null
+                }
+            )
+        }
+    }
+}
+
+/** A tab screen draws to the bottom edge and scrolls under the floating bar. */
+@Composable
+private fun AnimatedVisibilityScope.TabDestination(barHeight: Dp, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalTabBarInset provides barHeight) {
+        Destination(PaddingValues(), content)
+    }
+}
+
+/** [padding] defaults to the system navigation bar. */
+@Composable
+private fun AnimatedVisibilityScope.Destination(padding: PaddingValues? = null, content: @Composable () -> Unit) {
+    val reserved = padding
+        ?: PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+    CompositionLocalProvider(LocalDestinationScope provides this) {
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.padding(reserved).consumeWindowInsets(reserved)) { content() }
+        }
+    }
+}

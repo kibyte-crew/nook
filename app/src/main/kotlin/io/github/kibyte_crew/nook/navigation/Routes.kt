@@ -1,0 +1,27 @@
+package io.github.kibyte_crew.nook.navigation
+
+import kotlinx.serialization.Serializable
+
+// Type-safe routes.
+
+@Serializable data object WelcomeRoute
+
+@Serializable data object NewOrRestoreRoute
+
+@Serializable data object SetPinRoute
+
+@Serializable data object GalleryRoute
+
+@Serializable data object AlbumsRoute
+
+@Serializable data object SettingsRoute
+
+@Serializable data object TrashRoute
+
+@Serializable data class AlbumDetailRoute(val albumId: String)
+
+/** Gallery in "pick items for this album" mode. */
+@Serializable data class AddToAlbumRoute(val albumId: String)
+
+/** [albumId] null = all items; otherwise swipe within that album. */
+@Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null)

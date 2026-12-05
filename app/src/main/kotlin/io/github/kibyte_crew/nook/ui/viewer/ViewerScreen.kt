@@ -1,0 +1,408 @@
+package io.github.kibyte_crew.nook.ui.viewer
+
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
+import coil3.request.ImageRequest
+import coil3.size.Size
+import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.model.BackupState
+import io.github.kibyte_crew.nook.data.model.Item
+import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.model.ItemKind
+import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
+import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
+import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
+import io.github.kibyte_crew.nook.ui.designsystem.BarAction
+import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
+import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.aboveItemTransition
+import io.github.kibyte_crew.nook.ui.designsystem.isInTransition
+import io.github.kibyte_crew.nook.ui.designsystem.itemTransition
+import io.github.kibyte_crew.nook.ui.designsystem.thumbnailCacheKey
+import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import me.saket.telephoto.zoomable.rememberZoomableImageState
+
+private val BarColor = Color.Black.copy(alpha = 0.55f)
+private val BottomShade = Color.Black.copy(alpha = 0.75f)
+private const val FRAMES_BEFORE_FULL_IMAGE = 2
+private const val ZOOMED_FRACTION = 0.01f
+
+/** Full-screen photo and video pager. Tap toggles the bars; swipe down closes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel()) {
+    val ids by viewModel.ids.collectAsStateWithLifecycle()
+    // Everything in view was removed (e.g. the last item moved to Trash).
+    if (ids?.isEmpty() == true) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+
+    var currentId by rememberSaveable { mutableStateOf(viewModel.startId.value) }
+    // The tapped photo is a page from the first frame. The pager follows it by key when the rest
+    // arrive, so the opening animation is never restarted by a new layout.
+    val list = ids ?: listOf(ItemId(currentId))
+    val pager = rememberPagerState(initialPage = list.indexOf(ItemId(currentId)).coerceAtLeast(0)) { list.size }
+    var barsVisible by rememberSaveable { mutableStateOf(true) }
+    var videoPlayer by remember { mutableStateOf<Player?>(null) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    var confirmTrash by rememberSaveable { mutableStateOf(false) }
+    var pickAlbum by rememberSaveable { mutableStateOf(false) }
+    var newAlbum by rememberSaveable { mutableStateOf(false) }
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+
+    val transitioning = isInTransition()
+    val page = pager.settledPage.coerceIn(0, list.lastIndex)
+    val shownId = list[page]
+    LaunchedEffect(shownId, ids) { if (ids != null) currentId = shownId.value }
+    val shownItem by remember(shownId) { viewModel.observeItem(shownId) }.collectAsStateWithLifecycle(null)
+
+    // Collected before the picker opens, so its ticks are there from the first frame.
+    val albumsWithItem by remember(shownId) { viewModel.observeAlbumsContaining(shownId) }
+        .collectAsStateWithLifecycle(emptySet())
+
+    val context = LocalContext.current
+    val saveFailed = stringResource(R.string.save_failed)
+    val resources = LocalResources.current
+    fun saveToPhone(item: Item) = viewModel.saveToPhone(item) { folder ->
+        val message = folder?.let { resources.getString(R.string.save_done, it) } ?: saveFailed
+        Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+    }
+
+    val swipes = rememberVerticalSwipes()
+    var zoomed by remember { mutableStateOf(false) }
+
+    SystemBars(visible = barsVisible)
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(swipes.detector(enabled = { !zoomed }, onDown = onBack)) {
+            HorizontalPager(
+                state = pager,
+                key = { list.getOrNull(it)?.value ?: it },
+                // Moved by layout, not by drawing, so the closing animation starts where the photo is.
+                modifier = Modifier.offset { IntOffset(0, swipes.offsetY) }
+            ) { index ->
+                val id = list.getOrNull(index) ?: return@HorizontalPager
+                val item by remember(id) { viewModel.observeItem(id) }.collectAsStateWithLifecycle(null)
+                ViewerPage(
+                    id = id,
+                    item = item,
+                    // Only the page on screen is linked to the grid; neighbours must not fly out of cells.
+                    linked = index == pager.currentPage,
+                    active = index == page,
+                    transitioning = transitioning,
+                    viewModel = viewModel,
+                    onTap = { barsVisible = !barsVisible },
+                    onZoomChanged = { zoomed = it },
+                    onAttachPlayer = { videoPlayer = it },
+                    onDetachPlayer = { if (videoPlayer === it) videoPlayer = null }
+                )
+            }
+        }
+        Box(Modifier.fillMaxSize().aboveItemTransition()) {
+            if (barsVisible) {
+                TopAppBar(
+                    title = {
+                        shownItem?.let {
+                            Column {
+                                Text(Format.date(it.displayTime), style = MaterialTheme.typography.titleMedium)
+                                Text(Format.time(it.displayTime), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showInfo = true }) {
+                            Icon(Icons.Outlined.Info, stringResource(R.string.viewer_info))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BarColor,
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White,
+                        actionIconContentColor = Color.White
+                    )
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, BottomShade)))
+                        .padding(top = 24.dp)
+                ) {
+                    videoPlayer?.let { VideoControls(it) }
+                    ActionBar(
+                        listOf(
+                            BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
+                                pickAlbum = true
+                            },
+                            BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
+                                shownItem?.let(::saveToPhone)
+                            },
+                            BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
+                                confirmTrash = true
+                            }
+                        ),
+                        containerColor = Color.Transparent,
+                        showLabels = false
+                    )
+                }
+            }
+        }
+    }
+
+    if (showInfo) {
+        shownItem?.let { item ->
+            ModalBottomSheet(onDismissRequest = { showInfo = false }) { InfoContent(item) }
+        }
+    }
+    if (pickAlbum) {
+        AlbumPickerSheet(
+            albums = albums,
+            thumbnailFile = viewModel::thumbnailFile,
+            containing = albumsWithItem,
+            onPick = {
+                pickAlbum = false
+                viewModel.addToAlbum(it, shownId)
+            },
+            onNewAlbum = {
+                pickAlbum = false
+                newAlbum = true
+            },
+            onDismiss = { pickAlbum = false }
+        )
+    }
+    if (newAlbum) {
+        AlbumNameSheet(
+            title = stringResource(R.string.album_new),
+            confirmLabel = stringResource(R.string.action_create),
+            onConfirm = {
+                newAlbum = false
+                viewModel.createAlbumWith(it, shownId)
+            },
+            onDismiss = { newAlbum = false }
+        )
+    }
+    if (confirmTrash) {
+        ConfirmSheet(
+            title = stringResource(R.string.viewer_trash_confirm_title),
+            text = stringResource(R.string.trash_confirm_body),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
+            destructive = true,
+            onConfirm = {
+                confirmTrash = false
+                viewModel.trash(shownId)
+            },
+            onDismiss = { confirmTrash = false }
+        )
+    }
+}
+
+/** Hides the status and navigation bars along with the viewer's own bars. */
+@Composable
+private fun SystemBars(visible: Boolean) {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
+    LaunchedEffect(visible) {
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val bars = WindowInsetsCompat.Type.systemBars()
+        if (visible) controller.show(bars) else controller.hide(bars)
+    }
+    DisposableEffect(controller) {
+        onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+@Composable
+private fun ViewerPage(
+    id: ItemId,
+    item: Item?,
+    linked: Boolean,
+    active: Boolean,
+    transitioning: Boolean,
+    viewModel: ViewerViewModel,
+    onTap: () -> Unit,
+    onZoomChanged: (Boolean) -> Unit,
+    onAttachPlayer: (Player) -> Unit,
+    onDetachPlayer: (Player) -> Unit
+) {
+    val file = remember(item?.id) { item?.let(viewModel::mediaFile) }
+    val video = item?.kind == ItemKind.VIDEO && file != null
+    val imageState = rememberZoomableImageState()
+    // The full-resolution viewer is costly to set up. Leaving it out of the first frames lets the
+    // opening animation start the moment the photo is tapped.
+    var settingUp by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        repeat(FRAMES_BEFORE_FULL_IMAGE) { withFrameNanos {} }
+        settingUp = false
+    }
+    // Each photo is met unzoomed: leaving it puts it back.
+    LaunchedEffect(active, video) {
+        if (!active) {
+            imageState.zoomableState.resetZoom(snap())
+        } else {
+            snapshotFlow { !video && (imageState.zoomableState.zoomFraction ?: 0f) > ZOOMED_FRACTION }
+                .collect { onZoomChanged(it) }
+        }
+    }
+    val fullImageShown = !video && !transitioning && imageState.isImageDisplayed
+
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
+        // Shaped like the photo itself, so the grid's square crop opens out into the whole picture.
+        // It stays underneath until the full image is up, and is what travels back to the grid.
+        Thumbnail(
+            viewModel,
+            id,
+            Modifier
+                .aspectRatio(rememberAspectRatio(id, item))
+                .itemTransition(id, enabled = linked)
+                .alpha(if (fullImageShown) 0f else 1f)
+        )
+        if (item == null) return@Box
+        if (video) {
+            // A video surface can't animate, so the player only exists once things are still.
+            if (active && !transitioning) {
+                VideoPlayer(file!!, onAttachPlayer, onDetachPlayer, onTap, Modifier.fillMaxSize())
+            }
+        } else if (!settingUp) {
+            ZoomableAsyncImage(
+                model = file ?: viewModel.thumbnailFile(item.id),
+                contentDescription = stringResource(
+                    if (item.kind == ItemKind.VIDEO) R.string.cd_video else R.string.cd_photo
+                ),
+                state = imageState,
+                modifier = Modifier.fillMaxSize().alpha(if (transitioning) 0f else 1f),
+                onClick = { onTap() }
+            )
+        }
+    }
+}
+
+/** Width over height, known on the first frame from the grid's cached thumbnail. */
+@Composable
+private fun rememberAspectRatio(id: ItemId, item: Item?): Float {
+    val context = LocalContext.current
+    val cached = remember(id) {
+        SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(thumbnailCacheKey(id)))?.image
+    }
+    return when {
+        cached != null && cached.width > 0 && cached.height > 0 -> cached.width.toFloat() / cached.height
+        item != null && item.width > 0 && item.height > 0 -> item.width.toFloat() / item.height
+        else -> 1f
+    }
+}
+
+@Composable
+private fun Thumbnail(viewModel: ViewerViewModel, id: ItemId, modifier: Modifier) {
+    val context = LocalContext.current
+    val request = remember(id) {
+        ImageRequest.Builder(context)
+            .data(viewModel.thumbnailFile(id))
+            .placeholderMemoryCacheKey(thumbnailCacheKey(id))
+            // The size changes every frame while it animates; always decode the whole thumbnail.
+            .size(Size.ORIGINAL)
+            .build()
+    }
+    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+@Composable
+private fun InfoContent(item: Item) {
+    val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        @Composable
+        fun row(label: Int, value: String) {
+            ListItem(
+                overlineContent = { Text(stringResource(label)) },
+                headlineContent = { Text(value) },
+                colors = colors
+            )
+        }
+        // The vault's own name. Picker sources only offer meaningless names like "20.png".
+        row(R.string.info_name, "${item.id}.${item.mediaExt}")
+        row(
+            if (item.capturedAt != null) R.string.info_taken else R.string.info_added,
+            Format.dateTime(item.displayTime)
+        )
+        row(R.string.info_size, Format.bytes(item.mediaSizeBytes))
+        row(R.string.info_dimensions, "${item.width} × ${item.height}")
+        item.durationMs?.let { row(R.string.info_duration, Format.duration(it)) }
+        val lat = item.latitude
+        val lon = item.longitude
+        if (lat != null && lon != null) row(R.string.info_location, Format.coordinates(lat, lon))
+        row(
+            R.string.info_backup,
+            stringResource(
+                when (item.backupState) {
+                    BackupState.BACKED_UP -> R.string.backup_done
+                    BackupState.UPLOADING, BackupState.VERIFYING, BackupState.QUEUED -> R.string.backup_uploading
+                    else -> R.string.backup_none
+                }
+            )
+        )
+    }
+}
