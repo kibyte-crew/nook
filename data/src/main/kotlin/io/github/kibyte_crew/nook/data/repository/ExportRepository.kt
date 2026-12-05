@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.model.Item
@@ -41,8 +42,13 @@ class ExportRepository @Inject constructor(
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, item.sourceName.ifBlank { source.name })
-            put(MediaStore.MediaColumns.MIME_TYPE, item.mime)
+            // The stored file may be a different type from what was imported, or the original of it.
+            val name = item.sourceName.substringBeforeLast('.').ifBlank { item.id.value }
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.${source.extension}")
+            put(
+                MediaStore.MediaColumns.MIME_TYPE,
+                MimeTypeMap.getSingleton().getMimeTypeFromExtension(source.extension.lowercase()) ?: item.mime
+            )
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             // Hidden from other apps until the copy is complete.
             put(MediaStore.MediaColumns.IS_PENDING, 1)

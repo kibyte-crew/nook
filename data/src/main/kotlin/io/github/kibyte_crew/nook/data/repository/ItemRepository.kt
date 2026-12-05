@@ -7,6 +7,8 @@ import androidx.paging.map
 import io.github.kibyte_crew.nook.data.database.GridItemRow
 import io.github.kibyte_crew.nook.data.database.ItemDao
 import io.github.kibyte_crew.nook.data.database.toModel
+import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
+import io.github.kibyte_crew.nook.data.datastore.GalleryView
 import io.github.kibyte_crew.nook.data.model.GridItem
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -19,6 +21,12 @@ import kotlinx.coroutines.flow.map
 
 /** Ids per query. SQLite before 3.32 (Android 11) allows 999 values, minus the other arguments. */
 internal const val QUERY_CHUNK = 900
+
+/** What compression has saved: [count] photos that took [beforeBytes] and now take [afterBytes]. */
+data class Savings(val count: Int = 0, val beforeBytes: Long = 0, val afterBytes: Long = 0) {
+    val savedBytes: Long get() = (beforeBytes - afterBytes).coerceAtLeast(0)
+    val percent: Int get() = if (beforeBytes == 0L) 0 else (savedBytes * 100 / beforeBytes).toInt()
+}
 
 internal val GRID_PAGING = PagingConfig(pageSize = 120, prefetchDistance = 120, enablePlaceholders = true)
 
@@ -33,6 +41,7 @@ internal fun GridItemRow.toModel() = GridItem(
     backupState = backupState,
     residency = residency,
     trashedAt = trashedAt,
+    sizeBytes = mediaSizeBytes,
     takenAt = takenAt
 )
 
@@ -41,16 +50,23 @@ class ItemRepository @Inject constructor(
     private val itemDao: ItemDao,
     private val vaultFiles: VaultFiles
 ) {
-    fun pagedActive(): Flow<PagingData<GridItem>> =
-        Pager(GROUPED_PAGING) { itemDao.pagedActive() }.flow.map { data -> data.map { it.toModel() } }
+    fun pagedActive(view: GalleryView = GalleryView()): Flow<PagingData<GridItem>> =
+        Pager(GROUPED_PAGING) { itemDao.pagedActive(view.sort.name, view.filter.kind?.name) }
+            .flow.map { data -> data.map { it.toModel() } }
 
-    fun observeActiveIds(): Flow<List<ItemId>> = itemDao.observeActiveIds().map { ids -> ids.map(::ItemId) }
+    fun observeActiveIds(view: GalleryView = GalleryView()): Flow<List<ItemId>> =
+        itemDao.observeActiveIds(view.sort.name, view.filter.kind?.name).map { ids -> ids.map(::ItemId) }
+
+    fun observeActiveCount(filter: GalleryFilter): Flow<Int> = itemDao.observeActiveCountOfKind(filter.kind?.name)
 
     fun observeActiveCount(): Flow<Int> = itemDao.observeActiveCount()
 
     fun observeItem(id: ItemId): Flow<Item?> = itemDao.observe(id.value).map { it?.toModel() }
 
     fun observeLocalMediaBytes(): Flow<Long> = itemDao.observeLocalMediaBytes()
+
+    fun observeSavings(): Flow<Savings> =
+        itemDao.observeSavings().map { Savings(it.count, it.beforeBytes, it.afterBytes) }
 
     fun observePendingBackupCount(): Flow<Int> = itemDao.observePendingBackupCount()
 

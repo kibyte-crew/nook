@@ -35,7 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,24 +55,30 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.video.VideoFrameDecoder
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
 import io.github.kibyte_crew.nook.data.repository.StagedBatch
 import io.github.kibyte_crew.nook.data.repository.StagedEntry
+import io.github.kibyte_crew.nook.ui.designsystem.CompressionStatus
 import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
 import io.github.kibyte_crew.nook.ui.importer.importSummaryText
 import kotlinx.coroutines.delay
 
 private const val CLOSE_AFTER_SUCCESS_MS = 1_400L
+private const val CLOSE_AFTER_RESULT_MS = 2_500L
 
 /**
  * A sheet over the app that is sharing. Add asks for the fingerprint and then adds; Cancel closes.
+ * While photos are compressed it stays until done or closed.
  */
 @Composable
 fun ShareScreen(viewModel: ShareViewModel, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val importing = state is ShareState.Importing
+    val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()
 
     // Leaving mid-import would stop it halfway.
     BackHandler(enabled = importing) {}
@@ -107,12 +115,13 @@ fun ShareScreen(viewModel: ShareViewModel, onClose: () -> Unit) {
                     )
                     is ShareState.Copying ->
                         Progress(stringResource(R.string.share_copying, s.done, s.total), fraction(s.done, s.total))
-                    is ShareState.Ready -> ReadyContent(s.batch, viewModel::add, onClose)
+                    is ShareState.Ready -> ReadyContent(s.batch, defaultQuality, viewModel::add, onClose)
                     is ShareState.Importing -> Progress(
                         stringResource(R.string.import_progress, (s.done + 1).coerceAtMost(s.total), s.total),
                         fraction(s.done, s.total)
                     )
                     is ShareState.Finished -> FinishedContent(s.summary, onClose)
+                    is ShareState.Compressing -> CompressingContent(s, onClose)
                 }
             }
         }
@@ -141,7 +150,14 @@ private fun Message(text: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ReadyContent(batch: StagedBatch, onAuthorised: () -> Unit, onClose: () -> Unit) {
+private fun ReadyContent(
+    batch: StagedBatch,
+    defaultQuality: MediaQuality,
+    onAuthorised: (MediaQuality) -> Unit,
+    onClose: () -> Unit
+) {
+    var chosen by remember { mutableStateOf<MediaQuality?>(null) }
+    val quality = chosen ?: defaultQuality
     val context = LocalContext.current
     val activity = LocalActivity.current as? FragmentActivity
     // Without any screen lock there is nothing to ask for; the button alone confirms.
@@ -152,7 +168,7 @@ private fun ReadyContent(batch: StagedBatch, onAuthorised: () -> Unit, onClose: 
 
     fun confirm() {
         if (!secure) {
-            onAuthorised()
+            onAuthorised(quality)
             return
         }
         val host = activity ?: return
@@ -160,7 +176,8 @@ private fun ReadyContent(batch: StagedBatch, onAuthorised: () -> Unit, onClose: 
             host,
             ContextCompat.getMainExecutor(host),
             object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onAuthorised()
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
+                    onAuthorised(quality)
             }
         )
         prompt.authenticate(
@@ -190,12 +207,32 @@ private fun ReadyContent(batch: StagedBatch, onAuthorised: () -> Unit, onClose: 
             color = MaterialTheme.colorScheme.error
         )
     }
+    QualityPicker(quality, { chosen = it }, Modifier.padding(horizontal = 24.dp))
     SheetActions(
         confirmLabel = stringResource(R.string.share_add),
         onConfirm = ::confirm,
         onCancel = onClose,
         confirmIcon = Icons.Outlined.Fingerprint.takeIf { secure }
     )
+}
+
+@Composable
+private fun CompressingContent(state: ShareState.Compressing, onClose: () -> Unit) {
+    val summary = state.summary
+    val clean = summary.failed == 0 &&
+        summary.unsupported == 0 &&
+        !summary.stoppedForSpace &&
+        summary.alreadyInVault == 0 &&
+        summary.inTrash == 0
+    CompressionStatus(state.progress)
+    if (!clean) Text(importSummaryText(summary), textAlign = TextAlign.Center)
+    if (state.progress.finished && clean) {
+        LaunchedEffect(Unit) {
+            delay(CLOSE_AFTER_RESULT_MS)
+            onClose()
+        }
+    }
+    SheetActions(stringResource(R.string.action_close), onClose)
 }
 
 @Composable

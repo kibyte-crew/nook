@@ -7,18 +7,25 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
+import io.github.kibyte_crew.nook.data.datastore.MediaQuality
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.repository.CompressionProgress
 import io.github.kibyte_crew.nook.data.repository.ContentUriSource
 import io.github.kibyte_crew.nook.data.repository.ImportEvent
 import io.github.kibyte_crew.nook.data.repository.ImportRepository
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
+import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.StagedBatch
 import io.github.kibyte_crew.nook.data.security.PinManager
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -39,6 +46,8 @@ sealed interface ShareState {
     data class Importing(val done: Int, val total: Int) : ShareState
 
     data class Finished(val summary: ImportSummary) : ShareState
+
+    data class Compressing(val summary: ImportSummary, val progress: CompressionProgress) : ShareState
 }
 
 /**
@@ -51,6 +60,8 @@ class ShareViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val importRepository: ImportRepository,
     private val pinManager: PinManager,
+    private val processingRepository: ProcessingRepository,
+    settings: SettingsRepository,
     private val dispatchers: AppDispatchers
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShareState>(ShareState.Starting)
@@ -58,6 +69,9 @@ class ShareViewModel @Inject constructor(
 
     private var job: Job? = null
     private var pendingBatch: String? = null
+
+    val defaultQuality = settings.settings.map { it.defaultQuality }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MediaQuality.COMPRESSED)
 
     fun start(uris: List<Uri>) {
         if (job != null) return
@@ -83,15 +97,23 @@ class ShareViewModel @Inject constructor(
     }
 
     /** Call only after the user has confirmed. */
-    fun add() {
+    fun add(quality: MediaQuality) {
         val batch = (_state.value as? ShareState.Ready)?.batch ?: return
         _state.value = ShareState.Importing(0, batch.entries.size)
         job = viewModelScope.launch {
-            importRepository.importInbox(batch, albumId = null).collect { event ->
-                _state.value = when (event) {
-                    is ImportEvent.Progress -> ShareState.Importing(event.done, event.total)
-                    is ImportEvent.Finished -> ShareState.Finished(event.summary)
+            var finished: ImportSummary? = null
+            importRepository.importInbox(batch, albumId = null, quality).collect { event ->
+                when (event) {
+                    is ImportEvent.Progress -> _state.value = ShareState.Importing(event.done, event.total)
+                    is ImportEvent.Finished -> finished = event.summary
                 }
+            }
+            val summary = finished ?: return@launch
+            if (summary.queuedIds.isEmpty()) {
+                _state.value = ShareState.Finished(summary)
+            } else {
+                processingRepository.observeProgress(summary.queuedIds)
+                    .collect { _state.value = ShareState.Compressing(summary, it) }
             }
         }
     }

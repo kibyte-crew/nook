@@ -206,7 +206,14 @@ private fun VaultNavHost() {
                             )
                         }
                     }
-                    composable<TrashRoute> { Destination { TrashScreen(onBack = nav::popBackStack) } }
+                    composable<TrashRoute> {
+                        Destination {
+                            TrashScreen(
+                                onBack = nav::popBackStack,
+                                onOpenItem = { nav.navigate(ViewerRoute(it.value, trashed = true)) }
+                            )
+                        }
+                    }
                     composable<SettingsRoute> { TabDestination(barHeight) { SettingsScreen() } }
                     // Full bleed: the viewer handles system bars itself.
                     composable<ViewerRoute> {

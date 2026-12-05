@@ -69,7 +69,8 @@ fun LargeTitleBar(
     scrollBehavior: TopAppBarScrollBehavior?,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
-    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    controls: (@Composable () -> Unit)? = null
 ) {
     val state = scrollBehavior?.state
     val collapsible = with(LocalDensity.current) { (TITLE_AREA_HEIGHT - BUTTON_ROW_HEIGHT).toPx() }
@@ -104,6 +105,10 @@ fun LargeTitleBar(
                 navigationIcon()
                 Spacer(Modifier.weight(1f))
                 actions()
+            }
+            // In the room under the centred title, so the header is no taller for having them.
+            if (controls != null) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)) { controls() }
             }
         }
     }
@@ -141,7 +146,8 @@ fun HidingTitleBar(
     header: HidingHeader,
     pinned: Boolean,
     navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable () -> Unit = {}
+    actions: @Composable () -> Unit = {},
+    controls: (@Composable () -> Unit)? = null
 ) {
     val state = header.state
     LaunchedEffect(pinned) { if (pinned) state.heightOffset = 0f }
@@ -153,7 +159,7 @@ fun HidingTitleBar(
                     .onSizeChanged { state.heightOffsetLimit = -it.height.toFloat() }
                     .graphicsLayer { translationY = if (pinned) 0f else state.heightOffset }
             ) {
-                LargeTitleBar(title, null, navigationIcon, actions, WindowInsets(0))
+                LargeTitleBar(title, null, navigationIcon, actions, WindowInsets(0), controls)
             }
         }
     }

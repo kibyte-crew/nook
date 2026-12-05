@@ -10,5 +10,6 @@ data class GridItem(
     val residency: Residency,
     val trashedAt: Long?,
     /** Capture time if known, else import time. */
-    val takenAt: Long
+    val takenAt: Long,
+    val sizeBytes: Long = 0
 )

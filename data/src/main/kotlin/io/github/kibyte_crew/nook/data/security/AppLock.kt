@@ -18,6 +18,9 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
 
     private data class Exemption(val flow: ExternalFlow, val startedRealtime: Long)
 
+    /** Off means leaving Nook or turning the screen off doesn't lock; a new process still starts locked. */
+    @Volatile var autoLock = true
+
     @Volatile private var exemption: Exemption? = null
 
     @Volatile private var leftDuringExemption = false
@@ -57,6 +60,7 @@ class AppLock(private val clock: Clock, private val exemptionTtlMs: Long = EXEMP
     }
 
     private fun onLeave() {
+        if (!autoLock) return
         if (exemption != null && !isExemptionExpired()) {
             leftDuringExemption = true
         } else {

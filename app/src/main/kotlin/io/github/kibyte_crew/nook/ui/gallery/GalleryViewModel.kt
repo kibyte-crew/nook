@@ -1,21 +1,29 @@
 package io.github.kibyte_crew.nook.ui.gallery
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.kibyte_crew.nook.data.datastore.GallerySort
+import io.github.kibyte_crew.nook.data.datastore.GalleryView
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
+import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
+import io.github.kibyte_crew.nook.ui.designsystem.asCells
 import io.github.kibyte_crew.nook.ui.designsystem.groupedByDay
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,9 +33,25 @@ class GalleryViewModel @Inject constructor(
     private val itemRepository: ItemRepository,
     private val albumRepository: AlbumRepository,
     private val trashRepository: TrashRepository,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val galleryView: GalleryViewRepository,
+    savedState: SavedStateHandle
 ) : ViewModel() {
-    val items = itemRepository.pagedActive().map { it.groupedByDay() }.cachedIn(viewModelScope)
+    // Picking items for an album always shows the whole library by date.
+    private val picking = savedState.contains("albumId")
+
+    private val shownView = if (picking) flowOf(GalleryView()) else galleryView.view
+
+    val view = shownView
+        .stateIn(viewModelScope, SharingStarted.Eagerly, GalleryView())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val items = shownView.flatMapLatest { view ->
+        itemRepository.pagedActive(view).map { data ->
+            // Headings only make sense in date order.
+            if (view.sort == GallerySort.SIZE) data.asCells() else data.groupedByDay()
+        }
+    }.cachedIn(viewModelScope)
 
     val columns = settings.settings.map { it.gridColumns }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 4)
@@ -35,7 +59,8 @@ class GalleryViewModel @Inject constructor(
     val albums = albumRepository.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    val total = itemRepository.observeActiveCount()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val total = view.flatMapLatest { itemRepository.observeActiveCount(it.filter) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
 
     fun observeAlbumItems(albumId: String): Flow<Set<ItemId>> =
@@ -48,7 +73,11 @@ class GalleryViewModel @Inject constructor(
     }
 
     fun selectAll(onIds: (List<ItemId>) -> Unit) {
-        viewModelScope.launch { onIds(itemRepository.observeActiveIds().first()) }
+        viewModelScope.launch { onIds(itemRepository.observeActiveIds(view.value).first()) }
+    }
+
+    fun setView(value: GalleryView) {
+        galleryView.choose(value)
     }
 
     fun trash(ids: Set<ItemId>) {

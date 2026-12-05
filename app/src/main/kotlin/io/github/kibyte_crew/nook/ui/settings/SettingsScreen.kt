@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -48,10 +49,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
+import io.github.kibyte_crew.nook.data.datastore.GallerySort
+import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
+import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.swatch
+import io.github.kibyte_crew.nook.ui.gallery.label
 
 /** Settings. Rows for features not built yet say so instead of pretending to work. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,6 +67,11 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val allowScreenshots by viewModel.allowScreenshots.collectAsStateWithLifecycle()
     val skipPin by viewModel.skipPin.collectAsStateWithLifecycle()
     val accent by viewModel.accent.collectAsStateWithLifecycle()
+    val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()
+    val minBattery by viewModel.minBattery.collectAsStateWithLifecycle()
+    val savings by viewModel.savings.collectAsStateWithLifecycle()
+    val defaultSort by viewModel.defaultSort.collectAsStateWithLifecycle()
+    val autoLock by viewModel.autoLock.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val later = stringResource(R.string.settings_coming_later)
     val repoUrl = "https://github.com/${viewModel.config.githubRepo}"
@@ -78,6 +88,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             SettingsGroup(R.string.settings_theme) {
                 AccentPicker(accent, viewModel::setAccent)
             }
+            SettingsGroup(R.string.settings_photos_page) {
+                SettingLabel(R.string.settings_default_sort, R.string.settings_default_sort_body)
+                SortChoices(defaultSort, viewModel::setDefaultSort)
+            }
+            SettingsGroup(R.string.settings_media) {
+                SettingLabel(R.string.settings_default_quality, R.string.settings_default_quality_body)
+                QualityPicker(defaultQuality, viewModel::setDefaultQuality, Modifier.padding(horizontal = 16.dp))
+                SettingLabel(R.string.settings_min_battery, R.string.settings_min_battery_body)
+                BatteryChoices(minBattery, viewModel::setMinBattery)
+            }
             SettingsGroup(R.string.settings_backup) {
                 SettingsRow(stringResource(R.string.settings_backup_google), later)
             }
@@ -86,12 +106,36 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     stringResource(R.string.settings_storage_usage),
                     pluralStringResource(R.plurals.settings_usage, count, count, Format.bytes(bytes))
                 )
+                SettingsRow(
+                    stringResource(R.string.settings_saved),
+                    if (savings.count == 0) {
+                        stringResource(R.string.settings_saved_none)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.settings_saved_detail,
+                            savings.count,
+                            savings.count,
+                            Format.bytes(savings.beforeBytes),
+                            Format.bytes(savings.afterBytes),
+                            Format.bytes(savings.savedBytes),
+                            savings.percent
+                        )
+                    }
+                )
             }
             SettingsGroup(R.string.settings_security) {
                 SettingsRow(stringResource(R.string.settings_change_pin), later)
-                SettingsRow(
-                    stringResource(R.string.settings_auto_lock),
-                    stringResource(R.string.settings_auto_lock_body)
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_auto_lock)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                if (autoLock) R.string.settings_auto_lock_body else R.string.settings_auto_lock_off
+                            )
+                        )
+                    },
+                    trailingContent = { Switch(autoLock, onCheckedChange = viewModel::setAutoLock) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
             }
             SettingsGroup(R.string.settings_about) {
@@ -118,6 +162,58 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 }
             }
             Spacer(Modifier.height(24.dp + LocalTabBarInset.current))
+        }
+    }
+}
+
+@Composable
+private fun SettingLabel(title: Int, body: Int) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SortChoices(selected: GallerySort, onSelect: (GallerySort) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        GallerySort.entries.forEach { sort ->
+            FilterChip(
+                selected = sort == selected,
+                onClick = { onSelect(sort) },
+                label = { Text(stringResource(sort.label())) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatteryChoices(selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        NookSettings.COMPRESS_MIN_BATTERY_CHOICES.forEach { percent ->
+            FilterChip(
+                selected = percent == selected,
+                onClick = { onSelect(percent) },
+                label = {
+                    Text(
+                        if (percent == 0) {
+                            stringResource(R.string.settings_battery_any)
+                        } else {
+                            stringResource(R.string.settings_battery_percent, percent)
+                        }
+                    )
+                }
+            )
         }
     }
 }

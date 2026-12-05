@@ -38,7 +38,8 @@ data class UnlockState(
     val deviceAuthFailed: Boolean = false,
     val keyUnavailable: Boolean = false,
     val showForgotPin: Boolean = false,
-    val notBackedUpCount: Int? = null
+    val notBackedUpCount: Int? = null,
+    val autoLock: Boolean = true
 )
 
 /** Unlock flow: device auth (biometric or screen lock), then always the Nook PIN. */
@@ -63,6 +64,7 @@ class UnlockViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { refreshLockout() }
+        viewModelScope.launch { settings.settings.collect { s -> _state.update { it.copy(autoLock = s.autoLock) } } }
         // This ViewModel outlives an unlock, so every new lock starts again from the first step.
         viewModelScope.launch { appLock.isLocked.collect { locked -> if (locked) restart() } }
     }

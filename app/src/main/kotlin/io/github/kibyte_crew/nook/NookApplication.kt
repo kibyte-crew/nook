@@ -8,19 +8,35 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.common.Clock
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
+import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
-class NookApplication : Application() {
+class NookApplication :
+    Application(),
+    Configuration.Provider {
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject lateinit var processing: ProcessingRepository
+
     @Inject lateinit var appLock: AppLock
+
+    @Inject lateinit var settings: SettingsRepository
 
     @Inject lateinit var vaultFiles: VaultFiles
 
@@ -30,15 +46,29 @@ class NookApplication : Application() {
 
     private val appScope by lazy { CoroutineScope(SupervisorJob() + dispatchers.io) }
 
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
     override fun onCreate() {
         super.onCreate()
         registerAutoLock()
+        appScope.launch { settings.settings.collect { appLock.autoLock = it.autoLock } }
         // Startup cleanup: stale staging,
         // leftover share-inbox batches and expired share copies.
         val startedAt = clock.nowMillis()
         appScope.launch {
             vaultFiles.cleanupStaging(startedAt)
             vaultFiles.cleanupShareDir(startedAt)
+        }
+        // Covers every way photos get queued, and the battery rising far enough to compress them.
+        ProcessingWorker.schedulePeriodicCheck(this)
+        appScope.launch {
+            combine(processing.observeUnprocessedCount(), processing.observeBatteryAllows()) { count, allowed ->
+                count > 0 && allowed
+            }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect { ProcessingWorker.enqueue(this@NookApplication) }
         }
     }
 

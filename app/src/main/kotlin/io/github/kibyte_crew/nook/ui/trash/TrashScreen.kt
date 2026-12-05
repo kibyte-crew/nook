@@ -35,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
@@ -47,10 +48,14 @@ import io.github.kibyte_crew.nook.ui.designsystem.rememberHidingHeader
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import kotlinx.coroutines.launch
 
-/** Trash. Items are not viewable here; tap selects. */
+/** Trash. Tap previews an item, long-press selects. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = hiltViewModel()) {
+fun TrashScreen(
+    onBack: () -> Unit,
+    onOpenItem: (ItemId) -> Unit,
+    viewModel: TrashViewModel = hiltViewModel()
+) {
     val items = viewModel.items.collectAsLazyPagingItems()
     val selection = rememberSelectionState()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +127,7 @@ fun TrashScreen(onBack: () -> Unit, viewModel: TrashViewModel = hiltViewModel())
                     columns = 4,
                     selection = selection.ids,
                     thumbnailFor = viewModel::thumbnailFile,
-                    onClick = { item, _ -> selection.toggle(item.id) },
+                    onClick = { item, _ -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
                     onLongClick = { selection.toggle(it.id) },
                     showBackupBadge = false,
                     contentPadding = PaddingValues(top = top),

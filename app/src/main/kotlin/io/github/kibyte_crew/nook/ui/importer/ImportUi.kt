@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -17,28 +21,79 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
+import io.github.kibyte_crew.nook.ui.designsystem.CompressionStatus
+import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
+import kotlinx.coroutines.delay
 
 /**
- * Hosts the import progress sheet and returns a function that opens the system photo picker.
- * No storage permission is needed.
+ * Hosts the import sheets and returns the function that starts an import: pick a quality, then
+ * pick files in the system photo picker. No storage permission is needed.
  */
 @Composable
 fun rememberImportLauncher(viewModel: ImportViewModel = hiltViewModel()): () -> Unit {
     val launcher = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris -> viewModel.onPicked(uris) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val defaultQuality by viewModel.defaultQuality.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
+    if (choosing) {
+        QualitySheet(
+            initial = defaultQuality,
+            onChoose = { quality ->
+                choosing = false
+                viewModel.onPickerOpening(quality)
+                launcher.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo))
+            },
+            onDismiss = { choosing = false }
+        )
+    }
     when (val s = state) {
         ImportUiState.Idle -> Unit
         is ImportUiState.Running -> ImportProgressSheet(s, onCancel = viewModel::cancel)
         is ImportUiState.Done -> ImportSummarySheet(s.summary, onDismiss = viewModel::dismiss)
+        is ImportUiState.Compressing -> CompressionSheet(s, onDismiss = viewModel::dismiss)
     }
-    return {
-        viewModel.onPickerOpening()
-        launcher.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo))
+    return { choosing = true }
+}
+
+@Composable
+private fun QualitySheet(initial: MediaQuality, onChoose: (MediaQuality) -> Unit, onDismiss: () -> Unit) {
+    var quality by rememberSaveable { mutableStateOf(initial) }
+    BottomSheet(onDismiss, stringResource(R.string.action_import)) { close ->
+        QualityPicker(quality, { quality = it }, Modifier.padding(horizontal = 24.dp))
+        SheetActions(
+            confirmLabel = stringResource(R.string.import_choose),
+            onConfirm = { close { onChoose(quality) } },
+            onCancel = { close(onDismiss) }
+        )
     }
 }
+
+/** Stays while photos are compressed; closes itself only after a clean finish. */
+@Composable
+private fun CompressionSheet(state: ImportUiState.Compressing, onDismiss: () -> Unit) {
+    // Anything skipped or failed during the import itself needs reading.
+    val clean = state.summary.copy(added = 0, addedIds = emptyList(), queuedIds = emptyList()) == ImportSummary()
+    BottomSheet(onDismiss) { close ->
+        CompressionStatus(state.progress)
+        if (!clean) {
+            Text(importSummaryText(state.summary), modifier = Modifier.padding(horizontal = 24.dp))
+        }
+        if (state.progress.finished && clean) {
+            LaunchedEffect(Unit) {
+                delay(CLOSE_AFTER_RESULT_MS)
+                close(onDismiss)
+            }
+        }
+        SheetActions(stringResource(R.string.action_close), { close(onDismiss) })
+    }
+}
+
+private const val CLOSE_AFTER_RESULT_MS = 2_500L
 
 @Composable
 fun ImportProgressSheet(state: ImportUiState.Running, onCancel: () -> Unit) {
@@ -66,7 +121,7 @@ fun ImportSummarySheet(summary: ImportSummary, onDismiss: () -> Unit) {
 @Composable
 fun importSummaryText(summary: ImportSummary): String = buildList {
     // "0 items added" only matters when there is nothing else to say.
-    val nothingElse = summary.copy(added = 0, addedIds = emptyList()) == ImportSummary()
+    val nothingElse = summary.copy(added = 0, addedIds = emptyList(), queuedIds = emptyList()) == ImportSummary()
     if (summary.added > 0 || nothingElse) {
         add(pluralStringResource(R.plurals.import_added, summary.added, summary.added))
     }

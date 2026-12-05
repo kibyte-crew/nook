@@ -29,6 +29,8 @@ class TrashRepository @Inject constructor(
     private val clock: Clock,
     private val dispatchers: AppDispatchers
 ) {
+    fun observeTrashedIds(): Flow<List<ItemId>> = itemDao.observeTrashedIds().map { ids -> ids.map(::ItemId) }
+
     fun pagedTrashed(): Flow<PagingData<GridItem>> =
         Pager(GRID_PAGING) { itemDao.pagedTrashed() }.flow.map { data -> data.map { it.toModel() } }
 

@@ -2,23 +2,31 @@ package io.github.kibyte_crew.nook.ui.importer
 
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
+import io.github.kibyte_crew.nook.data.datastore.MediaQuality
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
+import io.github.kibyte_crew.nook.data.repository.CompressionProgress
 import io.github.kibyte_crew.nook.data.repository.ContentUriSource
 import io.github.kibyte_crew.nook.data.repository.ImportEvent
 import io.github.kibyte_crew.nook.data.repository.ImportRepository
 import io.github.kibyte_crew.nook.data.repository.ImportSummary
+import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.ExternalFlow
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -28,12 +36,17 @@ sealed interface ImportUiState {
     data class Running(val done: Int, val total: Int) : ImportUiState
 
     data class Done(val summary: ImportSummary) : ImportUiState
+
+    data class Compressing(val summary: ImportSummary, val progress: CompressionProgress) : ImportUiState
 }
 
 @HiltViewModel
 class ImportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val importRepository: ImportRepository,
+    private val processingRepository: ProcessingRepository,
+    private val savedState: SavedStateHandle,
+    settings: SettingsRepository,
     private val appLock: AppLock,
     private val dispatchers: AppDispatchers
 ) : ViewModel() {
@@ -42,8 +55,15 @@ class ImportViewModel @Inject constructor(
 
     private var job: Job? = null
 
+    val defaultQuality = settings.settings.map { it.defaultQuality }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MediaQuality.COMPRESSED)
+
     /** Leaving for the system picker must not lock the vault. */
-    fun onPickerOpening() = appLock.beginExternalFlow(ExternalFlow.PHOTO_PICKER)
+    fun onPickerOpening(quality: MediaQuality) {
+        // Saved: the system may close Nook while the picker is in front.
+        savedState[QUALITY] = quality.name
+        appLock.beginExternalFlow(ExternalFlow.PHOTO_PICKER)
+    }
 
     fun onPicked(uris: List<Uri>, albumId: AlbumId? = null) {
         appLock.endExternalFlow()
@@ -53,11 +73,20 @@ class ImportViewModel @Inject constructor(
             val sources = withContext(dispatchers.io) {
                 uris.map { ContentUriSource.from(context, it, takePersistablePermission = true) }
             }
-            importRepository.import(sources, albumId).collect { event ->
-                _state.value = when (event) {
-                    is ImportEvent.Progress -> ImportUiState.Running(event.done, event.total)
-                    is ImportEvent.Finished -> ImportUiState.Done(event.summary)
+            val quality = savedState.get<String>(QUALITY)?.let(MediaQuality::valueOf) ?: defaultQuality.value
+            var finished: ImportSummary? = null
+            importRepository.import(sources, albumId, quality).collect { event ->
+                when (event) {
+                    is ImportEvent.Progress -> _state.value = ImportUiState.Running(event.done, event.total)
+                    is ImportEvent.Finished -> finished = event.summary
                 }
+            }
+            val summary = finished ?: return@launch
+            if (summary.queuedIds.isEmpty()) {
+                _state.value = ImportUiState.Done(summary)
+            } else {
+                processingRepository.observeProgress(summary.queuedIds)
+                    .collect { _state.value = ImportUiState.Compressing(summary, it) }
             }
         }
     }
@@ -68,7 +97,13 @@ class ImportViewModel @Inject constructor(
         _state.value = ImportUiState.Idle
     }
 
+    /** Closes the sheet. Compression carries on without it. */
     fun dismiss() {
+        job?.cancel()
         _state.value = ImportUiState.Idle
+    }
+
+    private companion object {
+        const val QUALITY = "quality"
     }
 }

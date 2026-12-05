@@ -23,5 +23,5 @@ import kotlinx.serialization.Serializable
 /** Gallery in "pick items for this album" mode. */
 @Serializable data class AddToAlbumRoute(val albumId: String)
 
-/** [albumId] null = all items; otherwise swipe within that album. */
-@Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null)
+/** [albumId] null = all items; otherwise swipe within that album. [trashed] swipes within Trash. */
+@Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null, val trashed: Boolean = false)

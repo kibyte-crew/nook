@@ -21,6 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
+import io.github.kibyte_crew.nook.data.datastore.GallerySort
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
@@ -45,6 +48,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
+import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
@@ -73,6 +77,8 @@ fun GalleryScreen(
     val picking = addToAlbumId != null
     val items = viewModel.items.collectAsLazyPagingItems()
     val columns by viewModel.columns.collectAsStateWithLifecycle()
+    val view by viewModel.view.collectAsStateWithLifecycle()
+    var sorting by rememberSaveable { mutableStateOf(false) }
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
     var dialog by rememberSaveable { mutableStateOf(GalleryDialog.NONE) }
@@ -132,6 +138,11 @@ fun GalleryScreen(
                             }
                         }
                     }
+                },
+                controls = if (picking || selection.active) {
+                    null
+                } else {
+                    { ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) }
                 }
             )
         },
@@ -166,7 +177,26 @@ fun GalleryScreen(
         val underBar = if (actionBar) 0.dp else LocalTabBarInset.current
         val top = padding.calculateTopPadding()
         Box(Modifier.fillMaxSize().padding(bottom = bottom)) {
-            if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+            if (items.itemCount == 0 &&
+                items.loadState.refresh is LoadState.NotLoading &&
+                view.filter != GalleryFilter.ALL
+            ) {
+                EmptyState(
+                    modifier = Modifier.padding(top = top),
+                    icon = Icons.Outlined.PhotoLibrary,
+                    message = stringResource(
+                        if (view.filter ==
+                            GalleryFilter.VIDEOS
+                        ) {
+                            R.string.filter_no_videos
+                        } else {
+                            R.string.filter_no_photos
+                        }
+                    ),
+                    actionLabel = stringResource(R.string.filter_show_all),
+                    onAction = { viewModel.setView(view.copy(filter = GalleryFilter.ALL)) }
+                )
+            } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
                     icon = Icons.Outlined.PhotoLibrary,
@@ -175,21 +205,33 @@ fun GalleryScreen(
                     onAction = openPicker
                 )
             } else {
-                MediaGrid(
-                    items = items,
-                    columns = columns,
-                    selection = selection.ids,
-                    added = alreadyIn,
-                    thumbnailFor = viewModel::thumbnailFile,
-                    onClick = { item, _ ->
-                        if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
-                    },
-                    onLongClick = { selection.toggle(it.id) },
-                    onColumnsChange = viewModel::setColumns,
-                    contentPadding = PaddingValues(top = top, bottom = underBar)
-                )
+                // A new order or filter starts again from the top.
+                key(view) {
+                    MediaGrid(
+                        items = items,
+                        columns = columns,
+                        selection = selection.ids,
+                        added = alreadyIn,
+                        thumbnailFor = viewModel::thumbnailFile,
+                        onClick = { item, _ ->
+                            if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
+                        },
+                        onLongClick = { selection.toggle(it.id) },
+                        onColumnsChange = viewModel::setColumns,
+                        caption = if (view.sort == GallerySort.SIZE) {
+                            { Format.bytes(it.sizeBytes) }
+                        } else {
+                            null
+                        },
+                        contentPadding = PaddingValues(top = top, bottom = underBar)
+                    )
+                }
             }
         }
+    }
+
+    if (sorting) {
+        SortSheet(view, viewModel::setView, onDismiss = { sorting = false })
     }
 
     when (dialog) {

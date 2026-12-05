@@ -16,6 +16,7 @@ data class GridItemRow(
     val processingState: io.github.kibyte_crew.nook.data.model.ProcessingState,
     val backupState: io.github.kibyte_crew.nook.data.model.BackupState,
     val residency: io.github.kibyte_crew.nook.data.model.Residency,
+    val mediaSizeBytes: Long,
     val trashedAt: Long?,
     val takenAt: Long
 )
@@ -37,6 +38,8 @@ data class AlbumSummaryRow(
 
 data class LifecycleMatch(val id: String, val lifecycle: io.github.kibyte_crew.nook.data.model.Lifecycle)
 
+data class SavingsRow(val count: Int, val beforeBytes: Long, val afterBytes: Long)
+
 @Dao
 interface ItemDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -51,34 +54,46 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE id IN (:ids)")
     suspend fun getAll(ids: List<String>): List<ItemEntity>
 
+    /** [sort] is a GallerySort name; a null [kind] means both photos and videos. */
     @Query(
         """
-        SELECT id, kind, durationMs, processingState, backupState, residency, trashedAt,
-          COALESCE(capturedAt, importedAt) AS takenAt FROM items
-        WHERE lifecycle = 'ACTIVE'
-        ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC
+        SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,
+          CASE :sort WHEN 'ADDED' THEN importedAt ELSE COALESCE(capturedAt, importedAt) END AS takenAt
+        FROM items
+        WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)
+        ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
+          ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun pagedActive(): PagingSource<Int, GridItemRow>
+    fun pagedActive(sort: String, kind: String?): PagingSource<Int, GridItemRow>
 
     /** Ordered ids for the viewer pager; same order as [pagedActive]. */
     @Query(
         """
-        SELECT id FROM items WHERE lifecycle = 'ACTIVE'
-        ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC
+        SELECT id FROM items
+        WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)
+        ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
+          ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun observeActiveIds(): Flow<List<String>>
+    fun observeActiveIds(sort: String, kind: String?): Flow<List<String>>
+
+    @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'ACTIVE' AND (:kind IS NULL OR kind = :kind)")
+    fun observeActiveCountOfKind(kind: String?): Flow<Int>
 
     @Query(
         """
-        SELECT id, kind, durationMs, processingState, backupState, residency, trashedAt,
+        SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,
           COALESCE(capturedAt, importedAt) AS takenAt FROM items
         WHERE lifecycle = 'TRASHED'
         ORDER BY trashedAt DESC
         """
     )
     fun pagedTrashed(): PagingSource<Int, GridItemRow>
+
+    /** Same order as [pagedTrashed]. */
+    @Query("SELECT id FROM items WHERE lifecycle = 'TRASHED' ORDER BY trashedAt DESC")
+    fun observeTrashedIds(): Flow<List<String>>
 
     @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'TRASHED'")
     fun observeTrashedCount(): Flow<Int>
@@ -143,6 +158,60 @@ interface ItemDao {
 
     @Query(
         """
+        SELECT COUNT(*) FROM items
+        WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE'
+        """
+    )
+    fun observeUnprocessedCount(): Flow<Int>
+
+    /** Anything still marked as processing when a run starts was interrupted. */
+    @Query("UPDATE items SET processingState = 'PENDING' WHERE processingState = 'PROCESSING'")
+    suspend fun requeueInterrupted()
+
+    @Query(
+        """
+        UPDATE items SET processingState = 'PROCESSING', attemptCount = attemptCount + 1, updatedAt = :now
+        WHERE id = :id
+        """
+    )
+    suspend fun startProcessing(id: String, now: Long)
+
+    @Query(
+        """
+        UPDATE items SET processingState = 'PENDING', attemptCount = attemptCount - 1, updatedAt = :now
+        WHERE id = :id
+        """
+    )
+    suspend fun postponeProcessing(id: String, now: Long)
+
+    @Query("UPDATE items SET processingState = 'KEPT_AS_IS', updatedAt = :now WHERE id = :id")
+    suspend fun keepAsIs(id: String, now: Long)
+
+    /** Returns 0 if the item has been permanently deleted in the meantime. */
+    @Query(
+        """
+        UPDATE items SET processingState = 'DONE', mediaExt = :ext, mediaSizeBytes = :size, mediaMd5 = :md5,
+          width = :width, height = :height, hasKeptOriginal = :kept, originalExt = :originalExt,
+          originalSizeBytes = :originalSize, originalMd5 = :originalMd5, updatedAt = :now
+        WHERE id = :id AND lifecycle != 'PURGED'
+        """
+    )
+    suspend fun finishProcessing(
+        id: String,
+        ext: String,
+        size: Long,
+        md5: String,
+        width: Int,
+        height: Int,
+        kept: Boolean,
+        originalExt: String?,
+        originalSize: Long?,
+        originalMd5: String?,
+        now: Long
+    ): Int
+
+    @Query(
+        """
         SELECT * FROM items
         WHERE backupState = 'BACKED_UP' AND residency = 'LOCAL_FULL' AND lifecycle = 'ACTIVE'
         ORDER BY mediaSizeBytes DESC
@@ -159,9 +228,24 @@ interface ItemDao {
     @Query("SELECT id FROM items")
     suspend fun getAllItemIds(): List<String>
 
+    @Query("SELECT id FROM items WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE'")
+    fun observeUnprocessedIds(): Flow<List<String>>
+
+    /** Sizes before and after, over everything that was compressed and whose original wasn't kept. */
     @Query(
         """
-        SELECT COALESCE(SUM(mediaSizeBytes + COALESCE(originalSizeBytes, 0)), 0) FROM items
+        SELECT COUNT(*) AS count, COALESCE(SUM(originalSizeBytes), 0) AS beforeBytes,
+          COALESCE(SUM(mediaSizeBytes), 0) AS afterBytes FROM items
+        WHERE processingState = 'DONE' AND hasKeptOriginal = 0 AND originalSizeBytes IS NOT NULL
+          AND lifecycle IN ('ACTIVE', 'TRASHED')
+        """
+    )
+    fun observeSavings(): Flow<SavingsRow>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(mediaSizeBytes + CASE WHEN hasKeptOriginal THEN originalSizeBytes ELSE 0 END), 0)
+        FROM items
         WHERE residency = 'LOCAL_FULL'
           AND lifecycle IN ('ACTIVE', 'TRASHED')
         """
@@ -221,7 +305,7 @@ interface AlbumDao {
 
     @Query(
         """
-        SELECT i.id, i.kind, i.durationMs, i.processingState, i.backupState, i.residency, i.trashedAt,
+        SELECT i.id, i.kind, i.durationMs, i.processingState, i.backupState, i.residency, i.mediaSizeBytes, i.trashedAt,
           COALESCE(i.capturedAt, i.importedAt) AS takenAt
         FROM items i JOIN album_items ai ON i.id = ai.itemId
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'

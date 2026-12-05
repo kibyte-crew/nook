@@ -18,9 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -69,6 +72,7 @@ import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
+import io.github.kibyte_crew.nook.data.model.ProcessingState
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
@@ -107,6 +111,7 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
     var videoPlayer by remember { mutableStateOf<Player?>(null) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     var confirmTrash by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickAlbum by rememberSaveable { mutableStateOf(false) }
     var newAlbum by rememberSaveable { mutableStateOf(false) }
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -194,21 +199,35 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
                         .padding(top = 24.dp)
                 ) {
                     videoPlayer?.let { VideoControls(it) }
-                    ActionBar(
-                        listOf(
-                            BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
-                                pickAlbum = true
-                            },
-                            BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
-                                shownItem?.let(::saveToPhone)
-                            },
-                            BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
-                                confirmTrash = true
-                            }
-                        ),
-                        containerColor = Color.Transparent,
-                        showLabels = false
-                    )
+                    if (viewModel.inTrash) {
+                        ActionBar(
+                            listOf(
+                                BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
+                                    viewModel.restore(shownId)
+                                },
+                                BarAction(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_now)) {
+                                    confirmDelete = true
+                                }
+                            ),
+                            containerColor = Color.Transparent
+                        )
+                    } else {
+                        ActionBar(
+                            listOf(
+                                BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.action_add_to_album)) {
+                                    pickAlbum = true
+                                },
+                                BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
+                                    shownItem?.let(::saveToPhone)
+                                },
+                                BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
+                                    confirmTrash = true
+                                }
+                            ),
+                            containerColor = Color.Transparent,
+                            showLabels = false
+                        )
+                    }
                 }
             }
         }
@@ -244,6 +263,19 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
                 viewModel.createAlbumWith(it, shownId)
             },
             onDismiss = { newAlbum = false }
+        )
+    }
+    if (confirmDelete) {
+        ConfirmSheet(
+            title = stringResource(R.string.trash_delete_title),
+            text = pluralStringResource(R.plurals.trash_delete_body, 1, 1),
+            confirmLabel = stringResource(R.string.trash_delete_confirm),
+            destructive = true,
+            onConfirm = {
+                confirmDelete = false
+                viewModel.deleteNow(shownId)
+            },
+            onDismiss = { confirmDelete = false }
         )
     }
     if (confirmTrash) {
@@ -389,6 +421,21 @@ private fun InfoContent(item: Item) {
             Format.dateTime(item.displayTime)
         )
         row(R.string.info_size, Format.bytes(item.mediaSizeBytes))
+        // Older items have no recorded original size; unless compressed, it is the current one.
+        val original = item.originalSizeBytes
+            ?: item.mediaSizeBytes.takeIf { item.processingState != ProcessingState.DONE }
+        original?.let { row(R.string.info_original_size, Format.bytes(it)) }
+        row(
+            R.string.info_compression,
+            when (item.processingState) {
+                ProcessingState.PENDING, ProcessingState.PROCESSING -> stringResource(R.string.processing_waiting)
+                ProcessingState.DONE ->
+                    original
+                        ?.let { stringResource(R.string.processing_percent, 100 - item.mediaSizeBytes * 100 / it) }
+                        ?: stringResource(R.string.processing_done)
+                ProcessingState.KEPT_AS_IS -> stringResource(R.string.processing_none)
+            }
+        )
         row(R.string.info_dimensions, "${item.width} × ${item.height}")
         item.durationMs?.let { row(R.string.info_duration, Format.duration(it)) }
         val lat = item.latitude

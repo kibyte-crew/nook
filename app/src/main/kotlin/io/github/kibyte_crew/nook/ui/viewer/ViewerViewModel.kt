@@ -10,13 +10,16 @@ import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.ExportRepository
+import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import io.github.kibyte_crew.nook.navigation.ViewerRoute
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,14 +29,26 @@ class ViewerViewModel @Inject constructor(
     private val itemRepository: ItemRepository,
     private val albumRepository: AlbumRepository,
     private val trashRepository: TrashRepository,
+    galleryView: GalleryViewRepository,
     private val exportRepository: ExportRepository
 ) : ViewModel() {
     private val route = savedState.toRoute<ViewerRoute>()
 
     val startId = ItemId(route.itemId)
 
+    /** Opened from Trash: the item can only be restored or deleted for good. */
+    val inTrash = route.trashed
+
     /** Swipe order follows the screen the viewer was opened from. Null while loading. */
-    val ids = (route.albumId?.let { albumRepository.observeItemIds(AlbumId(it)) } ?: itemRepository.observeActiveIds())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val ids = when {
+        route.trashed -> trashRepository.observeTrashedIds()
+        route.albumId != null -> albumRepository.observeItemIds(AlbumId(route.albumId))
+        // The same order and filter as the grid it was opened from.
+        else ->
+            galleryView.view
+                .flatMapLatest { itemRepository.observeActiveIds(it) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val albums = albumRepository.observeSummaries()
@@ -67,6 +82,14 @@ class ViewerViewModel @Inject constructor(
                 saving.remove(item.id)
             }
         }
+    }
+
+    fun restore(id: ItemId) {
+        viewModelScope.launch { trashRepository.restore(listOf(id)) }
+    }
+
+    fun deleteNow(id: ItemId) {
+        viewModelScope.launch { trashRepository.deleteNow(listOf(id)) }
     }
 
     fun trash(id: ItemId) {

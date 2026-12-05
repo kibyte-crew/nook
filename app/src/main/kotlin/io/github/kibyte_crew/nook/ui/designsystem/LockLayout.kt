@@ -1,13 +1,16 @@
 package io.github.kibyte_crew.nook.ui.designsystem
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +28,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.kibyte_crew.nook.R
 
 /**
  * Layout of the lock and PIN screens: [content] from the top, [bottom] pinned to the end.
@@ -81,26 +88,61 @@ fun LockCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     )
 }
 
-/** One line of a card: an icon in a circle, a title and a short explanation. */
+/** The app icon in a soft pool of the accent colour. */
 @Composable
-fun LockFeature(icon: ImageVector, title: String, body: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+fun LockArt() {
+    val glow = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    Box(
+        Modifier.size(168.dp).background(Brush.radialGradient(listOf(glow, Color.Transparent))),
+        Alignment.Center
+    ) {
+        Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(104.dp))
+    }
+}
+
+data class LockPoint(val icon: ImageVector, val title: String, val body: String)
+
+/** Short points as tiles, two to a row, each row as tall as its taller tile. */
+@Composable
+fun LockTiles(points: List<LockPoint>) {
+    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        points.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                pair.forEach { LockTile(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockTile(point: LockPoint, modifier: Modifier) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
+            .padding(16.dp)
+            .semantics(mergeDescendants = true) {}
     ) {
         Box(
             Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
             Alignment.Center
-        ) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        ) {
+            Icon(
+                point.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
         }
+        Spacer(Modifier.height(12.dp))
+        Text(point.title, style = MaterialTheme.typography.titleSmall)
+        Text(
+            point.body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -56,7 +57,6 @@ import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.GridItem
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
-import io.github.kibyte_crew.nook.data.model.ProcessingState
 import java.io.File
 import java.time.LocalDate
 
@@ -255,14 +255,15 @@ fun ThumbnailCell(
 }
 
 /**
- * Backup badge. Hidden for now: every item is KEPT_AS_IS / NOT_BACKED_UP and backup
- * doesn't exist yet, so a warning on every cell would be noise. [BackupBadges.ENABLED] turns it on.
+ * An hourglass while a photo waits to be converted. Backup badges are off until backup exists:
+ * a warning on every cell would be noise. [BackupBadges.ENABLED] turns them on.
  */
 @Composable
 fun StatusBadge(item: GridItem, modifier: Modifier = Modifier) {
-    if (!BackupBadges.ENABLED) return
+    val waiting = !item.processingState.isTerminal
+    if (!waiting && !BackupBadges.ENABLED) return
     val icon = when {
-        item.processingState == ProcessingState.PENDING || item.processingState == ProcessingState.PROCESSING -> null
+        waiting -> Icons.Outlined.HourglassEmpty
         item.backupState == BackupState.UPLOADING ||
             item.backupState == BackupState.VERIFYING ||
             item.backupState == BackupState.QUEUED -> Icons.Outlined.CloudUpload
@@ -271,7 +272,7 @@ fun StatusBadge(item: GridItem, modifier: Modifier = Modifier) {
     } ?: return
     Icon(
         icon,
-        contentDescription = null,
+        contentDescription = if (waiting) stringResource(R.string.processing_waiting) else null,
         tint = if (icon == Icons.Outlined.CloudOff) WarningAmber else Color.White,
         modifier = modifier.size(18.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape).padding(2.dp)
     )

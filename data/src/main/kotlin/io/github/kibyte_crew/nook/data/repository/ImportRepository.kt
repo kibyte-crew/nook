@@ -9,6 +9,7 @@ import io.github.kibyte_crew.nook.data.database.AlbumItemEntity
 import io.github.kibyte_crew.nook.data.database.ItemDao
 import io.github.kibyte_crew.nook.data.database.NookDatabase
 import io.github.kibyte_crew.nook.data.database.toEntity
+import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.media.MediaMetadata
 import io.github.kibyte_crew.nook.data.media.MediaMetadataReader
 import io.github.kibyte_crew.nook.data.media.ThumbnailGenerator
@@ -49,7 +50,9 @@ data class ImportSummary(
     val unsupported: Int = 0,
     val stoppedForSpace: Boolean = false,
     val cancelled: Boolean = false,
-    val addedIds: List<ItemId> = emptyList()
+    val addedIds: List<ItemId> = emptyList(),
+    /** The added photos waiting to be compressed. */
+    val queuedIds: List<ItemId> = emptyList()
 )
 
 sealed interface ImportEvent {
@@ -78,7 +81,7 @@ data class StagedBatch(
 )
 
 private sealed interface IngestResult {
-    data class Added(val id: ItemId) : IngestResult
+    data class Added(val id: ItemId, val queued: Boolean) : IngestResult
 
     data object Duplicate : IngestResult
 
@@ -86,7 +89,8 @@ private sealed interface IngestResult {
 }
 
 /**
- * Import pipeline. Files are stored as-is for now: processingState = KEPT_AS_IS.
+ * Import pipeline. Files are stored as they came; photos added as compressed are then queued
+ * for conversion (ProcessingRepository). Videos stay as they are until video compression exists.
  * Imports are single-writer, so the duplicate check plus insert happen under one lock and one
  * DB transaction.
  */
@@ -105,7 +109,11 @@ class ImportRepository @Inject constructor(
     private val writeLock = Mutex()
 
     /** Picker imports: copy each source to staging, then ingest. Collect on any dispatcher. */
-    fun import(sources: List<ImportSource>, albumId: AlbumId?): Flow<ImportEvent> = flow {
+    fun import(
+        sources: List<ImportSource>,
+        albumId: AlbumId?,
+        quality: MediaQuality = MediaQuality.ORIGINAL
+    ): Flow<ImportEvent> = flow {
         var summary = ImportSummary()
         val added = mutableListOf<ItemId>()
         for ((index, source) in sources.withIndex()) {
@@ -139,7 +147,7 @@ class ImportRepository @Inject constructor(
                         sourceUri = source.uriString,
                         sourceDeletable = source.sourceDeletable
                     )
-                    summary = summary.record(ingest(entry, albumId), added)
+                    summary = summary.record(ingest(entry, albumId, quality), added)
                 } catch (e: InsufficientSpaceException) {
                     summary = summary.copy(stoppedForSpace = true)
                     break
@@ -211,7 +219,11 @@ class ImportRepository @Inject constructor(
     }
 
     /** Imports a staged share batch after unlock and confirmation, then deletes the batch. */
-    fun importInbox(batch: StagedBatch, albumId: AlbumId?): Flow<ImportEvent> = flow {
+    fun importInbox(
+        batch: StagedBatch,
+        albumId: AlbumId?,
+        quality: MediaQuality = MediaQuality.ORIGINAL
+    ): Flow<ImportEvent> = flow {
         var summary = ImportSummary(failed = batch.failed, unsupported = batch.unsupported)
         val added = mutableListOf<ItemId>()
         emit(ImportEvent.Progress(0, batch.entries.size))
@@ -222,7 +234,7 @@ class ImportRepository @Inject constructor(
                     break
                 }
                 summary = try {
-                    summary.record(ingest(entry, albumId), added)
+                    summary.record(ingest(entry, albumId, quality), added)
                 } catch (e: IOException) {
                     logger.w(TAG, "Import of one shared item failed", e)
                     summary.copy(failed = summary.failed + 1)
@@ -237,7 +249,11 @@ class ImportRepository @Inject constructor(
 
     fun discardInbox(batchId: String) = vaultFiles.deleteInboxBatch(batchId)
 
-    private suspend fun ingest(entry: StagedEntry, albumId: AlbumId?): IngestResult = writeLock.withLock {
+    private suspend fun ingest(
+        entry: StagedEntry,
+        albumId: AlbumId?,
+        quality: MediaQuality
+    ): IngestResult = writeLock.withLock {
         val id = entry.itemId
         try {
             duplicateOf(entry.copy.sha256)?.let { return@withLock it }
@@ -252,7 +268,7 @@ class ImportRepository @Inject constructor(
                 .getOrDefault(false)
 
             val now = clock.nowMillis()
-            val item = newItem(entry, meta, now)
+            val item = newItem(entry, meta, now, quality)
             ItemInvariants.requireValid(item)
 
             // Cancellation between the file commit and the insert would orphan files.
@@ -267,7 +283,7 @@ class ImportRepository @Inject constructor(
                             albumDao.addItems(listOf(AlbumItemEntity(albumId.value, id.value, now)))
                             albumDao.touch(albumId.value, now)
                         }
-                        IngestResult.Added(id)
+                        IngestResult.Added(id, queued = item.processingState == ProcessingState.PENDING)
                     }
                 }
                 if (result !is IngestResult.Added) vaultFiles.deleteItemFiles(id, entry.ext, null)
@@ -284,7 +300,7 @@ class ImportRepository @Inject constructor(
         return if (match.lifecycle == Lifecycle.TRASHED) IngestResult.InTrash else IngestResult.Duplicate
     }
 
-    private fun newItem(entry: StagedEntry, meta: MediaMetadata?, now: Long) = Item(
+    private fun newItem(entry: StagedEntry, meta: MediaMetadata?, now: Long, quality: MediaQuality) = Item(
         id = entry.itemId,
         kind = entry.kind,
         mime = entry.mime,
@@ -305,10 +321,13 @@ class ImportRepository @Inject constructor(
         mediaMd5 = entry.copy.md5,
         hasKeptOriginal = false,
         originalExt = null,
-        originalSizeBytes = null,
+        originalSizeBytes = entry.copy.sizeBytes.coerceAtLeast(1),
         originalMd5 = null,
-        // Everything is stored as-is until compression exists; new imports will then start as PENDING.
-        processingState = ProcessingState.KEPT_AS_IS,
+        processingState = if (entry.kind == ItemKind.PHOTO && quality == MediaQuality.COMPRESSED) {
+            ProcessingState.PENDING
+        } else {
+            ProcessingState.KEPT_AS_IS
+        },
         backupState = BackupState.NOT_BACKED_UP,
         residency = Residency.LOCAL_FULL,
         lifecycle = Lifecycle.ACTIVE,
@@ -324,7 +343,7 @@ class ImportRepository @Inject constructor(
     private fun ImportSummary.record(result: IngestResult, added: MutableList<ItemId>): ImportSummary = when (result) {
         is IngestResult.Added -> {
             added += result.id
-            copy(added = this.added + 1)
+            copy(added = this.added + 1, queuedIds = if (result.queued) queuedIds + result.id else queuedIds)
         }
         IngestResult.Duplicate -> copy(alreadyInVault = alreadyInVault + 1)
         IngestResult.InTrash -> copy(inTrash = inTrash + 1)

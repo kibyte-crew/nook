@@ -5,8 +5,10 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.kibyte_crew.nook.data.media.MediaMetadataReader
+import io.github.kibyte_crew.nook.data.media.PhotoProcessor
 import io.github.kibyte_crew.nook.data.media.ThumbnailGenerator
 import io.github.kibyte_crew.nook.media.AndroidMediaMetadataReader
+import io.github.kibyte_crew.nook.media.AndroidPhotoProcessor
 import io.github.kibyte_crew.nook.media.AndroidThumbnailGenerator
 
 @Module
@@ -17,4 +19,7 @@ abstract class MediaModule {
 
     @Binds
     abstract fun thumbnailGenerator(impl: AndroidThumbnailGenerator): ThumbnailGenerator
+
+    @Binds
+    abstract fun photoProcessor(impl: AndroidPhotoProcessor): PhotoProcessor
 }
