@@ -410,6 +410,9 @@
     <string name="icon_ocean">Ocean</string>
     <string name="icon_graphite">Graphite</string>
     <string name="icon_rose">Rose</string>
+    <string name="icon_black">Black outline</string>
+    <string name="icon_white">White outline</string>
+    <string name="icon_default">Default</string>
     <string name="disguise_note">Changes how Nook looks on your home screen and app list. Nook is also left out of other apps\' share lists. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
     <string name="settings_second_pin">Second PIN</string>
     <string name="settings_second_pin_off">Opens a separate vault</string>

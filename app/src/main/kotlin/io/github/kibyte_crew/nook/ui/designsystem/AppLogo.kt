@@ -15,6 +15,8 @@ val AppIcon.art: Int
         AppIcon.OCEAN -> R.drawable.app_art_ocean
         AppIcon.GRAPHITE -> R.drawable.app_art_graphite
         AppIcon.ROSE -> R.drawable.app_art_rose
+        AppIcon.BLACK -> R.drawable.app_art_black
+        AppIcon.WHITE -> R.drawable.app_art_white
     }
 
 val AppIcon.label: Int
@@ -25,4 +27,6 @@ val AppIcon.label: Int
         AppIcon.OCEAN -> R.string.icon_ocean
         AppIcon.GRAPHITE -> R.string.icon_graphite
         AppIcon.ROSE -> R.string.icon_rose
+        AppIcon.BLACK -> R.string.icon_black
+        AppIcon.WHITE -> R.string.icon_white
     }

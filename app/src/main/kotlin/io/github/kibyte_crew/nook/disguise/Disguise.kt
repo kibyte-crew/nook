@@ -48,6 +48,8 @@ enum class Disguise(val alias: String, val label: Int, val icon: Int) {
             AppIcon.OCEAN -> "LauncherOcean"
             AppIcon.GRAPHITE -> "LauncherGraphite"
             AppIcon.ROSE -> "LauncherRose"
+            AppIcon.BLACK -> "LauncherBlack"
+            AppIcon.WHITE -> "LauncherWhite"
         }
 
         private fun set(context: Context, component: ComponentName, on: Boolean) {

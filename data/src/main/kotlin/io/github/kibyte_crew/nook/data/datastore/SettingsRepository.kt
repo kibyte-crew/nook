@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.map
 enum class AppFont { SYSTEM, NUNITO, FIGTREE, DM_SANS, MANROPE, PLUS_JAKARTA }
 
 /** The colour of the launcher icon. [PLUM] is the original. */
-enum class AppIcon { PLUM, SUNSET, MINT, OCEAN, GRAPHITE, ROSE }
+enum class AppIcon { PLUM, SUNSET, MINT, OCEAN, GRAPHITE, ROSE, BLACK, WHITE }
 
 /** The highlight colour. Each [AppTheme] offers its own set; NEBULA to MINT are gradients. */
 enum class AccentColor { WHITE, BLUE, ORANGE, GREEN, PURPLE, PINK, GRAPHITE, NEBULA, OCEAN, SUNSET, MINT, EMBER, LIME }

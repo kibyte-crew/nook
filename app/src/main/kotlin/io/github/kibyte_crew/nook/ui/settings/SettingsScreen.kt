@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Screenshot
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Videocam
@@ -224,6 +225,13 @@ fun SettingsScreen(
                 }
                 SettingRow(Icons.Outlined.TextFields, stringResource(R.string.settings_font))
                 FontPicker(look.font, viewModel::setFont)
+                if (canRecolour) {
+                    SettingRow(
+                        Icons.Outlined.Smartphone,
+                        stringResource(R.string.settings_app_icon),
+                        stringResource(appIcon.label)
+                    ) { picking = Picking.ICON }
+                }
                 SettingRow(
                     Icons.AutoMirrored.Outlined.Sort,
                     stringResource(R.string.settings_default_sort),
@@ -283,13 +291,6 @@ fun SettingsScreen(
                             null
                         }
                     )
-                    if (canRecolour) {
-                        SettingRow(
-                            Icons.Outlined.Palette,
-                            stringResource(R.string.settings_app_icon),
-                            stringResource(appIcon.label)
-                        ) { picking = Picking.ICON }
-                    }
                     SettingRow(
                         Icons.Outlined.Apps,
                         stringResource(R.string.settings_disguise),
