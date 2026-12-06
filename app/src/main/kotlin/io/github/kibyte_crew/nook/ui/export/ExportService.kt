@@ -67,6 +67,7 @@ class ExportService : Service() {
     private fun notification(done: Int, total: Int, indeterminate: Boolean): Notification =
         NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentTitle(getString(R.string.export_notification, done, total))
             .setProgress(total, done, indeterminate)
             .setOngoing(true)
@@ -75,6 +76,7 @@ class ExportService : Service() {
 
     private fun finished(): Notification = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_notification)
+        .setVisibility(NotificationCompat.VISIBILITY_SECRET)
         .setContentTitle(getString(R.string.export_finished))
         .setAutoCancel(true)
         .build()

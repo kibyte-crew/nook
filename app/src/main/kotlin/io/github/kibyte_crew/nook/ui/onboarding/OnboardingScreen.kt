@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
 import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
@@ -139,7 +140,7 @@ private fun WelcomePage(restored: Boolean, onRestore: () -> Unit) = Page {
         InfoCard(Icons.Outlined.CloudDone, R.string.restore_done_title, R.string.restore_done_welcome) {
             Icon(Icons.Rounded.Check, contentDescription = null, tint = SuccessGreen)
         }
-    } else {
+    } else if (LocalGoogleServices.current) {
         InfoCard(
             Icons.Outlined.CloudDownload,
             R.string.restore_title,

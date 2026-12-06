@@ -105,6 +105,7 @@ import io.github.kibyte_crew.nook.data.security.LockSetup
 import io.github.kibyte_crew.nook.data.sync.Freeable
 import io.github.kibyte_crew.nook.data.sync.Freed
 import io.github.kibyte_crew.nook.disguise.Disguise
+import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
@@ -320,22 +321,25 @@ fun SettingsScreen(
                         stringResource(R.string.settings_trash),
                         trashLabel(trashDays)
                     ) { picking = Picking.TRASH }
-                    val working = freed == FreeUpState.Working
-                    SettingRow(
-                        Icons.Outlined.CleaningServices,
-                        stringResource(R.string.free_up_row),
-                        freeUpLabel(freeable, freed, connected = backupAccount != null),
-                        trailing = if (working) {
-                            { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
-                        } else {
-                            null
-                        },
-                        onClick = if (!working && backupAccount != null && freeable.items > 0) {
-                            { freeingUp = true }
-                        } else {
-                            null
-                        }
-                    )
+                    val googleServices = LocalGoogleServices.current
+                    if (googleServices) {
+                        val working = freed == FreeUpState.Working
+                        SettingRow(
+                            Icons.Outlined.CleaningServices,
+                            stringResource(R.string.free_up_row),
+                            freeUpLabel(freeable, freed, connected = backupAccount != null),
+                            trailing = if (working) {
+                                { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                            } else {
+                                null
+                            },
+                            onClick = if (!working && backupAccount != null && freeable.items > 0) {
+                                { freeingUp = true }
+                            } else {
+                                null
+                            }
+                        )
+                    }
                     SettingRow(
                         Icons.Outlined.Archive,
                         stringResource(R.string.export_title),
@@ -345,7 +349,11 @@ fun SettingsScreen(
                     SettingRow(
                         Icons.Outlined.CloudQueue,
                         stringResource(R.string.settings_backup_google),
-                        backupAccount ?: stringResource(R.string.backup_not_connected),
+                        if (googleServices) {
+                            backupAccount ?: stringResource(R.string.backup_not_connected)
+                        } else {
+                            stringResource(R.string.backup_unavailable_short)
+                        },
                         onClick = onBackup
                     )
                 }
@@ -629,7 +637,8 @@ internal fun SettingRow(
             .clip(RoundedCornerShape(20.dp))
             .then(
                 if (onClick != null) {
-                    Modifier.pressDown(interaction).clickable(interaction, LocalIndication.current, onClick = onClick)
+                    Modifier.pressDown(interaction)
+                        .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
                 } else {
                     Modifier
                 }

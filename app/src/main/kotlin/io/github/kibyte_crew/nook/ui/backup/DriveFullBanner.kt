@@ -33,24 +33,34 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/** What stops backups until the user steps in. */
+enum class DriveProblem { FULL, SIGN_IN }
+
 @HiltViewModel
 class DriveFullViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
-    val full = settings.settings
+    val problem = settings.settings
         .map {
-            it.backupEnabled && (it.backupProblem == DriveCheck.DRIVE_FULL || it.driveCheck == DriveCheck.DRIVE_FULL)
+            when {
+                !it.backupEnabled -> null
+                it.backupProblem == DriveCheck.DRIVE_FULL || it.driveCheck == DriveCheck.DRIVE_FULL -> DriveProblem.FULL
+                it.backupProblem == DriveCheck.NEEDS_SIGN_IN || it.driveCheck == DriveCheck.NEEDS_SIGN_IN ->
+                    DriveProblem.SIGN_IN
+                else -> null
+            }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
-/** Says so when Drive has no room left. Nothing in the decoy vault or with backup off. */
+/** Says so when Drive has no room left or needs signing in again. Nothing in the decoy vault or with backup off. */
 @Composable
 fun DriveFullBanner(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DriveFullViewModel = hiltViewModel()
 ) {
-    val full by viewModel.full.collectAsStateWithLifecycle()
-    if (!full || !LocalBackupBadges.current) return
+    val problem by viewModel.problem.collectAsStateWithLifecycle()
+    val shown = problem
+    if (shown == null || !LocalBackupBadges.current) return
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 12.dp),
         shape = RoundedCornerShape(16.dp),
@@ -65,11 +75,31 @@ fun DriveFullBanner(
         ) {
             Icon(Icons.Outlined.CloudOff, null, Modifier.size(22.dp))
             Text(
-                stringResource(R.string.drive_full_banner),
+                stringResource(
+                    if (shown ==
+                        DriveProblem.FULL
+                    ) {
+                        R.string.drive_full_banner
+                    } else {
+                        R.string.drive_sign_in_banner
+                    }
+                ),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium
             )
-            TextButton(onClick = onOpen) { Text(stringResource(R.string.drive_full_open)) }
+            TextButton(onClick = onOpen) {
+                Text(
+                    stringResource(
+                        if (shown ==
+                            DriveProblem.FULL
+                        ) {
+                            R.string.drive_full_open
+                        } else {
+                            R.string.drive_sign_in_open
+                        }
+                    )
+                )
+            }
         }
     }
 }

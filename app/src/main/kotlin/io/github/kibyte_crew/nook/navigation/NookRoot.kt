@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -57,6 +58,8 @@ import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.albums.AlbumDetailScreen
 import io.github.kibyte_crew.nook.ui.albums.AlbumsScreen
 import io.github.kibyte_crew.nook.ui.backup.BackupScreen
+import io.github.kibyte_crew.nook.ui.backup.GoogleServices
+import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
 import io.github.kibyte_crew.nook.ui.backup.WithBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
@@ -99,7 +102,9 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
     val vaultState = rememberSaveableStateHolder()
-    CompositionLocalProvider(LocalAppLogo provides appIcon.art) {
+    val context = LocalContext.current
+    val googleServices = remember { GoogleServices.isAvailable(context) }
+    CompositionLocalProvider(LocalAppLogo provides appIcon.art, LocalGoogleServices provides googleServices) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().backdrop())
             // Only entering the vault is animated. Locking must take it off the screen at once.
@@ -287,7 +292,11 @@ private fun VaultNavHost(decoy: Boolean) {
                     }
                     composable<PinRoute> { Destination { PinScreen(onDone = nav::popBackStack) } }
                     composable<ExportRoute> { Destination { ExportScreen(onBack = nav::popBackStack) } }
-                    composable<BackupRoute> { Destination { BackupScreen(onBack = nav::popBackStack) } }
+                    composable<BackupRoute> {
+                        Destination {
+                            BackupScreen(onBack = nav::popBackStack, onExport = { nav.navigate(ExportRoute) })
+                        }
+                    }
                     composable<SlideshowRoute> {
                         Destination(PaddingValues()) { SlideshowScreen(onBack = nav::popBackStack) }
                     }

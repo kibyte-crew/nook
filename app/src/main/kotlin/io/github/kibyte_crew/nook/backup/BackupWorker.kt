@@ -65,6 +65,7 @@ class BackupWorker @AssistedInject constructor(
         // Counts only: notifications can be read over a locked screen.
         return NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentTitle(applicationContext.getString(R.string.notification_backing_up, done + 1, done + left))
             .setProgress(done + left, done, false)
             .setOngoing(true)

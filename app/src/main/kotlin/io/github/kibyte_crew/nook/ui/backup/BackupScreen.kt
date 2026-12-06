@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -66,10 +67,15 @@ import io.github.kibyte_crew.nook.ui.settings.ChoiceSheet
 import io.github.kibyte_crew.nook.ui.settings.Group
 import io.github.kibyte_crew.nook.ui.settings.SettingRow
 
-/** Connecting Google Drive. Nothing is uploaded yet; the screen says so. */
+/** Connecting Google Drive, or saying why that isn't possible on this phone. */
+@Composable
+fun BackupScreen(onBack: () -> Unit, onExport: () -> Unit) {
+    if (LocalGoogleServices.current) DriveBackupScreen(onBack) else NoGoogleServices(onBack, onExport)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel()) {
+private fun DriveBackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel()) {
     val setup by viewModel.setup.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var disconnecting by rememberSaveable { mutableStateOf(false) }
@@ -326,3 +332,41 @@ private val CACHE_CHOICES = listOf(1_000_000_000L, 2_000_000_000L, 5_000_000_000
 
 @Composable
 private fun cacheLabel(bytes: Long) = stringResource(R.string.backup_cache_gb, (bytes / 1_000_000_000L).toInt())
+
+/** For phones without Google Play services: Drive can't be reached, so Export is the way to keep a copy. */
+@Composable
+private fun NoGoogleServices(onBack: () -> Unit, onExport: () -> Unit) {
+    Scaffold(topBar = { StatusStrip() }) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp)
+        ) {
+            LargeTitleBar(
+                stringResource(R.string.backup_title),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back))
+                    }
+                },
+                painted = false
+            )
+            Text(
+                stringResource(R.string.backup_unavailable_body),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Group(R.string.backup_unavailable_group) {
+                SettingRow(
+                    Icons.Outlined.Archive,
+                    stringResource(R.string.export_title),
+                    stringResource(R.string.export_row_body),
+                    onClick = onExport
+                )
+            }
+        }
+    }
+}

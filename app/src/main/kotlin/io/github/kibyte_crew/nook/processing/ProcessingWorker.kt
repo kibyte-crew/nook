@@ -90,6 +90,7 @@ class ProcessingWorker @AssistedInject constructor(
         // Nothing about the video itself: notifications can be read over a locked screen.
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentTitle(title)
             .setProgress(100, percent, percent == 0)
             .setOngoing(true)

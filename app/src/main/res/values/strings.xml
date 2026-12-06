@@ -87,6 +87,8 @@
     <string name="upload_failed_other">Something went wrong. It will keep trying.</string>
     <string name="drive_full_banner">Google Drive is full, so new photos aren\'t being backed up</string>
     <string name="drive_full_open">Manage</string>
+    <string name="drive_sign_in_banner">Backups are paused until you sign in to Google again</string>
+    <string name="drive_sign_in_open">Sign in</string>
     <string name="backup_none">Not backed up</string>
     <string name="album_already_added">Already added</string>
     <string name="album_new">New album</string>
@@ -471,6 +473,9 @@
     <string name="backup_title">Backup</string>
     <string name="backup_connection">Google Drive</string>
     <string name="backup_connect">Connect Google Drive</string>
+    <string name="backup_unavailable_short">Needs Google Play services</string>
+    <string name="backup_unavailable_body">Backing up to Google Drive needs Google Play services, and this phone doesn\'t have them. Your photos are safe in Nook on this phone. To keep a copy somewhere else, export them to password-protected ZIP files.</string>
+    <string name="backup_unavailable_group">Keep a copy</string>
     <string name="backup_not_connected">Not connected</string>
     <string name="backup_account">Account</string>
     <string name="backup_access">Drive access</string>
