@@ -71,6 +71,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { pins.clearDecoyPin() }
     }
 
+    val backupAccount = settings.settings.map { it.backupAccount }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Which locks are on; null until known. */
     val locks = lockSetup.setup.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

@@ -223,6 +223,9 @@ val NookSettings.look get() = Look(theme, accent, glassTint, font)
 /** Amber used for "not backed up" warnings. */
 val WarningAmber = Color(0xFFFFB300)
 
+/** Marks something finished. */
+val SuccessGreen = Color(0xFF34C759)
+
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.DARK }
 
 /** Dark text on pale surfaces: the Light theme, or light glass. */

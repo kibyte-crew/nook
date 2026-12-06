@@ -19,8 +19,11 @@ import io.github.kibyte_crew.nook.data.common.DefaultAppDispatchers
 import io.github.kibyte_crew.nook.data.common.Logger
 import io.github.kibyte_crew.nook.data.common.SystemClockSource
 import io.github.kibyte_crew.nook.data.database.AlbumDao
+import io.github.kibyte_crew.nook.data.database.BackupDao
 import io.github.kibyte_crew.nook.data.database.ItemDao
 import io.github.kibyte_crew.nook.data.database.NookDatabase
+import io.github.kibyte_crew.nook.data.database.ThumbPackDao
+import io.github.kibyte_crew.nook.data.database.UploadSessionDao
 import io.github.kibyte_crew.nook.data.datastore.DataStoreDeviceInfoStore
 import io.github.kibyte_crew.nook.data.datastore.DataStoreLockStateStore
 import io.github.kibyte_crew.nook.data.datastore.DeviceInfoStore
@@ -62,6 +65,15 @@ object DataModule {
 
     @Provides
     fun albumDao(db: NookDatabase): AlbumDao = db.albumDao()
+
+    @Provides
+    fun backupDao(db: NookDatabase): BackupDao = db.backupDao()
+
+    @Provides
+    fun thumbPackDao(db: NookDatabase): ThumbPackDao = db.thumbPackDao()
+
+    @Provides
+    fun uploadSessionDao(db: NookDatabase): UploadSessionDao = db.uploadSessionDao()
 
     @Provides
     @Singleton

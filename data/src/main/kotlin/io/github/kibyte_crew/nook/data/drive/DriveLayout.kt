@@ -13,6 +13,8 @@ object DriveLayout {
     const val APP_PROPERTIES_SCHEMA = "1"
     const val DEVICE_FILE = "device.json"
     const val SNAPSHOTS_TO_KEEP = 3
+    const val SNAPSHOT_PREFIX = "db_"
+    const val ROLE_SNAPSHOT = "library"
 
     fun mediaName(id: ItemId, ext: String) = "m_$id.$ext"
 
@@ -20,7 +22,7 @@ object DriveLayout {
 
     fun thumbPackName(id: PackId) = "t_$id.zip"
 
-    fun snapshotName(epochMillis: Long) = "db_$epochMillis.sqlite.gz"
+    fun snapshotName(epochMillis: Long) = "$SNAPSHOT_PREFIX$epochMillis.sqlite.gz"
 
     /** Keys written to every media file's appProperties so items can be rebuilt without the DB. */
     object Props {
@@ -30,5 +32,6 @@ object DriveLayout {
         const val MIME = "mime"
         const val SHA256 = "sha256"
         const val SCHEMA = "schema"
+        const val ROLE = "role"
     }
 }

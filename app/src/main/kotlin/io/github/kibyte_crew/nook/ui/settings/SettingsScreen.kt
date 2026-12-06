@@ -32,7 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.DarkMode
@@ -122,7 +122,7 @@ import io.github.kibyte_crew.nook.ui.lock.rememberDeviceAuth
 /** Settings: the vault at a glance, then grouped rows. Features not built yet are marked, not faked. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onPin: (PinTask) -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val photos by viewModel.photoCount.collectAsStateWithLifecycle()
     val videos by viewModel.videoCount.collectAsStateWithLifecycle()
     val bytes by viewModel.mediaBytes.collectAsStateWithLifecycle()
@@ -140,9 +140,11 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, viewModel: SettingsViewModel = hilt
     val shorterTrash by viewModel.shorterTrash.collectAsStateWithLifecycle()
     val decoy by viewModel.decoy.collectAsStateWithLifecycle()
     val secondPin by viewModel.secondPin.collectAsStateWithLifecycle()
+    val backupAccount by viewModel.backupAccount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var disguise by remember { mutableStateOf(Disguise.current(context)) }
     var secondPinSheet by rememberSaveable { mutableStateOf(false) }
+    var fontLicences by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val repoUrl = "https://github.com/${viewModel.config.githubRepo}"
     var picking by rememberSaveable { mutableStateOf<Picking?>(null) }
@@ -268,19 +270,21 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, viewModel: SettingsViewModel = hilt
                     ) { viewModel.setAllowScreenshots(!allowScreenshots) }
                 }
             }
-            Group(R.string.settings_storage) {
-                if (!decoy) {
+            // Deleting and backing up are for the real vault; the decoy has neither.
+            if (!decoy) {
+                Group(R.string.settings_storage) {
                     SettingRow(
                         Icons.Outlined.AutoDelete,
                         stringResource(R.string.settings_trash),
                         trashLabel(trashDays)
                     ) { picking = Picking.TRASH }
+                    SettingRow(
+                        Icons.Outlined.CloudQueue,
+                        stringResource(R.string.settings_backup_google),
+                        backupAccount ?: stringResource(R.string.backup_not_connected),
+                        onClick = onBackup
+                    )
                 }
-                SettingRow(
-                    Icons.Outlined.CloudOff,
-                    stringResource(R.string.settings_backup_google),
-                    trailing = { Soon() }
-                )
             }
             Group(R.string.settings_about) {
                 SettingRow(Icons.Outlined.Info, stringResource(R.string.settings_version), viewModel.config.versionName)
@@ -300,6 +304,11 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, viewModel: SettingsViewModel = hilt
                     stringResource(R.string.settings_licence),
                     stringResource(R.string.settings_licence_name)
                 )
+                SettingRow(
+                    Icons.Outlined.TextFields,
+                    stringResource(R.string.settings_font_licences),
+                    stringResource(R.string.settings_font_licences_name)
+                ) { fontLicences = true }
             }
             Spacer(Modifier.height(24.dp + LocalTabBarInset.current))
         }
@@ -400,6 +409,8 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, viewModel: SettingsViewModel = hilt
             onDismiss = dismiss
         )
     }
+
+    if (fontLicences) FontLicencesSheet { fontLicences = false }
 
     if (secondPinSheet) {
         BottomSheet({ secondPinSheet = false }, stringResource(R.string.second_pin_sheet_title)) { close ->
@@ -511,7 +522,7 @@ private fun CountTile(icon: ImageVector, label: Int, count: Int, modifier: Modif
 }
 
 @Composable
-private fun Group(title: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(title: Int, content: @Composable ColumnScope.() -> Unit) {
     Text(
         stringResource(title),
         style = MaterialTheme.typography.labelLarge,
@@ -529,7 +540,7 @@ private fun Group(title: Int, content: @Composable ColumnScope.() -> Unit) {
 
 /** An icon in a tile, the name, and under it what is chosen now. */
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     icon: ImageVector,
     title: String,
     value: String? = null,
@@ -580,21 +591,9 @@ private fun SettingRow(
     }
 }
 
-@Composable
-private fun Soon() {
-    Text(
-        stringResource(R.string.settings_soon),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .panel(CircleShape, MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    )
-}
-
 /** Picking a value applies it and closes the sheet. */
 @Composable
-private fun <T> ChoiceSheet(
+internal fun <T> ChoiceSheet(
     title: String,
     options: List<T>,
     selected: T,

@@ -11,20 +11,27 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import io.github.kibyte_crew.nook.backup.BackupWorker
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.common.Clock
+import io.github.kibyte_crew.nook.data.datastore.BackupFrequency
+import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
+import io.github.kibyte_crew.nook.data.sync.BackupRepository
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
@@ -35,6 +42,8 @@ class NookApplication :
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     @Inject lateinit var processing: ProcessingRepository
+
+    @Inject lateinit var backup: BackupRepository
 
     @Inject lateinit var appLock: AppLock
 
@@ -55,6 +64,7 @@ class NookApplication :
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         registerAutoLock()
@@ -76,6 +86,15 @@ class NookApplication :
                 .distinctUntilChanged()
                 .filter { it }
                 .collect { ProcessingWorker.enqueue(this@NookApplication) }
+        }
+        // Brings Drive up to date shortly after anything it holds changes, or keeps the schedule.
+        appScope.launch {
+            val setup = settings.settings.distinctUntilChangedBy {
+                listOf(it.backupAccount, it.backupEnabled, it.backupOverMobileData, it.backupFrequency)
+            }
+            combine(setup, backup.observeChanges()) { now, _ -> now }
+                .debounce(SETTLE_MS)
+                .collect { keepBackedUp(it) }
         }
     }
 
@@ -132,4 +151,17 @@ class NookApplication :
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
+
+    private suspend fun keepBackedUp(now: NookSettings) {
+        when {
+            now.backupAccount == null -> Unit
+            now.backupEnabled && now.backupFrequency != BackupFrequency.AUTOMATIC ->
+                BackupWorker.schedule(this, now)
+            // With backup off there is no schedule, and deleting from Drive shouldn't wait.
+            now.backupEnabled || backup.hasRemovals() -> BackupWorker.enqueue(this, now)
+        }
+    }
 }
+
+/** Long enough for a burst of changes to finish. */
+private const val SETTLE_MS = 5_000L

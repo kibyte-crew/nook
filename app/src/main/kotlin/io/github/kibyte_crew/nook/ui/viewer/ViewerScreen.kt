@@ -62,9 +62,11 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.size.Size
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
+import io.github.kibyte_crew.nook.data.model.Residency
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
@@ -72,6 +74,7 @@ import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.LocalBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.OnPhotos
 import io.github.kibyte_crew.nook.ui.designsystem.aboveItemTransition
@@ -344,7 +347,15 @@ private fun ViewerPage(
     onAttachPlayer: (Player) -> Unit,
     onDetachPlayer: (Player) -> Unit
 ) {
-    val file = remember(item?.id, item?.mediaExt, item?.mediaSizeBytes) { item?.let(viewModel::mediaFile) }
+    val download = viewModel.downloads[id]
+    val file = remember(item?.id, item?.mediaExt, item?.mediaSizeBytes, download == Download.Done) {
+        item?.let(viewModel::mediaFile)
+    }
+    // Only the one being looked at is fetched.
+    val missing = file == null && item?.residency == Residency.THUMB_ONLY
+    LaunchedEffect(missing, active) {
+        if (missing && active && download !is Download.Failed) viewModel.download(id)
+    }
     val video = item?.kind == ItemKind.VIDEO && file != null
     val imageState = rememberZoomableImageState()
     // The full-resolution viewer is costly to set up. Leaving it out of the first frames lets the
@@ -393,6 +404,14 @@ private fun ViewerPage(
                 onClick = { onTap() }
             )
         }
+        if (item?.backupState == BackupState.FAILED && active && LocalBackupBadges.current) {
+            UploadFailedBanner(
+                reason = item.lastError,
+                onRetry = { viewModel.retryBackup(id) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+        if (missing && active && !transitioning) DownloadStatus(download, onRetry = { viewModel.download(id) })
     }
 }
 

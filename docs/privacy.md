@@ -8,7 +8,7 @@ Nook is an open-source Android application. We do not operate any backend server
 ## 1. Google User Data We Access
 When you choose to sign in with Google to enable cloud backup, Nook requests access to:
 - **Google Account identity (email address):** Used solely to display your signed-in account in the app and manage your backup session.
-- **Google Drive (`https://www.googleapis.com/auth/drive.appdata`):** A restricted, non-sensitive scope that allows Nook to read and write backup files only inside its own hidden app data folder in your personal Google Drive. Nook cannot see or access any other files or folders in your Google Drive.
+- **Google Drive (`https://www.googleapis.com/auth/drive.appdata`):** A non-sensitive scope that allows Nook to read and write backup files only inside its own hidden app data folder in your personal Google Drive. Nook cannot see or access any other files or folders in your Google Drive.
 
 ## 2. How Your Data Is Used and Stored
 - **Local storage:** Your photos, videos, albums, and database are stored locally in Android's private app-internal storage on your device.

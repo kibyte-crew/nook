@@ -26,3 +26,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null, val trashed: Boolean = false)
 
 @Serializable data class SlideshowRoute(val albumId: String)
+
+@Serializable data object BackupRoute
+
+@Serializable data object RestoreRoute

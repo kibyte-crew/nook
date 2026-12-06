@@ -44,6 +44,25 @@ class VaultFiles(filesDir: File, cacheDir: File) {
 
     fun mediaFile(id: ItemId, ext: String): File = File(mediaDir, "$id.$ext")
 
+    /** Where a file fetched back from Drive is kept. Android may clear it; it can be fetched again. */
+    fun cachedFile(id: ItemId, ext: String): File = File(remoteCacheDir, "$id.$ext")
+
+    /** The item's file if it's on this phone, whether it belongs here or was fetched back. */
+    fun presentMedia(id: ItemId, ext: String): File? = mediaFile(id, ext).takeIf { it.exists() }
+        ?: cachedFile(id, ext).takeIf { it.exists() }?.also { it.setLastModified(System.currentTimeMillis()) }
+
+    /** Drops the fetched files used longest ago until they fit in [limitBytes], sparing [keep]. */
+    fun trimCache(limitBytes: Long, keep: File) {
+        val files = remoteCacheDir.listFiles()?.sortedBy { it.lastModified() } ?: return
+        var total = files.sumOf { it.length() }
+        files.filter { it != keep }.forEach {
+            if (total > limitBytes) {
+                val size = it.length()
+                if (it.delete()) total -= size
+            }
+        }
+    }
+
     fun originalFile(id: ItemId, ext: String): File = File(originalsDir, "$id.$ext")
 
     fun thumbFile(id: ItemId): File = File(thumbsDir, "$id.webp")

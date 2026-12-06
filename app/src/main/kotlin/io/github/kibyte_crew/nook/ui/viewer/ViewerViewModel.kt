@@ -1,10 +1,15 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
+import android.content.Context
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.kibyte_crew.nook.backup.BackupWorker
+import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -15,12 +20,16 @@ import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.ExternalFlow
+import io.github.kibyte_crew.nook.data.sync.BackupRepository
+import io.github.kibyte_crew.nook.data.sync.Fetched
+import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.ViewerRoute
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,7 +42,11 @@ class ViewerViewModel @Inject constructor(
     private val trashRepository: TrashRepository,
     galleryView: GalleryViewRepository,
     private val exportRepository: ExportRepository,
-    private val appLock: AppLock
+    private val remote: RemoteMedia,
+    private val appLock: AppLock,
+    private val backup: BackupRepository,
+    private val settings: SettingsRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
     private val route = savedState.toRoute<ViewerRoute>()
 
@@ -74,6 +87,26 @@ class ViewerViewModel @Inject constructor(
     }
 
     fun mediaFile(item: Item): File? = itemRepository.localMediaFile(item)
+
+    /** Files being brought back from Drive. */
+    val downloads = mutableStateMapOf<ItemId, Download>()
+
+    fun download(id: ItemId) {
+        if (downloads[id] is Download.Running) return
+        downloads[id] = Download.Running(0f)
+        viewModelScope.launch {
+            val result = remote.fetch(id) { downloads[id] = Download.Running(it) }
+            downloads[id] = if (result is Fetched.Failed) Download.Failed(result.why) else Download.Done
+        }
+    }
+
+    /** Tries this item's upload again without waiting out the pause. */
+    fun retryBackup(id: ItemId) {
+        viewModelScope.launch {
+            backup.retryOne(id)
+            BackupWorker.enqueue(context, settings.settings.first(), replace = true)
+        }
+    }
 
     fun thumbnailFile(id: ItemId): File = itemRepository.thumbnailFile(id)
 

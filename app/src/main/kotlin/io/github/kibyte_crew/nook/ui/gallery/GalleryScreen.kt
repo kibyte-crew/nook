@@ -37,11 +37,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -53,6 +55,7 @@ import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
+import io.github.kibyte_crew.nook.ui.backup.DriveFullBanner
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
@@ -90,6 +93,7 @@ fun GalleryScreen(
     onDone: () -> Unit = {},
     onSelectionActive: (Boolean) -> Unit = {},
     onImport: (() -> Unit)? = null,
+    onOpenBackup: () -> Unit = {},
     viewModel: GalleryViewModel = hiltViewModel()
 ) {
     val picking = addToAlbumId != null
@@ -236,6 +240,13 @@ fun GalleryScreen(
             // The grid fading out must not claim the same shared photos as the one fading in.
             CompositionLocalProvider(LocalDestinationScope provides destination.takeIf { shown == view }) {
                 Box(Modifier.fillMaxSize()) {
+                    if (!picking && !selection.active) {
+                        DriveFullBanner(
+                            onOpenBackup,
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = LocalTabBarInset.current + 8.dp)
+                                .zIndex(1f)
+                        )
+                    }
                     if (items.itemCount == 0 &&
                         items.loadState.refresh is LoadState.NotLoading &&
                         shown.filter != GalleryFilter.ALL

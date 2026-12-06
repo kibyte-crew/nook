@@ -8,7 +8,7 @@ Nook is an open-source, private photo and video vault for Android 11+. It keeps 
 - **Private local vault:** Media is stored in app-internal storage, invisible to other apps.
 - **Google Drive backup:** Automatic resumable backups to your personal Google Drive app data folder.
 - **Smart compression:** Converts photos to high-quality WebP and compresses videos when beneficial.
-- **Biometric + PIN lock:** Protected by device biometrics/screen lock plus a 6-digit Nook PIN.
+- **Optional lock:** Protect Nook with your fingerprint or screen lock, a 6-digit Nook PIN, or both.
 - **No tracking:** Zero ads, zero analytics, and zero third-party telemetry.
 
 ## Links

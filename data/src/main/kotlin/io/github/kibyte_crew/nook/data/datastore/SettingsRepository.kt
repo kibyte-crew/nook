@@ -10,8 +10,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.kibyte_crew.nook.data.media.CompressionLevel
 import io.github.kibyte_crew.nook.data.model.ItemKind
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** The typeface. SYSTEM is the phone's; the rest ship with Nook. */
@@ -96,6 +98,11 @@ enum class AutoLockDelay(val millis: Long?) {
     NEVER(null)
 }
 
+/** When Drive is brought up to date: right after changes, or on a schedule. */
+enum class BackupFrequency { AUTOMATIC, HOURLY, DAILY }
+
+enum class DriveCheck { OK, NEEDS_SIGN_IN, DRIVE_OFF, OFFLINE, FAILED, DRIVE_FULL, OTHER_PHONE }
+
 data class NookSettings(
     val defaultSort: GallerySort = GallerySort.TAKEN,
     /** Counted from leaving Nook or the screen turning off. A new process always starts locked. */
@@ -105,6 +112,26 @@ data class NookSettings(
     /** Wrong PINs and fingerprints since the person last saw the count. */
     val failedUnlocks: Int = 0,
     val lastFailedUnlockAt: Long = 0,
+    /** The Google account connected for backup, if any. */
+    val backupAccount: String? = null,
+    /** The last try at reaching Drive, and the last made while Nook was closed. */
+    val driveCheck: DriveCheck? = null,
+    val driveCheckAt: Long = 0,
+    val closedDriveCheck: DriveCheck? = null,
+    val closedDriveCheckAt: Long = 0,
+    val backupEnabled: Boolean = false,
+    val backupOverMobileData: Boolean = false,
+    val backupFrequency: BackupFrequency = BackupFrequency.DAILY,
+    /** Whose Drive the "backed up" marks refer to; kept after disconnecting. */
+    val backedUpAccount: String? = null,
+    /** This install has held the claim on the connected Drive's backup. */
+    val ownsBackup: Boolean = false,
+    /** Another install has since taken that backup over, so this one is finished. */
+    val phoneReplaced: Boolean = false,
+    /** Why uploading has stopped, until a run gets further. */
+    val backupProblem: DriveCheck? = null,
+    /** When the library database was last copied to Drive. */
+    val libraryCopyAt: Long = 0,
     val compressionLevel: CompressionLevel = CompressionLevel.HIGH,
     /** Items in Trash longer than this are deleted for good; 0 keeps them. */
     val trashDays: Int = DEFAULT_TRASH_DAYS,
@@ -164,6 +191,37 @@ interface SettingsRepository {
 
     suspend fun clearFailedUnlocks()
 
+    /** Null disconnects. Either way earlier checks are forgotten. */
+    suspend fun setBackupAccount(email: String?)
+
+    suspend fun recordDriveCheck(result: DriveCheck, atMs: Long, closed: Boolean)
+
+    suspend fun setBackupEnabled(value: Boolean)
+
+    suspend fun setBackupOverMobileData(value: Boolean)
+
+    suspend fun setBackupFrequency(value: BackupFrequency)
+
+    suspend fun setRemoteCacheMaxBytes(value: Long)
+
+    suspend fun setBackedUpAccount(email: String)
+
+    suspend fun setOwnsBackup(value: Boolean)
+
+    suspend fun setPhoneReplaced(value: Boolean)
+
+    suspend fun setBackupProblem(problem: DriveCheck?)
+
+    /** This install's id in Drive, made the first time it's asked for. */
+    suspend fun deviceId(): String
+
+    /** The fingerprint of the database copy now in Drive, if any. */
+    suspend fun libraryCopy(): String?
+
+    suspend fun setLibraryCopy(fingerprint: String, atMs: Long)
+
+    suspend fun forgetLibraryCopy()
+
     suspend fun setCompressionLevel(value: CompressionLevel)
 
     suspend fun setTrashDays(days: Int)
@@ -205,6 +263,21 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val CENSOR_THUMBNAILS = booleanPreferencesKey("censor_thumbnails")
         val FAILED_UNLOCKS = intPreferencesKey("failed_unlocks")
         val LAST_FAILED_UNLOCK = longPreferencesKey("last_failed_unlock_at")
+        val BACKUP_ACCOUNT = stringPreferencesKey("backup_account")
+        val DRIVE_CHECK = stringPreferencesKey("drive_check")
+        val DRIVE_CHECK_AT = longPreferencesKey("drive_check_at")
+        val CLOSED_DRIVE_CHECK = stringPreferencesKey("closed_drive_check")
+        val CLOSED_DRIVE_CHECK_AT = longPreferencesKey("closed_drive_check_at")
+        val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
+        val BACKUP_MOBILE = booleanPreferencesKey("backup_mobile_data")
+        val BACKUP_FREQUENCY = stringPreferencesKey("backup_frequency")
+        val OWNS_BACKUP = booleanPreferencesKey("owns_backup")
+        val PHONE_REPLACED = booleanPreferencesKey("phone_replaced")
+        val BACKED_UP_ACCOUNT = stringPreferencesKey("backed_up_account")
+        val BACKUP_PROBLEM = stringPreferencesKey("backup_problem")
+        val DEVICE_ID = stringPreferencesKey("device_id")
+        val LIBRARY_COPY = stringPreferencesKey("library_copy")
+        val LIBRARY_COPY_AT = longPreferencesKey("library_copy_at")
         val AUTO_LOCK_DELAY = stringPreferencesKey("auto_lock_delay")
         val COMPRESSION_LEVEL = stringPreferencesKey("compression_level")
         val TRASH_DAYS = intPreferencesKey("trash_days")
@@ -232,6 +305,20 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             censorThumbnails = p[Keys.CENSOR_THUMBNAILS] ?: false,
             failedUnlocks = p[Keys.FAILED_UNLOCKS] ?: 0,
             lastFailedUnlockAt = p[Keys.LAST_FAILED_UNLOCK] ?: 0,
+            backupAccount = p[Keys.BACKUP_ACCOUNT],
+            driveCheck = DriveCheck.entries.firstOrNull { it.name == p[Keys.DRIVE_CHECK] },
+            driveCheckAt = p[Keys.DRIVE_CHECK_AT] ?: 0,
+            closedDriveCheck = DriveCheck.entries.firstOrNull { it.name == p[Keys.CLOSED_DRIVE_CHECK] },
+            closedDriveCheckAt = p[Keys.CLOSED_DRIVE_CHECK_AT] ?: 0,
+            backupEnabled = p[Keys.BACKUP_ENABLED] ?: false,
+            backupOverMobileData = p[Keys.BACKUP_MOBILE] ?: false,
+            backupFrequency = BackupFrequency.entries.firstOrNull { it.name == p[Keys.BACKUP_FREQUENCY] }
+                ?: BackupFrequency.DAILY,
+            backedUpAccount = p[Keys.BACKED_UP_ACCOUNT],
+            ownsBackup = p[Keys.OWNS_BACKUP] ?: false,
+            phoneReplaced = p[Keys.PHONE_REPLACED] ?: false,
+            backupProblem = DriveCheck.entries.firstOrNull { it.name == p[Keys.BACKUP_PROBLEM] },
+            libraryCopyAt = p[Keys.LIBRARY_COPY_AT] ?: 0,
             compressionLevel = CompressionLevel.entries.firstOrNull { it.name == p[Keys.COMPRESSION_LEVEL] }
                 ?: CompressionLevel.HIGH,
             trashDays = p[Keys.TRASH_DAYS] ?: NookSettings.DEFAULT_TRASH_DAYS,
@@ -274,6 +361,68 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         store.edit {
             it[Keys.FAILED_UNLOCKS] = (it[Keys.FAILED_UNLOCKS] ?: 0) + 1
             it[Keys.LAST_FAILED_UNLOCK] = atMs
+        }
+    }
+
+    override suspend fun setBackupAccount(email: String?) {
+        store.edit {
+            if (email == null) it.remove(Keys.BACKUP_ACCOUNT) else it[Keys.BACKUP_ACCOUNT] = email
+            it.remove(Keys.DRIVE_CHECK)
+            it.remove(Keys.CLOSED_DRIVE_CHECK)
+            it.remove(Keys.BACKUP_PROBLEM)
+            it.remove(Keys.OWNS_BACKUP)
+            it.remove(Keys.PHONE_REPLACED)
+            // Uploading is agreed to anew for each connection.
+            it.remove(Keys.BACKUP_ENABLED)
+        }
+    }
+
+    override suspend fun deviceId(): String {
+        var id = ""
+        store.edit { id = it[Keys.DEVICE_ID] ?: UUID.randomUUID().toString().also { new -> it[Keys.DEVICE_ID] = new } }
+        return id
+    }
+
+    override suspend fun libraryCopy(): String? = store.data.first()[Keys.LIBRARY_COPY]
+
+    override suspend fun setLibraryCopy(fingerprint: String, atMs: Long) {
+        store.edit {
+            it[Keys.LIBRARY_COPY] = fingerprint
+            it[Keys.LIBRARY_COPY_AT] = atMs
+        }
+    }
+
+    override suspend fun forgetLibraryCopy() {
+        store.edit {
+            it.remove(Keys.LIBRARY_COPY)
+            it.remove(Keys.LIBRARY_COPY_AT)
+        }
+    }
+
+    override suspend fun setBackupFrequency(value: BackupFrequency) = set(Keys.BACKUP_FREQUENCY, value.name)
+
+    override suspend fun setRemoteCacheMaxBytes(value: Long) = set(Keys.REMOTE_CACHE_MAX_BYTES, value)
+
+    override suspend fun setBackupEnabled(value: Boolean) = set(Keys.BACKUP_ENABLED, value)
+
+    override suspend fun setBackupOverMobileData(value: Boolean) = set(Keys.BACKUP_MOBILE, value)
+
+    override suspend fun setBackedUpAccount(email: String) = set(Keys.BACKED_UP_ACCOUNT, email)
+
+    override suspend fun setOwnsBackup(value: Boolean) = set(Keys.OWNS_BACKUP, value)
+
+    override suspend fun setPhoneReplaced(value: Boolean) = set(Keys.PHONE_REPLACED, value)
+
+    override suspend fun setBackupProblem(problem: DriveCheck?) {
+        store.edit {
+            if (problem == null) it.remove(Keys.BACKUP_PROBLEM) else it[Keys.BACKUP_PROBLEM] = problem.name
+        }
+    }
+
+    override suspend fun recordDriveCheck(result: DriveCheck, atMs: Long, closed: Boolean) {
+        store.edit {
+            it[if (closed) Keys.CLOSED_DRIVE_CHECK else Keys.DRIVE_CHECK] = result.name
+            it[if (closed) Keys.CLOSED_DRIVE_CHECK_AT else Keys.DRIVE_CHECK_AT] = atMs
         }
     }
 

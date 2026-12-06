@@ -99,6 +99,6 @@ class ItemRepository @Inject constructor(
 
     fun thumbnailFile(id: ItemId): File = vaultFiles.thumbFile(id)
 
-    /** Full file if present locally; null when only the thumbnail is on this phone. */
-    fun localMediaFile(item: Item): File? = vaultFiles.mediaFile(item.id, item.mediaExt).takeIf { it.exists() }
+    /** The full file if it's on this phone; null when it has to be fetched from Drive first. */
+    fun localMediaFile(item: Item): File? = vaultFiles.presentMedia(item.id, item.mediaExt)
 }

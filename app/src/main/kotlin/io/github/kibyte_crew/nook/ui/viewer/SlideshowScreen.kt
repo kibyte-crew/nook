@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,6 +52,8 @@ import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
+import io.github.kibyte_crew.nook.data.sync.Fetched
+import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.SlideshowRoute
 import io.github.kibyte_crew.nook.ui.designsystem.OnPhotos
 import java.io.File
@@ -63,6 +67,7 @@ import kotlinx.coroutines.flow.stateIn
 class SlideshowViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val items: ItemRepository,
+    private val remote: RemoteMedia,
     albums: AlbumRepository
 ) : ViewModel() {
     /** Null while loading; empty if there is nothing, or the album has been shut again. */
@@ -71,7 +76,9 @@ class SlideshowViewModel @Inject constructor(
 
     fun observeItem(id: ItemId): Flow<Item?> = items.observeItem(id)
 
-    fun mediaFile(item: Item): File? = items.localMediaFile(item)
+    /** The item's file, brought back from Drive if need be. */
+    suspend fun mediaFile(item: Item): File? = items.localMediaFile(item)
+        ?: (remote.fetch(item.id) as? Fetched.Ready)?.file
 }
 
 private const val PHOTO_MS = 4_000L
@@ -150,7 +157,28 @@ private fun Slide(
 ) {
     val item by remember(id) { viewModel.observeItem(id) }.collectAsStateWithLifecycle(null)
     val shown = item ?: return
-    val file = remember(shown.id, shown.mediaExt, shown.mediaSizeBytes) { viewModel.mediaFile(shown) }
+    // Null inside while it's being looked for; the count to the next slide waits for the answer.
+    val found by produceState<Result<File?>?>(null, shown.id, shown.mediaExt, shown.mediaSizeBytes) {
+        value = Result.success(viewModel.mediaFile(shown))
+    }
+    val answer = found
+    if (answer == null) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+    } else {
+        Media(shown, answer.getOrNull(), current, paused, onTap, onDone)
+    }
+}
+
+/** [file] is null if it couldn't be had. */
+@Composable
+private fun Media(
+    shown: Item,
+    file: File?,
+    current: Boolean,
+    paused: Boolean,
+    onTap: () -> Unit,
+    onDone: () -> Unit
+) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val video = shown.kind == ItemKind.VIDEO && file != null
     if (!video) {

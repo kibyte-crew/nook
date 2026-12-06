@@ -217,7 +217,7 @@ interface ItemDao {
     )
     suspend fun postponeProcessing(id: String, now: Long)
 
-    @Query("UPDATE items SET processingState = 'KEPT_AS_IS', updatedAt = :now WHERE id = :id")
+    @Query("UPDATE items SET processingState = 'KEPT_AS_IS', attemptCount = 0, updatedAt = :now WHERE id = :id")
     suspend fun keepAsIs(id: String, now: Long)
 
     /** Returns 0 if the item has been permanently deleted in the meantime. */
@@ -225,7 +225,8 @@ interface ItemDao {
         """
         UPDATE items SET processingState = 'DONE', mediaExt = :ext, mediaSizeBytes = :size, mediaMd5 = :md5,
           width = :width, height = :height, hasKeptOriginal = :kept, originalExt = :originalExt,
-          originalSizeBytes = :originalSize, originalMd5 = :originalMd5, updatedAt = :now
+          originalSizeBytes = :originalSize, originalMd5 = :originalMd5, updatedAt = :now,
+          backupState = 'NOT_BACKED_UP', nextAttemptAt = NULL, attemptCount = 0
         WHERE id = :id AND lifecycle != 'PURGED'
         """
     )
@@ -409,6 +410,165 @@ interface AlbumDao {
 
     @Query("SELECT albumId FROM album_items WHERE itemId = :itemId")
     fun observeAlbumIdsContaining(itemId: String): Flow<List<String>>
+}
+
+/** What backing up reads and writes. The decoy vault is left out of every query here. */
+@Dao
+interface BackupDao {
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL'
+          AND processingState IN ('DONE', 'KEPT_AS_IS') AND backupState != 'BACKED_UP'
+          AND (nextAttemptAt IS NULL OR nextAttemptAt <= :now)
+          AND (backupState != 'FAILED' OR attemptCount < :maxAttempts)
+        ORDER BY importedAt LIMIT 1
+        """
+    )
+    suspend fun next(now: Long, maxAttempts: Int): ItemEntity?
+
+    /** How many could be uploaded now or once compressed. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL'
+          AND processingState IN ('DONE', 'KEPT_AS_IS') AND backupState != 'BACKED_UP'
+        """
+    )
+    fun observeWaiting(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM items WHERE decoy = 0 AND lifecycle = 'ACTIVE'")
+    fun observeTotal(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM items WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND backupState = 'BACKED_UP'")
+    fun observeBackedUp(): Flow<Int>
+
+    /** Returns 0 if the file was replaced while it was uploading. */
+    @Query(
+        """
+        UPDATE items SET backupState = 'BACKED_UP', driveMediaFileId = :mediaId, driveOriginalFileId = :originalId,
+          attemptCount = 0, nextAttemptAt = NULL, lastError = NULL
+        WHERE id = :id AND mediaMd5 = :md5
+        """
+    )
+    suspend fun markBackedUp(id: String, md5: String, mediaId: String, originalId: String?): Int
+
+    @Query(
+        """
+        UPDATE items SET backupState = 'FAILED', attemptCount = attemptCount + 1, nextAttemptAt = :nextAttemptAt,
+          lastError = :reason
+        WHERE id = :id
+        """
+    )
+    suspend fun markFailed(id: String, reason: String, nextAttemptAt: Long)
+
+    /** Asked for by hand: don't wait out the pauses between tries. */
+    @Query(
+        """
+        UPDATE items SET backupState = 'NOT_BACKED_UP', attemptCount = 0, nextAttemptAt = NULL
+        WHERE backupState = 'FAILED' AND decoy = 0
+        """
+    )
+    suspend fun retryFailed()
+
+    /** Every Drive file an item of this library points to. */
+    @Query(
+        """
+        SELECT driveMediaFileId FROM items WHERE driveMediaFileId IS NOT NULL
+        UNION
+        SELECT driveOriginalFileId FROM items WHERE driveOriginalFileId IS NOT NULL
+        """
+    )
+    suspend fun driveFileIdsInUse(): List<String>
+
+    @Query(
+        """
+        UPDATE items SET backupState = 'NOT_BACKED_UP', attemptCount = 0, nextAttemptAt = NULL
+        WHERE id = :id AND backupState = 'FAILED' AND decoy = 0
+        """
+    )
+    suspend fun retryOne(id: String)
+
+    /** For a different account, whose Drive has none of it. */
+    @Query(
+        """
+        UPDATE items SET backupState = 'NOT_BACKED_UP', driveMediaFileId = NULL, driveOriginalFileId = NULL,
+          nextAttemptAt = NULL
+        WHERE decoy = 0 AND residency = 'LOCAL_FULL'
+        """
+    )
+    suspend fun forgetUploads()
+
+    @Query("DELETE FROM upload_sessions")
+    suspend fun forgetSessions()
+
+    /** Items whose full file isn't kept on this phone. */
+    @Query("SELECT COUNT(*) FROM items WHERE decoy = 0 AND residency = 'THUMB_ONLY' AND lifecycle != 'PURGED'")
+    fun observeOnlyInDrive(): Flow<Int>
+
+    @Query("SELECT (SELECT COUNT(*) FROM items) + (SELECT COUNT(*) FROM albums)")
+    suspend fun countEverything(): Int
+
+    @Query("DELETE FROM thumb_packs")
+    suspend fun forgetPacks()
+
+    /** Permanently deleted here, with copies still in Drive. */
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE decoy = 0 AND lifecycle = 'PURGED' AND (driveMediaFileId IS NOT NULL OR driveOriginalFileId IS NOT NULL)
+        """
+    )
+    suspend fun removals(): List<ItemEntity>
+
+    @Query("UPDATE items SET driveMediaFileId = NULL, driveOriginalFileId = NULL WHERE id = :id")
+    suspend fun forgetCopies(id: String)
+
+    @Query("DELETE FROM upload_sessions WHERE itemId = :id")
+    suspend fun forgetSessionsOf(id: String)
+
+    /** Backed up but in no thumbnail pack yet. */
+    @Query(
+        """
+        SELECT id FROM items
+        WHERE decoy = 0 AND lifecycle != 'PURGED' AND backupState = 'BACKED_UP' AND id NOT IN (
+          SELECT e.itemId FROM thumb_pack_entries e JOIN thumb_packs p ON p.id = e.packId WHERE p.state = 'UPLOADED'
+        )
+        ORDER BY importedAt
+        """
+    )
+    suspend fun unpacked(): List<String>
+
+    /** Packs still holding the thumbnail of something permanently deleted. */
+    @Query(
+        """
+        SELECT DISTINCT p.id FROM thumb_packs p
+        JOIN thumb_pack_entries e ON e.packId = p.id
+        JOIN items i ON i.id = e.itemId
+        WHERE p.state = 'UPLOADED' AND i.lifecycle = 'PURGED'
+        """
+    )
+    suspend fun stalePacks(): List<String>
+
+    @Query("SELECT id FROM thumb_packs WHERE state = 'UPLOADED' AND entryCount < :below ORDER BY entryCount LIMIT 1")
+    suspend fun smallPack(below: Int): String?
+
+    @Query(
+        """
+        SELECT e.itemId FROM thumb_pack_entries e JOIN items i ON i.id = e.itemId
+        WHERE e.packId IN (:packIds) AND i.lifecycle != 'PURGED'
+        """
+    )
+    suspend fun membersOf(packIds: List<String>): List<String>
+
+    @Query("UPDATE thumb_packs SET state = 'SUPERSEDED' WHERE id IN (:packIds)")
+    suspend fun supersede(packIds: List<String>)
+
+    @Query("SELECT * FROM thumb_packs WHERE state = 'SUPERSEDED'")
+    suspend fun superseded(): List<ThumbPackEntity>
+
+    @Query("DELETE FROM thumb_packs WHERE id = :id")
+    suspend fun deletePack(id: String)
 }
 
 @Dao

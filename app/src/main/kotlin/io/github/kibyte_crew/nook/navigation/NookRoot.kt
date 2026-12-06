@@ -56,6 +56,8 @@ import androidx.navigation.toRoute
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.albums.AlbumDetailScreen
 import io.github.kibyte_crew.nook.ui.albums.AlbumsScreen
+import io.github.kibyte_crew.nook.ui.backup.BackupScreen
+import io.github.kibyte_crew.nook.ui.backup.WithBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
@@ -73,6 +75,8 @@ import io.github.kibyte_crew.nook.ui.lock.PinScreen
 import io.github.kibyte_crew.nook.ui.lock.PinTask
 import io.github.kibyte_crew.nook.ui.lock.UnlockScreen
 import io.github.kibyte_crew.nook.ui.onboarding.OnboardingScreen
+import io.github.kibyte_crew.nook.ui.replaced.ReplacedScreen
+import io.github.kibyte_crew.nook.ui.restore.RestoreScreen
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
 import io.github.kibyte_crew.nook.ui.viewer.SlideshowScreen
@@ -111,11 +115,12 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
                 Screen.LOADING -> Unit
                 Screen.ONBOARDING -> OnboardingNavHost()
                 Screen.LOCK -> UnlockScreen()
+                Screen.REPLACED -> ReplacedScreen()
                 Screen.VAULT -> {
                     val decoy = (shown as RootState.Vault).decoy
                     // Each vault keeps its own place, so neither shows the other's screens.
                     vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
-                        VaultNavHost(decoy)
+                        WithBackupBadges(decoy) { VaultNavHost(decoy) }
                         if (!decoy) FailedUnlockNotice()
                     }
                 }
@@ -124,13 +129,17 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     }
 }
 
-private enum class Screen { LOADING, ONBOARDING, LOCK, VAULT }
+private enum class Screen { LOADING, ONBOARDING, LOCK, REPLACED, VAULT }
 
 private val RootState.screen
     get() = when (this) {
         RootState.Loading -> Screen.LOADING
         RootState.Onboarding -> Screen.ONBOARDING
-        is RootState.Vault -> if (locked) Screen.LOCK else Screen.VAULT
+        is RootState.Vault -> when {
+            locked -> Screen.LOCK
+            replaced -> Screen.REPLACED
+            else -> Screen.VAULT
+        }
     }
 
 private const val UNLOCK_SCALE = 0.96f
@@ -148,7 +157,13 @@ private fun OnboardingNavHost() {
         predictivePopEnterTransition = { enterScreen(slide = false) },
         predictivePopExitTransition = { exitScreen(slide = true) }
     ) {
-        composable<WelcomeRoute> { OnboardingScreen(onSetPin = { nav.navigate(PinRoute(PinTask.SET.name)) }) }
+        composable<WelcomeRoute> {
+            OnboardingScreen(
+                onSetPin = { nav.navigate(PinRoute(PinTask.SET.name)) },
+                onRestore = { nav.navigate(RestoreRoute) }
+            )
+        }
+        composable<RestoreRoute> { RestoreScreen(onBack = nav::popBackStack) }
         composable<PinRoute> { PinScreen(onDone = nav::popBackStack) }
     }
 }
@@ -212,7 +227,8 @@ private fun VaultNavHost(decoy: Boolean) {
                             GalleryScreen(
                                 onOpenItem = { id -> nav.navigate(ViewerRoute(id.value)) },
                                 onSelectionActive = { selecting = it },
-                                onImport = importPhotos
+                                onImport = importPhotos,
+                                onOpenBackup = { nav.navigate(BackupRoute) }
                             )
                         }
                     }
@@ -255,9 +271,15 @@ private fun VaultNavHost(decoy: Boolean) {
                         }
                     }
                     composable<SettingsRoute> {
-                        TabDestination(barHeight) { SettingsScreen(onPin = { nav.navigate(PinRoute(it.name)) }) }
+                        TabDestination(barHeight) {
+                            SettingsScreen(
+                                onPin = { nav.navigate(PinRoute(it.name)) },
+                                onBackup = { nav.navigate(BackupRoute) }
+                            )
+                        }
                     }
                     composable<PinRoute> { Destination { PinScreen(onDone = nav::popBackStack) } }
+                    composable<BackupRoute> { Destination { BackupScreen(onBack = nav::popBackStack) } }
                     composable<SlideshowRoute> {
                         Destination(PaddingValues()) { SlideshowScreen(onBack = nav::popBackStack) }
                     }

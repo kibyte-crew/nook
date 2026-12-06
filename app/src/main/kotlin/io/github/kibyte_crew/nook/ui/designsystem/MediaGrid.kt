@@ -31,9 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -347,33 +348,35 @@ private fun SelectionTick(selected: Boolean, compact: Boolean) {
 }
 
 /**
- * An hourglass while a photo waits to be converted. Backup badges are off until backup exists:
- * a warning on every cell would be noise. [BackupBadges.ENABLED] turns them on.
+ * Compression that is still to happen, and where an item stands with backup while that is on.
+ * Nothing once it is safely in Drive.
  */
 @Composable
 fun StatusBadge(item: GridItem, modifier: Modifier = Modifier) {
     val waiting = !item.processingState.isTerminal
-    if (!waiting && !BackupBadges.ENABLED) return
+    if (!waiting && !LocalBackupBadges.current) return
     val icon = when {
         waiting -> Icons.Outlined.HourglassEmpty
-        item.backupState == BackupState.UPLOADING ||
-            item.backupState == BackupState.VERIFYING ||
-            item.backupState == BackupState.QUEUED -> Icons.Outlined.CloudUpload
         item.backupState == BackupState.BACKED_UP -> null
-        else -> Icons.Outlined.CloudOff
+        item.backupState == BackupState.FAILED -> Icons.Outlined.SyncProblem
+        else -> Icons.Outlined.CloudUpload
     } ?: return
     Icon(
         icon,
-        contentDescription = if (waiting) stringResource(R.string.processing_waiting) else null,
-        tint = if (icon == Icons.Outlined.CloudOff) WarningAmber else Color.White,
+        contentDescription = stringResource(
+            when {
+                waiting -> R.string.processing_waiting
+                icon == Icons.Outlined.SyncProblem -> R.string.backup_none
+                else -> R.string.backup_pending
+            }
+        ),
+        tint = if (icon == Icons.Outlined.SyncProblem) WarningAmber else Color.White,
         modifier = modifier.size(18.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape).padding(2.dp)
     )
 }
 
-object BackupBadges {
-    /** Flip on when Drive backup ships. */
-    const val ENABLED: Boolean = false
-}
+/** Whether grids mark what isn't backed up yet. */
+val LocalBackupBadges = staticCompositionLocalOf { false }
 
 private const val COMPACT_ABOVE = 5
 private const val ADDED_SCRIM = 0.6f

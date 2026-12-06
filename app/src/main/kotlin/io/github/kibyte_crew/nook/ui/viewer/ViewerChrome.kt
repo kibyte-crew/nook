@@ -3,11 +3,6 @@ package io.github.kibyte_crew.nook.ui.viewer
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,13 +18,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -49,21 +39,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.media3.common.Player
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
+import io.github.kibyte_crew.nook.ui.designsystem.MenuColors
+import io.github.kibyte_crew.nook.ui.designsystem.MenuPanel
+import io.github.kibyte_crew.nook.ui.designsystem.MenuRow
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
 
 // The viewer's controls: see-through, rounded, and out of the picture's way.
@@ -150,7 +138,7 @@ internal fun ViewerMenu(actions: List<BarAction>, photo: Boolean, player: Player
     Box {
         ViewerButton(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more)) { open = true }
         if (open) {
-            MenuPanel(onDismiss = { open = false }) {
+            MenuPanel(onDismiss = { open = false }, ViewerMenuColors) {
                 fun then(action: () -> Unit): () -> Unit = {
                     open = false
                     action()
@@ -181,67 +169,8 @@ internal fun ViewerMenu(actions: List<BarAction>, photo: Boolean, player: Player
     }
 }
 
-/** A small panel hanging under the button that opened it, as wide as its longest row. */
-@Composable
-private fun MenuPanel(onDismiss: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
-    val below = with(LocalDensity.current) { MENU_DROP.roundToPx() }
-    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
-    Popup(
-        alignment = Alignment.TopEnd,
-        offset = IntOffset(0, below),
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
-    ) {
-        val corner = TransformOrigin(1f, 0f)
-        AnimatedVisibility(
-            shown,
-            enter = fadeIn(tween(MENU_MS)) + scaleIn(tween(MENU_MS), initialScale = 0.85f, transformOrigin = corner)
-        ) {
-            val shape = RoundedCornerShape(20.dp)
-            Column(
-                Modifier
-                    .width(IntrinsicSize.Max)
-                    .clip(shape)
-                    .background(MenuFill)
-                    .border(1.dp, ViewerGlassEdge, shape)
-                    .padding(6.dp),
-                content = rows
-            )
-        }
-    }
-}
-
-@Composable
-private fun MenuRow(icon: ImageVector, label: String, checked: Boolean? = null, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .then(
-                if (checked == null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier.toggleable(checked, role = Role.Switch) { onClick() }
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        Text(label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyMedium)
-        if (checked == true) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-/** The button's height and a small gap. */
-private val MENU_DROP = 52.dp
-private const val MENU_MS = 120
-
 /** Darker than the buttons: it has text to keep readable over any picture. */
-private val MenuFill = Color(0xE61E1E21)
+private val ViewerMenuColors = MenuColors(fill = Color(0xE61E1E21), edge = ViewerGlassEdge, content = Color.White)
 
 /** Video controls, when there is a video, above a floating capsule of [actions] if given. */
 @Composable

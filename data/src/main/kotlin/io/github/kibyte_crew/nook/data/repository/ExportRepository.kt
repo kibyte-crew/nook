@@ -12,6 +12,8 @@ import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
+import io.github.kibyte_crew.nook.data.sync.Fetched
+import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -25,6 +27,7 @@ import kotlinx.coroutines.withContext
 class ExportRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val vaultFiles: VaultFiles,
+    private val remote: RemoteMedia,
     private val dispatchers: AppDispatchers
 ) {
     /**
@@ -47,9 +50,12 @@ class ExportRepository @Inject constructor(
         }
     }
 
-    private fun bestCopy(item: Item): File? {
+    /** Fetched from Drive if it isn't on this phone. */
+    private suspend fun bestCopy(item: Item): File? {
         val original = item.originalExt?.let { vaultFiles.originalFile(item.id, it) }?.takeIf { it.exists() }
-        return (original ?: vaultFiles.mediaFile(item.id, item.mediaExt)).takeIf { it.exists() }
+        return original
+            ?: vaultFiles.presentMedia(item.id, item.mediaExt)
+            ?: (remote.fetch(item.id) as? Fetched.Ready)?.file
     }
 
     /** Returns the folder the copy went to, such as `Pictures/Nook`, or null if it couldn't be saved. */

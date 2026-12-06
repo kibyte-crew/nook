@@ -27,6 +27,8 @@ abstract class NookDatabase : RoomDatabase() {
 
     abstract fun uploadSessionDao(): UploadSessionDao
 
+    abstract fun backupDao(): BackupDao
+
     abstract fun thumbPackDao(): ThumbPackDao
 
     abstract fun remoteCacheDao(): RemoteCacheDao

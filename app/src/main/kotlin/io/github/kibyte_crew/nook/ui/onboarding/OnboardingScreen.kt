@@ -30,12 +30,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
+import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
 import io.github.kibyte_crew.nook.ui.designsystem.backdrop
 import io.github.kibyte_crew.nook.ui.designsystem.panel
 import io.github.kibyte_crew.nook.ui.lock.deviceHasScreenLock
@@ -70,8 +74,10 @@ private const val PAGES = 4
 
 /** First run: what Nook does, the starting choices, and optional locks. Swipe or tap through. */
 @Composable
-fun OnboardingScreen(onSetPin: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
+fun OnboardingScreen(onSetPin: () -> Unit, onRestore: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
     val pager = rememberPagerState { PAGES }
+    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val restored = prefs.ownsBackup && prefs.backupAccount != null
     val scope = rememberCoroutineScope()
     fun show(page: Int) {
         scope.launch { pager.animateScrollToPage(page) }
@@ -81,7 +87,7 @@ fun OnboardingScreen(onSetPin: () -> Unit, viewModel: OnboardingViewModel = hilt
     Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> WelcomePage()
+                0 -> WelcomePage(restored, onRestore)
                 1 -> FeaturesPage()
                 2 -> PreferencesPage(viewModel)
                 else -> PrivacyPage(viewModel, onSetPin)
@@ -124,11 +130,23 @@ private fun Heading(title: Int, body: Int) {
 }
 
 @Composable
-private fun WelcomePage() = Page {
+private fun WelcomePage(restored: Boolean, onRestore: () -> Unit) = Page {
     Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(144.dp))
     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium)
     Heading(R.string.welcome_subhead, R.string.welcome_tagline)
-    Spacer(Modifier.height(24.dp))
+    if (restored) {
+        InfoCard(Icons.Outlined.CloudDone, R.string.restore_done_title, R.string.restore_done_welcome) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = SuccessGreen)
+        }
+    } else {
+        InfoCard(
+            Icons.Outlined.CloudDownload,
+            R.string.restore_title,
+            R.string.restore_welcome_body,
+            Modifier.clickable(role = Role.Button, onClick = onRestore)
+        ) { Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline) }
+    }
+    Spacer(Modifier.height(8.dp))
     Text(
         stringResource(R.string.made_by),
         style = MaterialTheme.typography.labelMedium,
@@ -139,9 +157,9 @@ private fun WelcomePage() = Page {
 @Composable
 private fun FeaturesPage() = Page {
     Heading(R.string.onboarding_features_title, R.string.onboarding_features_body)
-    Card(Icons.Outlined.Shield, R.string.feature_private_title, R.string.feature_private_body)
-    Card(Icons.Outlined.Compress, R.string.feature_space_title, R.string.feature_space_body)
-    Card(Icons.Outlined.PhotoAlbum, R.string.feature_albums_title, R.string.feature_albums_body)
+    InfoCard(Icons.Outlined.Shield, R.string.feature_private_title, R.string.feature_private_body)
+    InfoCard(Icons.Outlined.Compress, R.string.feature_space_title, R.string.feature_space_body)
+    InfoCard(Icons.Outlined.PhotoAlbum, R.string.feature_albums_title, R.string.feature_albums_body)
 }
 
 @Composable
@@ -162,7 +180,7 @@ private fun PrivacyPage(viewModel: OnboardingViewModel, onSetPin: () -> Unit) = 
     val pin = locks?.pin == true
 
     Heading(R.string.onboarding_privacy_title, R.string.onboarding_privacy_body)
-    Card(
+    InfoCard(
         Icons.Outlined.Fingerprint,
         R.string.settings_fingerprint,
         if (hasScreenLock) R.string.settings_fingerprint_body else R.string.settings_fingerprint_none,
@@ -170,7 +188,7 @@ private fun PrivacyPage(viewModel: OnboardingViewModel, onSetPin: () -> Unit) = 
             ask { viewModel.setDeviceAuthLock(!fingerprint) }
         }
     ) { Switch(fingerprint, onCheckedChange = null, enabled = hasScreenLock) }
-    Card(
+    InfoCard(
         Icons.Outlined.Password,
         if (pin) R.string.onboarding_pin_set else R.string.settings_set_pin,
         R.string.onboarding_pin_body,
@@ -179,10 +197,19 @@ private fun PrivacyPage(viewModel: OnboardingViewModel, onSetPin: () -> Unit) = 
 }
 
 @Composable
-private fun Card(
+internal fun InfoCard(
     icon: ImageVector,
     title: Int,
     body: Int,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {}
+) = InfoCard(icon, stringResource(title), stringResource(body), modifier, trailing)
+
+@Composable
+internal fun InfoCard(
+    icon: ImageVector,
+    title: String,
+    body: String,
     modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {}
 ) {
@@ -205,8 +232,8 @@ private fun Card(
             Icon(icon, contentDescription = null, tint = colors.primary)
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
         trailing()
     }

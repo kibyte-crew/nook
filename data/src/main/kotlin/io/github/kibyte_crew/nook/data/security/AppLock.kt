@@ -12,7 +12,8 @@ enum class ExternalFlow {
     FOLDER_CHOOSER,
     DELETE_CONFIRMATION,
     PERMISSION_REQUEST,
-    DEVICE_AUTH
+    DEVICE_AUTH,
+    GOOGLE_SIGN_IN
 }
 
 /**
