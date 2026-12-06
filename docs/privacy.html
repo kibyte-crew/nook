@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Nook</title>
+<meta name="description" content="How Nook handles your photos, videos and Google account data. Short version: it stays on your phone and in your own Google Drive.">
+<meta name="theme-color" content="#0d0816">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="canonical" href="https://kibyte-crew.github.io/nook/privacy">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav nav--solid">
+  <a class="nav__brand" href="./"><img src="logo.svg" alt="" width="30" height="30"><span>Nook</span></a>
+  <nav class="nav__links" aria-label="Pages">
+    <a href="./">Home</a>
+    <a href="privacy" aria-current="page">Privacy</a>
+    <a href="terms">Terms</a>
+  </nav>
+  <div class="nav__actions">
+    <a class="pill-link" href="https://github.com/kibyte-crew/nook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg><span>GitHub</span></a>
+    <a class="btn btn--sm btn--primary" href="./#download">Download</a>
+        <details class="menu">
+      <summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+      <div class="menu__panel"><a href="./">Home</a><a href="privacy">Privacy Policy</a><a href="terms">Terms</a><a href="./#download">Download</a></div>
+    </details>
+  </div>
+</header>
+
+<main id="main">
+<section class="legal">
+  <div class="legal__head">
+    <p class="eyebrow">Legal</p>
+    <h1>Privacy Policy</h1>
+    <p class="legal__meta"><span>Effective: December 6, 2026</span><span>Publisher: KiByte Crew</span><span>App: Nook and Nook Clone</span></p>
+  </div>
+
+  <aside class="legal__summary" aria-label="Summary">
+    <h2>The short version</h2>
+    <ul>
+      <li>Your photos and videos stay on your phone, and in a hidden folder in <strong>your own</strong> Google Drive if you turn backup on.</li>
+      <li>We run no servers. We never receive, see, sell or share your data.</li>
+      <li>No ads, no analytics, no crash reporting, no third-party tracking.</li>
+      <li>You can delete everything at any time, on the phone and in Drive.</li>
+    </ul>
+  </aside>
+
+  <nav class="toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#s1">Who is responsible for your data</a></li><li><a href="#s2">Google user data we access</a></li><li><a href="#s3">What Nook stores, and where</a></li><li><a href="#s4">How your data is used</a></li><li><a href="#s5">Sharing and third parties</a></li><li><a href="#s6">Permissions</a></li><li><a href="#s7">Retention and deletion</a></li><li><a href="#s8">Security</a></li><li><a href="#s9">Children</a></li><li><a href="#s10">Your rights</a></li><li><a href="#s11">Changes to this policy</a></li><li><a href="#s12">Contact</a></li></ol></nav>
+
+  <article class="prose">
+    <p>Nook is an open-source Android app made by KiByte Crew ("we", "us"). This policy explains what Nook does with your information. "Nook" below also covers Nook Clone, the second build that installs alongside it. Because the source code is public, you can check every statement here at <a href="https://github.com/kibyte-crew/nook">github.com/kibyte-crew/nook</a>.</p>
+
+    <h2 id="s1">1. Who is responsible for your data</h2>
+    <p>Nook has no backend. Everything the app does happens on your phone, or directly between your phone and Google. We do not operate any server that receives your photos, videos, account details or usage data, so we hold none of it. You are in control of your data. Google, when you choose to back up, handles it under its own terms.</p>
+
+    <h2 id="s2">2. Google user data we access</h2>
+    <p>Signing in with Google is optional and is needed only for cloud backup and restore. When you choose it, Nook requests:</p>
+    <ul>
+      <li><strong>Your Google account identity (email address).</strong> Used only to show which account is signed in and to manage your backup session.</li>
+      <li><strong>Google Drive, <code>https://www.googleapis.com/auth/drive.appdata</code>.</strong> A non-sensitive scope that lets Nook read and write files only inside its own hidden app data folder (<code>appDataFolder</code>) in your Drive. Nook cannot see, list or change any other file or folder in your Drive, and other apps cannot see Nook's folder.</li>
+    </ul>
+    <p>Access tokens are used to talk to Google's APIs and are not sent anywhere else. Nook's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements. In particular, Nook uses Google user data only to provide the backup and restore features you see in the app, does not transfer it to others, does not use it for advertising, and does not allow humans to read it.</p>
+
+    <h2 id="s3">3. What Nook stores, and where</h2>
+    <table>
+      <thead><tr><th>Data</th><th>Where it lives</th></tr></thead>
+      <tbody>
+        <tr><td>Photos and videos</td><td>Nook's private app storage on your phone, which other apps cannot read. Compressed copies replace or sit alongside imports according to your settings.</td></tr>
+        <tr><td>Thumbnails</td><td>Your phone, and your Drive backup if enabled.</td></tr>
+        <tr><td>Albums, favourites, file details</td><td>A database on your phone, and a copy in your Drive backup if enabled. It can include dates, file checksums and location data that were already inside your photos.</td></tr>
+        <tr><td>PIN</td><td>Only a salted, one-way verifier is kept on your phone, bound to a key in Android's Keystore. The PIN itself is never stored or sent anywhere.</td></tr>
+        <tr><td>Settings</td><td>Your phone only.</td></tr>
+        <tr><td>Decoy vault</td><td>Your phone only. It is deliberately left out of backups.</td></tr>
+      </tbody>
+    </table>
+    <p>Nook turns off Android's own cloud backup and device-to-device transfer for the app, so its data does not leave your phone through those routes either.</p>
+
+    <h2 id="s4">4. How your data is used</h2>
+    <ul>
+      <li><strong>Local vault.</strong> Nook copies the items you choose, through Android's photo picker or the share sheet, into its private storage, compresses them if you allow it, and shows them in the app. It does not ask for broad access to your photo library.</li>
+      <li><strong>Save and share.</strong> When you save an item to your phone, a copy is written to your phone's <code>Pictures/Nook</code> or <code>Movies/Nook</code> folder, where your gallery and other apps with media access can see it. When you share an item, it goes to the app you choose, with a confirmation first.</li>
+      <li><strong>Export.</strong> Exports are written as AES-256 password-protected ZIP files to a folder you pick with Android's system picker. The password is requested each time, kept only in memory, and wiped when the export ends.</li>
+      <li><strong>Cloud backup.</strong> If you enable it, your media files, thumbnails and the vault database are uploaded directly from your phone to your personal Google Drive <code>appDataFolder</code>. Backup can run instantly, hourly or daily.</li>
+      <li><strong>Notifications and background work.</strong> Nook shows notifications for progress on long backups, compression and exports, and runs them as foreground services.</li>
+    </ul>
+
+    <h2 id="s5">5. Sharing and third parties</h2>
+    <p>We do not sell, rent or share your data, and we never receive it. Nook contains no advertising, analytics, crash-reporting or other third-party tracking code. The only network connections Nook makes are to Google, for sign-in and Drive backup, and only when you use those features. Google's handling of data in your Drive is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+    <p>If a later version of Nook adds any other network connection, such as checking GitHub for a new release, this policy will be updated and the change will be stated in the release notes before it ships.</p>
+
+    <h2 id="s6">6. Permissions</h2>
+    <table>
+      <thead><tr><th>Permission</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Internet and network state</td><td>To sign in and back up to Google Drive, and to run backups on the connection you allow.</td></tr>
+        <tr><td>Foreground service</td><td>To keep long backups, compression and exports running with a visible notification.</td></tr>
+        <tr><td>Notifications</td><td>To show that progress.</td></tr>
+        <tr><td>Biometrics (optional)</td><td>To unlock with fingerprint or face through Android's own prompt. Nook never receives your biometric data.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="s7">7. Retention and deletion</h2>
+    <p>You are in full control of your data:</p>
+    <ul>
+      <li>Deleting an item permanently in Nook removes it from your device and from your Google Drive backup. Items in Trash are removed automatically after the retention period you choose.</li>
+      <li>You can erase your entire cloud backup at any time by opening Google Drive on the web, going to <strong>Settings → Manage apps</strong>, finding <strong>Nook</strong> (or <strong>Nook Clone</strong>) and selecting <strong>Delete hidden app data</strong>.</li>
+      <li>You can revoke Nook's access from your <a href="https://myaccount.google.com/permissions">Google Account permissions</a> page at any time.</li>
+      <li>Uninstalling Nook removes all local vault data from your device. Your Drive backup remains until you delete it as above.</li>
+      <li>Files you exported or saved outside Nook are yours to keep or delete, and Nook cannot remove them.</li>
+    </ul>
+
+    <h2 id="s8">8. Security</h2>
+    <p>Nook keeps media in app-private storage, requires your screen lock or biometrics and a 6-digit PIN, delays repeated wrong guesses, locks when you leave the app, and blocks screenshots and recent-apps previews unless you allow them. <strong>Nook does not itself encrypt your files at rest</strong>; they rely on Android's app sandbox and device encryption, so a rooted or compromised phone is outside what Nook can protect. Backups are protected by Google's own security and your Google account. Please read our <a href="https://github.com/kibyte-crew/nook/blob/main/SECURITY.md">security policy</a> to report a vulnerability privately.</p>
+
+    <h2 id="s9">9. Children</h2>
+    <p>Nook is a general-purpose tool and is not directed at children. We do not knowingly collect personal information from anyone, since we collect none at all.</p>
+
+    <h2 id="s10">10. Your rights</h2>
+    <p>Because we hold no data about you, there is nothing for us to access, correct or erase on our side. Everything is on your phone and in your Google account, where you can view, export or delete it yourself as described above. If your local laws give you privacy rights, you can still contact us with questions.</p>
+
+    <h2 id="s11">11. Changes to this policy</h2>
+    <p>We may update this policy as Nook changes. The effective date at the top shows the latest version, and the full history is public in the <a href="https://github.com/kibyte-crew/nook/commits/main/docs/privacy.html">repository</a>. We will say so in the release notes if a change affects what data leaves your phone.</p>
+
+    <h2 id="s12">12. Contact</h2>
+    <p>Questions about this privacy policy? Email <a href="mailto:athmakurivamshi@gmail.com">athmakurivamshi@gmail.com</a> or open an issue on <a href="https://github.com/kibyte-crew/nook/issues">GitHub</a>. Please don't include real photos or personal data.</p>
+  </article>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <div class="footer__brand"><img src="logo.svg" alt="" width="40" height="40"><div><b>Nook</b><span>KiByte Crew: Charged By Community</span></div></div>
+    <nav class="footer__links" aria-label="Footer">
+      <a href="privacy">Privacy Policy</a>
+      <a href="terms">Terms</a>
+      <a href="https://github.com/kibyte-crew/nook">GitHub</a>
+    </nav>
+    <p class="footer__fine">Nook is an independent open-source project, released under the <a href="https://github.com/kibyte-crew/nook/blob/main/LICENSE">MIT licence</a>. Google and Google Drive are trademarks of Google LLC. Nook is not affiliated with or endorsed by Google.</p>
+  </div>
+</footer>
+</body>
+</html>
