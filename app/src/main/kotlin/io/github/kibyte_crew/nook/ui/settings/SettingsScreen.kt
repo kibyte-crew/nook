@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Compress
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,6 +100,8 @@ import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.data.media.CompressionLevel
 import io.github.kibyte_crew.nook.data.repository.Savings
 import io.github.kibyte_crew.nook.data.security.LockSetup
+import io.github.kibyte_crew.nook.data.sync.Freeable
+import io.github.kibyte_crew.nook.data.sync.Freed
 import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
@@ -141,6 +145,9 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: Se
     val decoy by viewModel.decoy.collectAsStateWithLifecycle()
     val secondPin by viewModel.secondPin.collectAsStateWithLifecycle()
     val backupAccount by viewModel.backupAccount.collectAsStateWithLifecycle()
+    val freeable by viewModel.freeable.collectAsStateWithLifecycle()
+    val freed by viewModel.freed.collectAsStateWithLifecycle()
+    var freeingUp by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var disguise by remember { mutableStateOf(Disguise.current(context)) }
     var secondPinSheet by rememberSaveable { mutableStateOf(false) }
@@ -157,6 +164,24 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: Se
             onConfirm = viewModel::confirmShorterTrash,
             onDismiss = viewModel::dismissShorterTrash,
             destructive = true
+        )
+    }
+
+    if (freeingUp) {
+        ConfirmSheet(
+            title = stringResource(R.string.free_up_title),
+            text = pluralStringResource(
+                R.plurals.free_up_body,
+                freeable.items,
+                freeable.items,
+                Format.bytes(freeable.bytes)
+            ),
+            confirmLabel = stringResource(R.string.free_up_confirm),
+            onConfirm = {
+                freeingUp = false
+                viewModel.freeUpSpace()
+            },
+            onDismiss = { freeingUp = false }
         )
     }
 
@@ -278,6 +303,22 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: Se
                         stringResource(R.string.settings_trash),
                         trashLabel(trashDays)
                     ) { picking = Picking.TRASH }
+                    val working = freed == FreeUpState.Working
+                    SettingRow(
+                        Icons.Outlined.CleaningServices,
+                        stringResource(R.string.free_up_row),
+                        freeUpLabel(freeable, freed, connected = backupAccount != null),
+                        trailing = if (working) {
+                            { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                        } else {
+                            null
+                        },
+                        onClick = if (!working && backupAccount != null && freeable.items > 0) {
+                            { freeingUp = true }
+                        } else {
+                            null
+                        }
+                    )
                     SettingRow(
                         Icons.Outlined.CloudQueue,
                         stringResource(R.string.settings_backup_google),
@@ -900,4 +941,21 @@ private fun AccentColor.label() = when (this) {
     AccentColor.MINT -> R.string.accent_mint
     AccentColor.EMBER -> R.string.accent_ember
     AccentColor.LIME -> R.string.accent_lime
+}
+
+@Composable
+private fun freeUpLabel(freeable: Freeable, freed: FreeUpState, connected: Boolean): String = when {
+    freed == FreeUpState.Working -> stringResource(R.string.free_up_working)
+    freed is FreeUpState.Done -> stringResource(R.string.free_up_done, Format.bytes(freed.bytes))
+    freed is FreeUpState.Failed -> stringResource(
+        when (freed.why) {
+            Freed.Why.NOT_CONNECTED -> R.string.free_up_not_connected
+            Freed.Why.SIGN_IN -> R.string.free_up_sign_in
+            Freed.Why.OFFLINE -> R.string.free_up_offline
+            Freed.Why.OTHER -> R.string.free_up_failed
+        }
+    )
+    !connected -> stringResource(R.string.free_up_not_connected)
+    freeable.items == 0 -> stringResource(R.string.free_up_nothing)
+    else -> stringResource(R.string.free_up_available, Format.bytes(freeable.bytes))
 }

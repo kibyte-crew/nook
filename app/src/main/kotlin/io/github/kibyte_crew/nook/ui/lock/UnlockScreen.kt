@@ -9,18 +9,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -33,7 +28,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +51,6 @@ import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
-import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
 import io.github.kibyte_crew.nook.ui.designsystem.LockArt
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
@@ -66,7 +59,6 @@ import io.github.kibyte_crew.nook.ui.designsystem.LockPoint
 import io.github.kibyte_crew.nook.ui.designsystem.LockStatus
 import io.github.kibyte_crew.nook.ui.designsystem.PinCard
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
-import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
 import io.github.kibyte_crew.nook.ui.designsystem.WarningAmber
 import io.github.kibyte_crew.nook.ui.designsystem.backdrop
 
@@ -129,8 +121,6 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
             }
         }
     }
-
-    if (state.showForgotPin) ForgotPinSheet(state.notBackedUpCount) { viewModel.showForgotPin(false) }
 }
 
 @Composable
@@ -250,33 +240,8 @@ private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
                 onBackspace = viewModel::onBackspace,
                 enabled = !locked && !state.verifying && !state.keyUnavailable
             )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { viewModel.showForgotPin(true) }) {
-                Text(stringResource(R.string.unlock_forgot_pin))
-            }
         }
     )
-}
-
-/** Explains the consequences. The reset itself is not built yet. */
-@Composable
-private fun ForgotPinSheet(notBackedUp: Int?, onDismiss: () -> Unit) {
-    BottomSheet(onDismiss, stringResource(R.string.forgot_pin_title)) { close ->
-        Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(stringResource(R.string.forgot_pin_body))
-            if (notBackedUp != null && notBackedUp > 0) {
-                Text(
-                    pluralStringResource(R.plurals.forgot_pin_not_backed_up, notBackedUp, notBackedUp),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Text(stringResource(R.string.forgot_pin_unavailable), style = MaterialTheme.typography.bodySmall)
-        }
-        SheetActions(stringResource(R.string.action_ok), { close(onDismiss) })
-    }
 }
 
 @Composable

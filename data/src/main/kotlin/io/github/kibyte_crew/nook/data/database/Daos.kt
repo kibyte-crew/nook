@@ -471,6 +471,47 @@ interface BackupDao {
     )
     suspend fun retryFailed()
 
+    /**
+     * What could leave this phone: backed up, checksummed, in the real vault, with no separate
+     * kept original, and a thumbnail to show in its place.
+     */
+    @Query(
+        """
+        SELECT * FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL' AND backupState = 'BACKED_UP'
+          AND driveMediaFileId IS NOT NULL AND originalExt IS NULL AND hasKeptOriginal = 0
+        """
+    )
+    suspend fun freeable(): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL' AND backupState = 'BACKED_UP'
+          AND driveMediaFileId IS NOT NULL AND originalExt IS NULL AND hasKeptOriginal = 0
+        """
+    )
+    fun observeFreeableCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(mediaSizeBytes), 0) FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND residency = 'LOCAL_FULL' AND backupState = 'BACKED_UP'
+          AND driveMediaFileId IS NOT NULL AND originalExt IS NULL AND hasKeptOriginal = 0
+        """
+    )
+    fun observeFreeableBytes(): Flow<Long>
+
+    /** Returns 0 if the item changed since it was checked; nothing is then freed. */
+    @Query(
+        """
+        UPDATE items SET residency = 'THUMB_ONLY'
+        WHERE id = :id AND mediaMd5 = :md5 AND backupState = 'BACKED_UP' AND residency = 'LOCAL_FULL'
+          AND lifecycle = 'ACTIVE'
+        """
+    )
+    suspend fun markFreed(id: String, md5: String): Int
+
     /** Every Drive file an item of this library points to. */
     @Query(
         """

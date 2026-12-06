@@ -23,7 +23,7 @@ sealed interface PinCheck {
 
     data class LockedOut(val remainingMs: Long) : PinCheck
 
-    /** Keystore key invalidated; only "Forgot PIN" can recover (06-security). */
+    /** Keystore key invalidated; only reinstalling Nook gets back in. */
     data object KeyUnavailable : PinCheck
 }
 

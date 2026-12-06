@@ -54,10 +54,6 @@
     <string name="replaced_reset">Reset Nook</string>
     <string name="replaced_reset_title">Reset Nook on this phone?</string>
     <string name="replaced_reset_body">Every photo, video, album and setting on this phone is erased, as if Nook was just installed. Your backup in Google Drive is not touched. Anything that was never backed up is lost.</string>
-    <string name="unlock_forgot_pin">Forgot PIN?</string>
-    <string name="forgot_pin_title">Forgot your PIN?</string>
-    <string name="forgot_pin_body">A forgotten PIN can\'t be recovered. The only way back in is to reset Nook, which erases everything it stores on this phone.</string>
-    <string name="forgot_pin_unavailable">Reset isn\'t built into this version yet. Clearing Nook\'s data in the phone\'s app settings has the same effect.</string>
     <string name="cd_photo">Photo</string>
     <string name="cd_video">Video</string>
     <string name="gallery_empty">No photos or videos yet</string>
@@ -110,6 +106,21 @@
     <string name="trash_delete_now">Delete permanently</string>
     <string name="trash_delete_title">Delete permanently?</string>
     <string name="trash_delete_confirm">Delete permanently</string>
+    <string name="free_up_row">Free up space</string>
+    <string name="free_up_available">%1$s can be freed</string>
+    <string name="free_up_nothing">Nothing to free up yet. Only backed-up files can go.</string>
+    <string name="free_up_working">Checking Drive and clearing…</string>
+    <string name="free_up_done">Freed %1$s</string>
+    <string name="free_up_not_connected">Connect Google Drive to use this</string>
+    <string name="free_up_sign_in">Sign in to Google Drive again in Backup, then try again</string>
+    <string name="free_up_offline">No connection. Try again when you\'re online.</string>
+    <string name="free_up_failed">That didn\'t work. Please try again.</string>
+    <string name="free_up_title">Free up space?</string>
+    <string name="free_up_confirm">Free up space</string>
+    <plurals name="free_up_body">
+        <item quantity="one">The full file of %1$d photo or video will be removed from this phone to free %2$s. It stays safe in Google Drive and its thumbnail stays here. Opening it downloads it again. Anything not backed up is never touched.</item>
+        <item quantity="other">The full files of %1$d photos and videos will be removed from this phone to free %2$s. They stay safe in Google Drive and their thumbnails stay here. Opening one downloads it again. Anything not backed up is never touched.</item>
+    </plurals>
     <string name="settings_backup_google">Google Drive backup</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_security">Security</string>
@@ -522,10 +533,6 @@
     <plurals name="unlock_wrong_pin_attempts">
         <item quantity="one">Incorrect PIN. %d attempt left before a delay.</item>
         <item quantity="other">Incorrect PIN. %d attempts left before a delay.</item>
-    </plurals>
-    <plurals name="forgot_pin_not_backed_up">
-        <item quantity="one">%d item isn\'t backed up and would be lost.</item>
-        <item quantity="other">%d items aren\'t backed up and would be lost.</item>
     </plurals>
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>

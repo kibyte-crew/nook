@@ -23,6 +23,9 @@ import io.github.kibyte_crew.nook.data.security.ExternalFlow
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import io.github.kibyte_crew.nook.data.security.PinManager
 import io.github.kibyte_crew.nook.data.security.VaultSpace
+import io.github.kibyte_crew.nook.data.sync.FreeUpSpace
+import io.github.kibyte_crew.nook.data.sync.Freeable
+import io.github.kibyte_crew.nook.data.sync.Freed
 import io.github.kibyte_crew.nook.ui.designsystem.look
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +48,8 @@ class SettingsViewModel @Inject constructor(
     space: VaultSpace,
     private val pins: PinManager,
     lockSetup: LockSetupRepository,
-    itemRepository: ItemRepository
+    itemRepository: ItemRepository,
+    private val freeUp: FreeUpSpace
 ) : ViewModel() {
     val photoCount = itemRepository.observeActiveCount(GalleryFilter.PHOTOS)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -69,6 +73,23 @@ class SettingsViewModel @Inject constructor(
 
     fun removeSecondPin() {
         viewModelScope.launch { pins.clearDecoyPin() }
+    }
+
+    val freeable = freeUp.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Freeable(0, 0))
+
+    private val _freed = MutableStateFlow<FreeUpState>(FreeUpState.Idle)
+    val freed = _freed.asStateFlow()
+
+    fun freeUpSpace() {
+        if (_freed.value == FreeUpState.Working) return
+        _freed.value = FreeUpState.Working
+        viewModelScope.launch {
+            _freed.value = when (val result = freeUp.run()) {
+                is Freed.Done -> FreeUpState.Done(result.bytes)
+                is Freed.Failed -> FreeUpState.Failed(result.why)
+            }
+        }
     }
 
     val backupAccount = settings.settings.map { it.backupAccount }

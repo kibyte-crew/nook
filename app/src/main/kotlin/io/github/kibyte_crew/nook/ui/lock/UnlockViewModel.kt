@@ -9,7 +9,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
-import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetup
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
@@ -41,8 +40,6 @@ data class UnlockState(
     val lockoutRemainingMs: Long = 0,
     val deviceAuthFailed: Boolean = false,
     val keyUnavailable: Boolean = false,
-    val showForgotPin: Boolean = false,
-    val notBackedUpCount: Int? = null,
     val autoLockDelay: AutoLockDelay = AutoLockDelay.IMMEDIATELY,
     val allowScreenshots: Boolean = false
 )
@@ -53,7 +50,6 @@ class UnlockViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val pinManager: PinManager,
     private val appLock: AppLock,
-    private val itemRepository: ItemRepository,
     private val lockSetup: LockSetupRepository,
     private val settings: SettingsRepository,
     private val space: VaultSpace,
@@ -134,15 +130,6 @@ class UnlockViewModel @Inject constructor(
     }
 
     fun onBackspace() = _state.update { it.copy(entered = it.entered.dropLast(1)) }
-
-    fun showForgotPin(show: Boolean) {
-        _state.update { it.copy(showForgotPin = show) }
-        if (show) {
-            viewModelScope.launch {
-                _state.update { it.copy(notBackedUpCount = itemRepository.countNotBackedUp()) }
-            }
-        }
-    }
 
     private fun verify(pin: String) {
         _state.update { it.copy(verifying = true) }
