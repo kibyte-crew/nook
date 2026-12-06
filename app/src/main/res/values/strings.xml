@@ -400,7 +400,16 @@
     <string name="share_out_failed">Couldn\'t prepare it for sharing</string>
     <string name="disguise_calculator">Calculator</string>
     <string name="disguise_notes">Notes</string>
-    <string name="settings_disguise">App icon and name</string>
+    <string name="settings_disguise">Disguise</string>
+    <string name="disguise_off">None</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="app_icon_note">Pick the colour of Nook on your home screen. The home screen icon may disappear for a moment. If it does, add Nook again from the app list.</string>
+    <string name="icon_plum">Plum</string>
+    <string name="icon_sunset">Sunset</string>
+    <string name="icon_mint">Mint</string>
+    <string name="icon_ocean">Ocean</string>
+    <string name="icon_graphite">Graphite</string>
+    <string name="icon_rose">Rose</string>
     <string name="disguise_note">Changes how Nook looks on your home screen and app list. Nook is also left out of other apps\' share lists. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
     <string name="settings_second_pin">Second PIN</string>
     <string name="settings_second_pin_off">Opens a separate vault</string>

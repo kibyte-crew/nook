@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.map
 /** The typeface. SYSTEM is the phone's; the rest ship with Nook. */
 enum class AppFont { SYSTEM, NUNITO, FIGTREE, DM_SANS, MANROPE, PLUS_JAKARTA }
 
+/** The colour of the launcher icon. [PLUM] is the original. */
+enum class AppIcon { PLUM, SUNSET, MINT, OCEAN, GRAPHITE, ROSE }
+
 /** The highlight colour. Each [AppTheme] offers its own set; NEBULA to MINT are gradients. */
 enum class AccentColor { WHITE, BLUE, ORANGE, GREEN, PURPLE, PINK, GRAPHITE, NEBULA, OCEAN, SUNSET, MINT, EMBER, LIME }
 
@@ -123,6 +126,7 @@ data class NookSettings(
     val backupOverMobileData: Boolean = false,
     val backupFrequency: BackupFrequency = BackupFrequency.DAILY,
     /** Whose Drive the "backed up" marks refer to; kept after disconnecting. */
+    val appIcon: AppIcon = AppIcon.PLUM,
     val backedUpAccount: String? = null,
     /** This install has held the claim on the connected Drive's backup. */
     val ownsBackup: Boolean = false,
@@ -204,6 +208,8 @@ interface SettingsRepository {
 
     suspend fun setRemoteCacheMaxBytes(value: Long)
 
+    suspend fun setAppIcon(value: AppIcon)
+
     suspend fun setBackedUpAccount(email: String)
 
     suspend fun setOwnsBackup(value: Boolean)
@@ -271,6 +277,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
         val BACKUP_MOBILE = booleanPreferencesKey("backup_mobile_data")
         val BACKUP_FREQUENCY = stringPreferencesKey("backup_frequency")
+        val APP_ICON = stringPreferencesKey("app_icon")
         val OWNS_BACKUP = booleanPreferencesKey("owns_backup")
         val PHONE_REPLACED = booleanPreferencesKey("phone_replaced")
         val BACKED_UP_ACCOUNT = stringPreferencesKey("backed_up_account")
@@ -315,6 +322,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             backupFrequency = BackupFrequency.entries.firstOrNull { it.name == p[Keys.BACKUP_FREQUENCY] }
                 ?: BackupFrequency.DAILY,
             backedUpAccount = p[Keys.BACKED_UP_ACCOUNT],
+            appIcon = AppIcon.entries.firstOrNull { it.name == p[Keys.APP_ICON] } ?: AppIcon.PLUM,
             ownsBackup = p[Keys.OWNS_BACKUP] ?: false,
             phoneReplaced = p[Keys.PHONE_REPLACED] ?: false,
             backupProblem = DriveCheck.entries.firstOrNull { it.name == p[Keys.BACKUP_PROBLEM] },
@@ -408,6 +416,8 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     override suspend fun setBackupOverMobileData(value: Boolean) = set(Keys.BACKUP_MOBILE, value)
 
     override suspend fun setBackedUpAccount(email: String) = set(Keys.BACKED_UP_ACCOUNT, email)
+
+    override suspend fun setAppIcon(value: AppIcon) = set(Keys.APP_ICON, value.name)
 
     override suspend fun setOwnsBackup(value: Boolean) = set(Keys.OWNS_BACKUP, value)
 

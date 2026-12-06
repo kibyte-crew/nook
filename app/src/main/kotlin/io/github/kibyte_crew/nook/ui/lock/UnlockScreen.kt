@@ -52,6 +52,7 @@ import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
 import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LockArt
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
@@ -214,7 +215,7 @@ private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
     LockPage(
         content = {
             Spacer(Modifier.height(16.dp))
-            Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(72.dp))
+            Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(72.dp))
             Spacer(Modifier.height(16.dp))
             LockHeading(stringResource(R.string.unlock_enter_pin), stringResource(R.string.unlock_pin_body))
             if (!state.deviceSecure) {

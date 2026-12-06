@@ -59,12 +59,14 @@ import io.github.kibyte_crew.nook.ui.albums.AlbumsScreen
 import io.github.kibyte_crew.nook.ui.backup.BackupScreen
 import io.github.kibyte_crew.nook.ui.backup.WithBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.LocalSharedTransitionScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
+import io.github.kibyte_crew.nook.ui.designsystem.art
 import io.github.kibyte_crew.nook.ui.designsystem.backdrop
 import io.github.kibyte_crew.nook.ui.designsystem.glassSource
 import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
@@ -95,34 +97,37 @@ import kotlin.reflect.KClass
 @Composable
 fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
     val vaultState = rememberSaveableStateHolder()
-    Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().backdrop())
-        // Only entering the vault is animated. Locking must take it off the screen at once.
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                if (targetState.screen == Screen.VAULT && initialState.screen != Screen.LOADING) {
-                    (fadeIn(tween(TRANSITION_MS)) + scaleIn(tween(TRANSITION_MS), initialScale = UNLOCK_SCALE))
-                        .togetherWith(fadeOut(tween(TRANSITION_MS)))
-                } else {
-                    EnterTransition.None togetherWith ExitTransition.None
-                }
-            },
-            contentKey = { it.screen },
-            label = "root"
-        ) { shown ->
-            when (shown.screen) {
-                Screen.LOADING -> Unit
-                Screen.ONBOARDING -> OnboardingNavHost()
-                Screen.LOCK -> UnlockScreen()
-                Screen.REPLACED -> ReplacedScreen()
-                Screen.VAULT -> {
-                    val decoy = (shown as RootState.Vault).decoy
-                    // Each vault keeps its own place, so neither shows the other's screens.
-                    vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
-                        WithBackupBadges(decoy) { VaultNavHost(decoy) }
-                        if (!decoy) FailedUnlockNotice()
+    CompositionLocalProvider(LocalAppLogo provides appIcon.art) {
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().backdrop())
+            // Only entering the vault is animated. Locking must take it off the screen at once.
+            AnimatedContent(
+                targetState = state,
+                transitionSpec = {
+                    if (targetState.screen == Screen.VAULT && initialState.screen != Screen.LOADING) {
+                        (fadeIn(tween(TRANSITION_MS)) + scaleIn(tween(TRANSITION_MS), initialScale = UNLOCK_SCALE))
+                            .togetherWith(fadeOut(tween(TRANSITION_MS)))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                },
+                contentKey = { it.screen },
+                label = "root"
+            ) { shown ->
+                when (shown.screen) {
+                    Screen.LOADING -> Unit
+                    Screen.ONBOARDING -> OnboardingNavHost()
+                    Screen.LOCK -> UnlockScreen()
+                    Screen.REPLACED -> ReplacedScreen()
+                    Screen.VAULT -> {
+                        val decoy = (shown as RootState.Vault).decoy
+                        // Each vault keeps its own place, so neither shows the other's screens.
+                        vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
+                            WithBackupBadges(decoy) { VaultNavHost(decoy) }
+                            if (!decoy) FailedUnlockNotice()
+                        }
                     }
                 }
             }

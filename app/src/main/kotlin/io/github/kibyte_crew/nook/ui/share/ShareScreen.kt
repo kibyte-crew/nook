@@ -92,6 +92,7 @@ import io.github.kibyte_crew.nook.data.repository.StagedEntry
 import io.github.kibyte_crew.nook.ui.designsystem.AskNotificationPermission
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LocalCensored
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
@@ -227,7 +228,7 @@ private fun Header(subtitle: String?, onClose: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(44.dp))
+        Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(44.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.share_title),

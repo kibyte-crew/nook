@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
@@ -131,7 +132,7 @@ private fun Heading(title: Int, body: Int) {
 
 @Composable
 private fun WelcomePage(restored: Boolean, onRestore: () -> Unit) = Page {
-    Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(144.dp))
+    Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(144.dp))
     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium)
     Heading(R.string.welcome_subhead, R.string.welcome_tagline)
     if (restored) {

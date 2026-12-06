@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
+import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
 import io.github.kibyte_crew.nook.ui.designsystem.PinCard
@@ -63,7 +64,7 @@ fun PinScreen(onDone: () -> Unit, viewModel: PinViewModel = hiltViewModel()) {
         LockPage(
             Modifier.padding(padding),
             content = {
-                Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(72.dp))
+                Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(72.dp))
                 Spacer(Modifier.height(16.dp))
                 AnimatedContent(
                     state.stage,

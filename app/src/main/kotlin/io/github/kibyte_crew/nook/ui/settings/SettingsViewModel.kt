@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
 import io.github.kibyte_crew.nook.data.datastore.AppFont
+import io.github.kibyte_crew.nook.data.datastore.AppIcon
 import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
@@ -90,6 +91,13 @@ class SettingsViewModel @Inject constructor(
                 is Freed.Failed -> FreeUpState.Failed(result.why)
             }
         }
+    }
+
+    val appIcon = settings.settings.map { it.appIcon }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppIcon.PLUM)
+
+    fun setAppIcon(value: AppIcon) {
+        viewModelScope.launch { settings.setAppIcon(value) }
     }
 
     val backupAccount = settings.settings.map { it.backupAccount }

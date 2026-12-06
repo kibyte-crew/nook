@@ -39,7 +39,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import io.github.kibyte_crew.nook.R
 
 /**
  * Layout of the lock and PIN screens: [content] from the top, [bottom] pinned to the end.
@@ -119,7 +118,7 @@ fun LockArt() {
                 style = Stroke(1.dp.toPx())
             )
         }
-        Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(104.dp))
+        Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(104.dp))
     }
 }
 

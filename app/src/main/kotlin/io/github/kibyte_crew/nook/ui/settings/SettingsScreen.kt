@@ -115,6 +115,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.SheetRow
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
 import io.github.kibyte_crew.nook.ui.designsystem.family
 import io.github.kibyte_crew.nook.ui.designsystem.glass
+import io.github.kibyte_crew.nook.ui.designsystem.label
 import io.github.kibyte_crew.nook.ui.designsystem.onSwatch
 import io.github.kibyte_crew.nook.ui.designsystem.panel
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
@@ -156,6 +157,8 @@ fun SettingsScreen(
     var freeingUp by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var disguise by remember { mutableStateOf(Disguise.current(context)) }
+    val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
+    val canRecolour = !context.packageName.endsWith(".clone")
     var secondPinSheet by rememberSaveable { mutableStateOf(false) }
     var fontLicences by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -280,6 +283,13 @@ fun SettingsScreen(
                             null
                         }
                     )
+                    if (canRecolour) {
+                        SettingRow(
+                            Icons.Outlined.Palette,
+                            stringResource(R.string.settings_app_icon),
+                            stringResource(appIcon.label)
+                        ) { picking = Picking.ICON }
+                    }
                     SettingRow(
                         Icons.Outlined.Apps,
                         stringResource(R.string.settings_disguise),
@@ -449,6 +459,15 @@ fun SettingsScreen(
             onDismiss = dismiss
         )
 
+        Picking.ICON -> AppIconSheet(
+            selected = appIcon,
+            onSelect = {
+                viewModel.setAppIcon(it)
+                Disguise.apply(context, disguise, it)
+            },
+            onDismiss = dismiss
+        )
+
         Picking.DISGUISE -> ChoiceSheet(
             title = stringResource(R.string.settings_disguise),
             note = stringResource(R.string.disguise_note),
@@ -457,7 +476,7 @@ fun SettingsScreen(
             label = { stringResource(it.label) },
             onSelect = {
                 disguise = it
-                Disguise.apply(context, it)
+                Disguise.apply(context, it, appIcon)
             },
             onDismiss = dismiss
         )
@@ -489,7 +508,7 @@ fun SettingsScreen(
     }
 }
 
-private enum class Picking { SORT, QUALITY, LEVEL, BATTERY, AUTO_LOCK, TRASH, DISGUISE }
+private enum class Picking { SORT, QUALITY, LEVEL, BATTERY, AUTO_LOCK, TRASH, DISGUISE, ICON }
 
 /** How much is in the vault and what compression has saved. */
 @Composable
