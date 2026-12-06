@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The clone is told apart by its icon background. -->
-    <color name="ic_launcher_background">#4A2A5E</color>
-</resources>
