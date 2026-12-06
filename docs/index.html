@@ -114,7 +114,7 @@
     <div class="stat"><div class="stat__num"><span data-count="11">11</span><small>+</small></div><div class="stat__label">Android version required</div></div>
     <div class="stat"><div class="stat__num">MIT</div><div class="stat__label">licence. Read every line on GitHub</div></div>
   </div>
-  <p class="stats__note">Nook talks to Google for sign-in and Drive backup, and only if you turn backup on. It talks to no one else.</p>
+  <p class="stats__note">Nook talks to Google for sign-in and Drive backup, and only if you turn backup on. It asks GitHub for the latest release only when you tap Check for updates. It talks to no one else.</p>
 </section>
 
 <!-- ================= features ================= -->
@@ -292,7 +292,8 @@
       <figure class="panel" aria-label="What Nook sends over the network" style="margin:0">
         <div class="flow">
           <div class="flow__step"><span class="flow__n">✓</span><div><b>Google</b><span>Sign-in and Drive backup, only if you turn it on</span></div></div>
-                    <div class="flow__step"><span class="flow__n" style="background:rgba(255,255,255,.12);color:#fff">✕</span><div><b>Everyone else</b><span>No ads, analytics, crash reporters or third-party SDKs</span></div></div>
+          <div class="flow__step"><span class="flow__n">✓</span><div><b>GitHub</b><span>Only when you tap Check for updates, and it sends nothing about you</span></div></div>
+          <div class="flow__step"><span class="flow__n" style="background:rgba(255,255,255,.12);color:#fff">✕</span><div><b>Everyone else</b><span>No ads, analytics, crash reporters or third-party SDKs</span></div></div>
         </div>
       </figure>
     </div>
@@ -330,8 +331,8 @@
   </div>
 
   <div class="road" aria-label="Roadmap">
-    <div class="road__col"><p class="eyebrow">Available now</p><ul><li>Private vault, PIN and biometrics</li><li>Decoy vault and app disguise</li><li>WebP and video compression</li><li>Google Drive backup and restore</li><li>Password-protected export</li></ul></div>
-    <div class="road__col"><p class="eyebrow">Planned</p><ul><li>File encryption</li><li>Android developer verification</li><li>Signed, checksummed release APKs</li></ul></div>
+    <div class="road__col"><p class="eyebrow">Available now</p><ul><li>Private vault, PIN and biometrics</li><li>Decoy vault and app disguise</li><li>WebP and video compression</li><li>Google Drive backup, restore and free up space</li><li>Password-protected export</li><li>Signed, checksummed releases with a manual update check</li></ul></div>
+    <div class="road__col"><p class="eyebrow">Planned</p><ul><li>File encryption</li><li>Android developer verification</li></ul></div>
     <div class="road__col"><p class="eyebrow">Not in v1</p><ul><li>Multi-phone sync</li><li>Streaming playback</li></ul></div>
   </div>
 </section>
@@ -345,8 +346,8 @@
   </div>
   <div class="dl">
     <div class="dl__card dl__card--main">
-      <h3>Nook</h3>
-      <p>Your private vault, with optional backup to your own Google Drive.</p>
+      <div class="dl__text"><h3>Nook</h3>
+      <p>Your private vault, with optional backup to your own Google Drive.</p></div>
       <a class="btn btn--primary" href="https://github.com/kibyte-crew/nook/releases/latest">Download from GitHub</a>
     </div>
   </div>
