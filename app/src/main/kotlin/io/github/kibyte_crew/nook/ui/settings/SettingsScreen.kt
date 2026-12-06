@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Videocam
@@ -360,6 +361,28 @@ fun SettingsScreen(
             }
             Group(R.string.settings_about) {
                 SettingRow(Icons.Outlined.Info, stringResource(R.string.settings_version), viewModel.config.versionName)
+                val update by viewModel.update.collectAsStateWithLifecycle()
+                SettingRow(
+                    Icons.Outlined.SystemUpdate,
+                    stringResource(R.string.update_row),
+                    when (val u = update) {
+                        UpdateState.Idle -> stringResource(R.string.update_idle)
+                        UpdateState.Checking -> stringResource(R.string.update_checking)
+                        UpdateState.UpToDate -> stringResource(R.string.update_current)
+                        UpdateState.Failed -> stringResource(R.string.update_failed)
+                        is UpdateState.Available -> stringResource(R.string.update_available, u.version)
+                    },
+                    trailing = if (update == UpdateState.Checking) {
+                        { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    }
+                ) {
+                    when (val u = update) {
+                        is UpdateState.Available -> uriHandler.openUri(u.page)
+                        else -> viewModel.checkForUpdate()
+                    }
+                }
                 SettingRow(
                     Icons.Outlined.Groups,
                     stringResource(R.string.settings_publisher),

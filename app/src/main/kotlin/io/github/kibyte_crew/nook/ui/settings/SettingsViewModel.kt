@@ -27,10 +27,13 @@ import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.sync.FreeUpSpace
 import io.github.kibyte_crew.nook.data.sync.Freeable
 import io.github.kibyte_crew.nook.data.sync.Freed
+import io.github.kibyte_crew.nook.data.update.UpdateChecker
+import io.github.kibyte_crew.nook.data.update.UpdateResult
 import io.github.kibyte_crew.nook.ui.designsystem.look
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -50,8 +53,25 @@ class SettingsViewModel @Inject constructor(
     private val pins: PinManager,
     lockSetup: LockSetupRepository,
     itemRepository: ItemRepository,
-    private val freeUp: FreeUpSpace
+    private val freeUp: FreeUpSpace,
+    private val updates: UpdateChecker
 ) : ViewModel() {
+    private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val update: StateFlow<UpdateState> = _update.asStateFlow()
+
+    /** Only when the user asks: Nook makes no other request to GitHub. */
+    fun checkForUpdate() {
+        if (_update.value == UpdateState.Checking) return
+        _update.value = UpdateState.Checking
+        viewModelScope.launch {
+            _update.value = when (val result = updates.check()) {
+                UpdateResult.UpToDate -> UpdateState.UpToDate
+                UpdateResult.Failed -> UpdateState.Failed
+                is UpdateResult.Available -> UpdateState.Available(result.version, result.page)
+            }
+        }
+    }
+
     val photoCount = itemRepository.observeActiveCount(GalleryFilter.PHOTOS)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
