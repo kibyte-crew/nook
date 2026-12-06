@@ -29,4 +29,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object BackupRoute
 
+@Serializable data object ExportRoute
+
 @Serializable data object RestoreRoute

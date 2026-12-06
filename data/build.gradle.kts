@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.zip4j)
     implementation(libs.play.services.auth)
 
     implementation(libs.hilt.android)

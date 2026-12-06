@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -126,7 +127,12 @@ import io.github.kibyte_crew.nook.ui.lock.rememberDeviceAuth
 /** Settings: the vault at a glance, then grouped rows. Features not built yet are marked, not faked. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onPin: (PinTask) -> Unit,
+    onBackup: () -> Unit,
+    onExport: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
     val photos by viewModel.photoCount.collectAsStateWithLifecycle()
     val videos by viewModel.videoCount.collectAsStateWithLifecycle()
     val bytes by viewModel.mediaBytes.collectAsStateWithLifecycle()
@@ -318,6 +324,12 @@ fun SettingsScreen(onPin: (PinTask) -> Unit, onBackup: () -> Unit, viewModel: Se
                         } else {
                             null
                         }
+                    )
+                    SettingRow(
+                        Icons.Outlined.Archive,
+                        stringResource(R.string.export_title),
+                        stringResource(R.string.export_row_body),
+                        onClick = onExport
                     )
                     SettingRow(
                         Icons.Outlined.CloudQueue,

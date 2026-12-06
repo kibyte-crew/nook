@@ -68,6 +68,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
 import io.github.kibyte_crew.nook.ui.designsystem.backdrop
 import io.github.kibyte_crew.nook.ui.designsystem.glassSource
 import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
+import io.github.kibyte_crew.nook.ui.export.ExportScreen
 import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
 import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
 import io.github.kibyte_crew.nook.ui.lock.FailedUnlockNotice
@@ -274,11 +275,13 @@ private fun VaultNavHost(decoy: Boolean) {
                         TabDestination(barHeight) {
                             SettingsScreen(
                                 onPin = { nav.navigate(PinRoute(it.name)) },
-                                onBackup = { nav.navigate(BackupRoute) }
+                                onBackup = { nav.navigate(BackupRoute) },
+                                onExport = { nav.navigate(ExportRoute) }
                             )
                         }
                     }
                     composable<PinRoute> { Destination { PinScreen(onDone = nav::popBackStack) } }
+                    composable<ExportRoute> { Destination { ExportScreen(onBack = nav::popBackStack) } }
                     composable<BackupRoute> { Destination { BackupScreen(onBack = nav::popBackStack) } }
                     composable<SlideshowRoute> {
                         Destination(PaddingValues()) { SlideshowScreen(onBack = nav::popBackStack) }

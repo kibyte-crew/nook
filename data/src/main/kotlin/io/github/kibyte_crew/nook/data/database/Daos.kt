@@ -412,6 +412,8 @@ interface AlbumDao {
     fun observeAlbumIdsContaining(itemId: String): Flow<List<String>>
 }
 
+data class AlbumLink(val albumName: String, val itemId: String)
+
 /** What backing up reads and writes. The decoy vault is left out of every query here. */
 @Dao
 interface BackupDao {
@@ -511,6 +513,31 @@ interface BackupDao {
         """
     )
     suspend fun markFreed(id: String, md5: String): Int
+
+    @Query(
+        """
+        SELECT * FROM items WHERE decoy = 0 AND lifecycle = 'ACTIVE'
+        ORDER BY COALESCE(capturedAt, importedAt)
+        """
+    )
+    suspend fun exportAll(): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT DISTINCT i.* FROM items i JOIN album_items l ON l.itemId = i.id
+        WHERE l.albumId IN (:albums) AND i.decoy = 0 AND i.lifecycle = 'ACTIVE'
+        ORDER BY COALESCE(i.capturedAt, i.importedAt)
+        """
+    )
+    suspend fun exportInAlbums(albums: List<String>): List<ItemEntity>
+
+    @Query(
+        """
+        SELECT a.name AS albumName, l.itemId AS itemId FROM albums a JOIN album_items l ON l.albumId = a.id
+        WHERE a.decoy = 0 ORDER BY a.sortOrder, l.addedAt
+        """
+    )
+    suspend fun exportLinks(): List<AlbumLink>
 
     /** Every Drive file an item of this library points to. */
     @Query(
