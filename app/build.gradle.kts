@@ -54,8 +54,24 @@ android {
         }
     }
 
+    // The release key is supplied by the release workflow through environment variables, never from files in
+    // the repository. Without them a release build is left unsigned, which is what local builds want.
+    val releaseKeystore: String? = System.getenv("NOOK_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("NOOK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NOOK_KEY_ALIAS")
+                keyPassword = System.getenv("NOOK_KEY_PASSWORD")
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
