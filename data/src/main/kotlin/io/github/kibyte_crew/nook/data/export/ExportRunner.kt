@@ -260,7 +260,7 @@ class ExportRunner @Inject constructor(
         return json.encodeToString(Index.serializer(), Index(prefix, Date().toString(), albums))
     }
 
-    private val prefix get() = if (context.packageName.endsWith(".clone")) "NookClone" else "Nook"
+    private val prefix get() = "Nook"
 
     private companion object {
         const val TAG = "NookExport"

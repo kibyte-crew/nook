@@ -8,6 +8,6 @@ labels: bug
 
 **Steps to reproduce**
 
-**Phone, Android version, Nook version, flavor (Nook or Nook Clone)**
+**Phone, Android version, Nook version**
 
 <!-- Don't attach private photos, file names or locations. Report security problems privately: see SECURITY.md. -->

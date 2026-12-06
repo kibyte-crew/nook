@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v1.0.0 to build, sign and checksum both APKs and open a draft GitHub release.
+# Push a tag such as v1.0.0 to build, sign and checksum the APK and open a draft GitHub release.
 # The draft is checked by hand and published by a person; nothing goes public by itself.
 on:
   push:
@@ -21,7 +21,6 @@ jobs:
       NOOK_KEY_ALIAS: ${{ secrets.NOOK_KEY_ALIAS }}
       NOOK_KEY_PASSWORD: ${{ secrets.NOOK_KEY_PASSWORD }}
       STANDARD_WEBCLIENTID: ${{ secrets.STANDARD_WEBCLIENTID }}
-      CLONE_WEBCLIENTID: ${{ secrets.CLONE_WEBCLIENTID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +39,7 @@ jobs:
           KEYSTORE: ${{ secrets.NOOK_KEYSTORE_BASE64 }}
         run: |
           missing=0
-          for name in KEYSTORE NOOK_KEYSTORE_PASSWORD NOOK_KEY_ALIAS NOOK_KEY_PASSWORD STANDARD_WEBCLIENTID CLONE_WEBCLIENTID; do
+          for name in KEYSTORE NOOK_KEYSTORE_PASSWORD NOOK_KEY_ALIAS NOOK_KEY_PASSWORD STANDARD_WEBCLIENTID; do
             if [ -z "${!name}" ]; then echo "::error::Secret for $name is not set"; missing=1; fi
           done
           exit $missing
@@ -61,14 +60,13 @@ jobs:
       - name: Check style and static analysis
         run: ./gradlew ktlintCheck detekt
 
-      - name: Build and sign both releases
-        run: ./gradlew assembleStandardRelease assembleCloneRelease
+      - name: Build and sign the release
+        run: ./gradlew assembleRelease
 
       - name: Name the files and check the signatures
         run: |
           mkdir dist
-          cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist/nook-$TAG.apk"
-          cp app/build/outputs/apk/clone/release/app-clone-release.apk "dist/nook-clone-$TAG.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/nook-$TAG.apk"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           for apk in dist/*.apk; do
             "$apksigner" verify --verbose "$apk" | head -5

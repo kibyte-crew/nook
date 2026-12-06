@@ -341,18 +341,13 @@
   <div class="section__head">
     <p class="eyebrow">Get Nook</p>
     <h2>Install it in a minute.</h2>
-    <p class="lede">Nook is distributed as an APK on GitHub. Each release includes two builds.</p>
+    <p class="lede">Nook is distributed as an APK on GitHub. Each release includes one signed APK and a checksum file.</p>
   </div>
   <div class="dl">
     <div class="dl__card dl__card--main">
       <h3>Nook</h3>
-      <p>The main app. Your vault and your Drive backup.</p>
+      <p>Your private vault, with optional backup to your own Google Drive.</p>
       <a class="btn btn--primary" href="https://github.com/kibyte-crew/nook/releases/latest">Download from GitHub</a>
-    </div>
-    <div class="dl__card">
-      <h3>Nook Clone</h3>
-      <p>Installs alongside Nook with its own vault and its own backup, even on the same Google account.</p>
-      <a class="btn btn--ghost" href="https://github.com/kibyte-crew/nook/releases/latest">Download from GitHub</a>
     </div>
   </div>
   <div class="install">
@@ -376,7 +371,7 @@
     </div>
   </div>
   <p class="note"><b>Early software.</b> Nook is at v0.1. Back up anything you can't replace, and keep backup on. Backup needs Google Play services for sign-in.</p>
-  <div class="code">$ git clone https://github.com/kibyte-crew/nook &amp;&amp; cd nook &amp;&amp; ./gradlew assembleStandardDebug</div>
+  <div class="code">$ git clone https://github.com/kibyte-crew/nook &amp;&amp; cd nook &amp;&amp; ./gradlew assembleDebug</div>
 </section>
 
 <!-- ================= faq ================= -->
@@ -394,7 +389,6 @@
     <details><summary>Is it safe to install an APK from GitHub?</summary><p>It is as safe as the source you get it from. Download only from the official releases page, and compare the file's SHA-256 with <code>checksums.txt</code> from the same release. Nook is open source, so you can also read the code or build the APK yourself.</p></details>
     <details><summary>Will Android's developer verification affect Nook?</summary><p>Google has announced that Android will require developer verification, and that apps from unregistered developers will need an extra advanced step to install once it expands in 2027. Registering Nook is on our list but isn't done yet. Until then, nothing changes for you, and we'll update this page if the install steps do.</p></details>
     <details><summary>Is it on the Play Store?</summary><p>Not yet. Releases are published as APKs on GitHub, so you update by installing the newer APK over the old one.</p></details>
-    <details><summary>Can I use two vaults on one phone?</summary><p>Yes. Install Nook Clone as well. It has its own package, vault and Drive backup. Don't use your phone's "Dual apps" feature to run two copies of the same build, because they will fight over the backup.</p></details>
     <details><summary>Who makes it?</summary><p>Nook is made by KiByte Crew: Charged By Community. It is an independent open-source project and is not affiliated with Google. Report bugs or ideas on <a href="https://github.com/kibyte-crew/nook/issues">GitHub</a>.</p></details>
   </div>
 </section>

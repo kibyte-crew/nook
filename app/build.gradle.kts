@@ -38,20 +38,7 @@ android {
         versionName = "$versionMajor.$versionMinor.$versionPatch"
         testInstrumentationRunner = "io.github.kibyte_crew.nook.HiltTestRunner"
         buildConfigField("String", "GITHUB_REPO", "\"kibyte-crew/nook\"")
-    }
-
-    // Two independent instances that can be installed side by side.
-    flavorDimensions += "instance"
-    productFlavors {
-        create("standard") {
-            dimension = "instance"
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("standard.webClientId")}\"")
-        }
-        create("clone") {
-            dimension = "instance"
-            applicationIdSuffix = ".clone"
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("clone.webClientId")}\"")
-        }
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("standard.webClientId")}\"")
     }
 
     // The release key is supplied by the release workflow through environment variables, never from files in

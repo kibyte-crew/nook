@@ -161,7 +161,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     var disguise by remember { mutableStateOf(Disguise.current(context)) }
     val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
-    val canRecolour = !context.packageName.endsWith(".clone")
     var secondPinSheet by rememberSaveable { mutableStateOf(false) }
     var fontLicences by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -227,13 +226,11 @@ fun SettingsScreen(
                 }
                 SettingRow(Icons.Outlined.TextFields, stringResource(R.string.settings_font))
                 FontPicker(look.font, viewModel::setFont)
-                if (canRecolour) {
-                    SettingRow(
-                        Icons.Outlined.Smartphone,
-                        stringResource(R.string.settings_app_icon),
-                        stringResource(appIcon.label)
-                    ) { picking = Picking.ICON }
-                }
+                SettingRow(
+                    Icons.Outlined.Smartphone,
+                    stringResource(R.string.settings_app_icon),
+                    stringResource(appIcon.label)
+                ) { picking = Picking.ICON }
                 SettingRow(
                     Icons.AutoMirrored.Outlined.Sort,
                     stringResource(R.string.settings_default_sort),

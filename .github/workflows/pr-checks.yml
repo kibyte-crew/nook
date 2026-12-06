@@ -26,9 +26,9 @@ jobs:
       - name: Style and static analysis
         run: ./gradlew ktlintCheck detekt lint
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest testStandardDebugUnitTest
-      - name: Build both flavors
-        run: ./gradlew assembleStandardDebug assembleCloneDebug
+        run: ./gradlew testDebugUnitTest
+      - name: Build the app
+        run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

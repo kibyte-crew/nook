@@ -20,12 +20,11 @@ Planned: media compression, Google Drive backup and restore, sharing and export.
 Requires JDK 17 and the Android SDK.
 
 ```sh
-./gradlew assembleStandardDebug   # "Nook"
-./gradlew assembleCloneDebug      # "Nook Clone", installs alongside
+./gradlew assembleDebug
 ```
 
 Google sign-in client IDs will be read from a git-ignored `oauth.properties` file
-(`standard.webClientId`, `clone.webClientId`). Nothing needs them yet.
+(`standard.webClientId`).
 
 ## Layout
 
