@@ -144,7 +144,10 @@ data class NookSettings(
     val compressMinBattery: Int = DEFAULT_COMPRESS_MIN_BATTERY,
     val compressOnlyWhileCharging: Boolean = false,
     val remoteCacheMaxBytes: Long = DEFAULT_REMOTE_CACHE_BYTES,
-    val updateCheckEnabled: Boolean = true,
+    /** Off until the user turns it on: Nook asks GitHub for a new version in the background only then. */
+    val updateCheckEnabled: Boolean = false,
+    /** The version the user was last told about, so it is announced once. */
+    val notifiedUpdate: String = "",
     val lastUpdateCheckAt: Long = 0,
     val gridColumns: Int = DEFAULT_GRID_COLUMNS,
     /** The welcome screens have been finished. */
@@ -180,6 +183,8 @@ interface SettingsRepository {
     suspend fun setCompressOnlyWhileCharging(value: Boolean)
 
     suspend fun setUpdateCheckEnabled(value: Boolean)
+
+    suspend fun setNotifiedUpdate(version: String)
 
     suspend fun setGridColumns(value: Int)
 
@@ -264,6 +269,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val REMOTE_CACHE_MAX_BYTES = longPreferencesKey("remote_cache_max_bytes")
         val UPDATE_CHECK_ENABLED = booleanPreferencesKey("update_check_enabled")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
+        val NOTIFIED_UPDATE = stringPreferencesKey("notified_update")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
         val CENSOR_THUMBNAILS = booleanPreferencesKey("censor_thumbnails")
@@ -335,7 +341,8 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             compressMinBattery = p[Keys.COMPRESS_MIN_BATTERY] ?: NookSettings.DEFAULT_COMPRESS_MIN_BATTERY,
             compressOnlyWhileCharging = p[Keys.COMPRESS_ON_CHARGING] ?: false,
             remoteCacheMaxBytes = p[Keys.REMOTE_CACHE_MAX_BYTES] ?: NookSettings.DEFAULT_REMOTE_CACHE_BYTES,
-            updateCheckEnabled = p[Keys.UPDATE_CHECK_ENABLED] ?: true,
+            updateCheckEnabled = p[Keys.UPDATE_CHECK_ENABLED] ?: false,
+            notifiedUpdate = p[Keys.NOTIFIED_UPDATE] ?: "",
             lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0,
             gridColumns = (p[Keys.GRID_COLUMNS] ?: NookSettings.DEFAULT_GRID_COLUMNS)
                 .coerceIn(NookSettings.GRID_COLUMN_RANGE),
@@ -357,6 +364,8 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     override suspend fun setCompressOnlyWhileCharging(value: Boolean) = set(Keys.COMPRESS_ON_CHARGING, value)
 
     override suspend fun setUpdateCheckEnabled(value: Boolean) = set(Keys.UPDATE_CHECK_ENABLED, value)
+
+    override suspend fun setNotifiedUpdate(version: String) = set(Keys.NOTIFIED_UPDATE, version)
 
     override suspend fun setGridColumns(value: Int) =
         set(Keys.GRID_COLUMNS, value.coerceIn(NookSettings.GRID_COLUMN_RANGE))

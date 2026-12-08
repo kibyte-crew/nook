@@ -168,6 +168,10 @@
     <string name="settings_auto_lock_body">How long after you leave Nook or the screen turns off.</string>
     <string name="settings_about">About</string>
     <string name="update_row">Check for updates</string>
+    <string name="update_notify">Tell me about new versions</string>
+    <string name="update_notify_body">Once a day, asks GitHub if a newer version is out and shows a notification. It never installs anything.</string>
+    <string name="update_notification">Version %1$s is ready to download</string>
+    <string name="notification_channel_updates">Updates</string>
     <string name="update_idle">Asks GitHub for the latest release when you tap</string>
     <string name="update_checking">Checking…</string>
     <string name="update_current">You have the latest version</string>

@@ -31,7 +31,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 
 - **No Nook account and no Nook server.** Your backup goes from your phone straight to your own Google Drive.
 - **No ads, analytics, crash reporters or third-party SDKs.** Nook talks to Google (sign-in and Drive, only if
-  you turn backup on) and, when you tap *Check for updates*, to GitHub. Nobody else.
+  you turn backup on) and, when you tap *Check for updates* or turn on update notifications, to GitHub. Nobody else.
 - **Open source.** Read every line, build it yourself, and verify the release you install.
 
 ## Features
@@ -47,7 +47,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone. |
 | **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
 | **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |
-| **Updates** | *Settings → About → Check for updates* asks GitHub for the latest release, only when you tap it. |
+| **Updates** | *Settings → About → Check for updates* asks GitHub for the latest release when you tap it. *Tell me about new versions*, off by default, checks once a day and shows a notification. Nook never installs anything itself. |
 
 ## Install
 

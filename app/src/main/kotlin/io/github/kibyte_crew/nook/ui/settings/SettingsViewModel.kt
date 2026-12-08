@@ -1,8 +1,10 @@
 package io.github.kibyte_crew.nook.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
 import io.github.kibyte_crew.nook.data.datastore.AppFont
@@ -30,6 +32,7 @@ import io.github.kibyte_crew.nook.data.sync.Freed
 import io.github.kibyte_crew.nook.data.update.UpdateChecker
 import io.github.kibyte_crew.nook.data.update.UpdateResult
 import io.github.kibyte_crew.nook.ui.designsystem.look
+import io.github.kibyte_crew.nook.update.UpdateWorker
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +47,7 @@ data class ShorterTrash(val days: Int, val count: Int)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     val config: AppConfig,
     private val settings: SettingsRepository,
     private val galleryView: GalleryViewRepository,
@@ -59,7 +63,19 @@ class SettingsViewModel @Inject constructor(
     private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val update: StateFlow<UpdateState> = _update.asStateFlow()
 
-    /** Only when the user asks: Nook makes no other request to GitHub. */
+    val notifyUpdates = settings.settings.map { it.updateCheckEnabled }
+
+    /** Turning it on starts the daily look for a new version; off stops it. Off until chosen. */
+    fun setNotifyUpdates(value: Boolean) {
+        if (value) UpdateWorker.schedule(context) else UpdateWorker.cancel(context)
+        viewModelScope.launch { settings.setUpdateCheckEnabled(value) }
+    }
+
+    fun onPermissionAsking() = appLock.beginExternalFlow(ExternalFlow.PERMISSION_REQUEST)
+
+    fun onPermissionAnswered() = appLock.endExternalFlow()
+
+    /** The button in About: a check made only when the user taps. */
     fun checkForUpdate() {
         if (_update.value == UpdateState.Checking) return
         _update.value = UpdateState.Checking

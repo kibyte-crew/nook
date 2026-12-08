@@ -23,8 +23,9 @@ sealed interface UpdateResult {
 }
 
 /**
- * Asks GitHub for the latest release. Only ever runs when the user taps "Check for updates":
- * nothing is sent in the background, and the request carries no identifier of the user or phone.
+ * Asks GitHub for the latest release. It runs when the user taps "Check for updates", and once a day
+ * only if they have turned on update notifications. The request carries no identifier of the user
+ * or phone.
  */
 @Singleton
 class UpdateChecker @Inject constructor(

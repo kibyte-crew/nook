@@ -1,5 +1,10 @@
 package io.github.kibyte_crew.nook.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -47,6 +52,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Password
@@ -160,6 +166,10 @@ fun SettingsScreen(
     val freed by viewModel.freed.collectAsStateWithLifecycle()
     var freeingUp by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val notifyUpdates by viewModel.notifyUpdates.collectAsStateWithLifecycle(false)
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.onPermissionAnswered()
+    }
     var disguise by remember { mutableStateOf(Disguise.current(context)) }
     val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
     var secondPinSheet by rememberSaveable { mutableStateOf(false) }
@@ -379,6 +389,25 @@ fun SettingsScreen(
                     when (val u = update) {
                         is UpdateState.Available -> uriHandler.openUri(u.page)
                         else -> viewModel.checkForUpdate()
+                    }
+                }
+                if (!decoy) {
+                    SettingRow(
+                        Icons.Outlined.Notifications,
+                        stringResource(R.string.update_notify),
+                        stringResource(R.string.update_notify_body),
+                        trailing = { Switch(notifyUpdates, onCheckedChange = null) }
+                    ) {
+                        val turnOn = !notifyUpdates
+                        viewModel.setNotifyUpdates(turnOn)
+                        if (turnOn &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            viewModel.onPermissionAsking()
+                            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     }
                 }
                 SettingRow(
