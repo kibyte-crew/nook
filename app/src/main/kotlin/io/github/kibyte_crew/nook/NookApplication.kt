@@ -23,6 +23,7 @@ import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import io.github.kibyte_crew.nook.data.sync.BackupRepository
+import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,7 @@ class NookApplication :
     override fun onCreate() {
         super.onCreate()
         registerAutoLock()
+        Disguise.syncShareTarget(this)
         appScope.launch { settings.settings.collect { appLock.lockDelayMs = it.autoLockDelay.millis } }
         appScope.launch { lockSetup.setup.collect { appLock.setRequired(it.required) } }
         // Startup cleanup: stale staging,

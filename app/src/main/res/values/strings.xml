@@ -408,6 +408,11 @@
     <string name="share_out_failed">Couldn\'t prepare it for sharing</string>
     <string name="disguise_calculator">Calculator</string>
     <string name="disguise_notes">Notes</string>
+    <string name="disguise_device_health">Device Health</string>
+    <string name="disguise_system_tools">System Tools</string>
+    <string name="disguise_file_manager">File Manager</string>
+    <string name="disguise_clock">Clock</string>
+    <string name="disguise_compass">Compass</string>
     <string name="settings_disguise">Disguise</string>
     <string name="disguise_off">None</string>
     <string name="settings_app_icon">App icon</string>
@@ -421,7 +426,7 @@
     <string name="icon_black">Black outline</string>
     <string name="icon_white">White outline</string>
     <string name="icon_default">Default</string>
-    <string name="disguise_note">Changes how Nook looks on your home screen and app list. Nook is also left out of other apps\' share lists. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
+    <string name="disguise_note">Changes how Nook looks on your home screen and app list. Other apps\' share lists show the same name and icon. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
     <string name="settings_second_pin">Second PIN</string>
     <string name="settings_second_pin_off">Opens a separate vault</string>
     <string name="settings_second_pin_on">On · opens a separate vault</string>

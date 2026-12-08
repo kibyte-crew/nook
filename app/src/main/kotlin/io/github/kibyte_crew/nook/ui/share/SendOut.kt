@@ -1,7 +1,6 @@
 package io.github.kibyte_crew.nook.ui.share
 
 import android.content.ClipData
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -39,6 +38,7 @@ import io.github.kibyte_crew.nook.data.repository.ExportRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.ExternalFlow
+import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import java.io.File
 import javax.inject.Inject
@@ -214,6 +214,6 @@ private fun chooser(context: Context, files: List<File>): Intent {
         uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
     // Sharing back into Nook would be pointless.
-    val ownTarget = ComponentName(context, ShareReceiverActivity::class.java)
-    return Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ownTarget))
+    return Intent.createChooser(send, null)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, Disguise.shareTargets(context))
 }

@@ -1,7 +1,6 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
 import android.content.ClipData
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -18,8 +17,8 @@ import androidx.core.content.FileProvider
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemKind
+import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
-import io.github.kibyte_crew.nook.ui.share.ShareReceiverActivity
 import java.io.File
 
 /**
@@ -65,6 +64,6 @@ private fun chooser(context: Context, file: File, storedMime: String): Intent {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(null, uri)
     // Sharing back into Nook would be pointless.
-    val ownTarget = ComponentName(context, ShareReceiverActivity::class.java)
-    return Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ownTarget))
+    return Intent.createChooser(send, null)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, Disguise.shareTargets(context))
 }
