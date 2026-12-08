@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -654,11 +655,12 @@ internal fun SettingRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
+            // The sink comes before the rounding so the highlight keeps its shape while it shrinks.
+            .then(if (onClick != null) Modifier.pressDown(interaction) else Modifier)
             .clip(RoundedCornerShape(20.dp))
             .then(
                 if (onClick != null) {
-                    Modifier.pressDown(interaction)
-                        .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
+                    Modifier.clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
                 } else {
                     Modifier
                 }
@@ -879,12 +881,14 @@ private fun FontPicker(selected: AppFont, onSelect: (AppFont) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         AppFont.entries.chunked(FONTS_PER_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Each font has its own line height; the tiles in a row share the tallest.
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { font ->
                     val chosen = font == selected
                     Column(
                         Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .clip(RoundedCornerShape(14.dp))
                             .border(
                                 if (chosen) 2.dp else 1.dp,
@@ -893,6 +897,7 @@ private fun FontPicker(selected: AppFont, onSelect: (AppFont) -> Unit) {
                             )
                             .selectable(selected = chosen, role = Role.RadioButton) { onSelect(font) }
                             .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(FONT_SAMPLE, style = MaterialTheme.typography.titleLarge.plain(font))

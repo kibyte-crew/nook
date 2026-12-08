@@ -76,6 +76,17 @@ class DeviceClaim @Inject constructor(
         logger.i(TAG, "Took over the backup")
     }
 
+    /**
+     * Throws away whatever backup Drive holds and makes this install the one that backs up. Only for
+     * someone who has agreed to lose that backup; nothing else is ever deleted from Drive here.
+     */
+    suspend fun startOver(token: String) {
+        drive.listAll(token).forEach { drive.delete(token, it.id) }
+        claim(token, settings.deviceId())
+        settings.setOwnsBackup(true)
+        logger.i(TAG, "Started a new backup")
+    }
+
     private fun ownerOf(text: String): String? = read(text)?.deviceId
 
     private fun read(text: String): Owner? = try {

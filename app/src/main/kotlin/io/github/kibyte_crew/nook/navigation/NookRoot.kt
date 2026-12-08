@@ -294,9 +294,14 @@ private fun VaultNavHost(decoy: Boolean) {
                     composable<ExportRoute> { Destination { ExportScreen(onBack = nav::popBackStack) } }
                     composable<BackupRoute> {
                         Destination {
-                            BackupScreen(onBack = nav::popBackStack, onExport = { nav.navigate(ExportRoute) })
+                            BackupScreen(
+                                onBack = nav::popBackStack,
+                                onExport = { nav.navigate(ExportRoute) },
+                                onRestore = { nav.navigate(RestoreRoute) }
+                            )
                         }
                     }
+                    composable<RestoreRoute> { Destination { RestoreScreen(onBack = nav::popBackStack) } }
                     composable<SlideshowRoute> {
                         Destination(PaddingValues()) { SlideshowScreen(onBack = nav::popBackStack) }
                     }

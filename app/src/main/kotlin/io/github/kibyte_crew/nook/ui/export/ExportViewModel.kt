@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.update
 data class ExportForm(
     val everything: Boolean = true,
     val albums: Set<String> = emptySet(),
-    val originals: Boolean = false,
     val splitGb: Int = DEFAULT_SPLIT_GB,
     val password: String = "",
     val confirm: String = "",
@@ -66,7 +65,7 @@ class ExportViewModel @Inject constructor(
         val folder = form.folder ?: return
         if (!form.ready) return
         val scope = if (form.everything) ExportScope.Everything else ExportScope.Albums(form.albums)
-        val plan = ExportPlan(scope, form.originals, form.splitGb * BYTES_PER_GB, folder, form.password.toCharArray())
+        val plan = ExportPlan(scope, form.splitGb * BYTES_PER_GB, folder, form.password.toCharArray())
         if (runner.start(plan)) {
             ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java))
             // The password is not kept once the export has it.

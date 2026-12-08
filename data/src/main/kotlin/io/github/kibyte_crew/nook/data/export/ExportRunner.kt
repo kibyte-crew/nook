@@ -47,7 +47,6 @@ sealed interface ExportScope {
 /** [password] is for this export only and is wiped when it ends. */
 class ExportPlan(
     val scope: ExportScope,
-    val includeOriginals: Boolean,
     val splitBytes: Long,
     val folder: Uri,
     val password: CharArray
@@ -130,7 +129,7 @@ class ExportRunner @Inject constructor(
             is ExportScope.Albums -> if (s.ids.isEmpty()) emptyList() else dao.exportInAlbums(s.ids.toList())
         }
         if (rows.isEmpty()) return ExportState.Failed(ExportState.Why.NOTHING)
-        val entries = rows.map { entryFor(it, plan.includeOriginals) }
+        val entries = rows.map(::entryFor)
         val volumes = split(entries, plan.splitBytes)
         val stamp = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date())
         val names = volumes.indices.map { "$prefix-Export-$stamp-%02d.zip".format(it + 1) }
@@ -225,13 +224,12 @@ class ExportRunner @Inject constructor(
         zip.closeEntry()
     }
 
-    private fun entryFor(item: ItemEntity, withOriginals: Boolean): Entry {
+    private fun entryFor(item: ItemEntity): Entry {
         val taken = item.capturedAt ?: item.importedAt
         val date = Date(taken)
         val folder = SimpleDateFormat("yyyy/MM", Locale.ROOT).format(date)
         val base = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(date) + "_" + item.id.take(SHORT_ID)
-        val original = item.originalExt?.takeIf { withOriginals }?.let { "$folder/${base}_original.$it" }
-        return Entry(item, "$folder/$base.${item.mediaExt}", original)
+        return Entry(item, "$folder/$base.${item.mediaExt}", null)
     }
 
     /** In order, a new file whenever the next item wouldn't fit. An item is never split. */

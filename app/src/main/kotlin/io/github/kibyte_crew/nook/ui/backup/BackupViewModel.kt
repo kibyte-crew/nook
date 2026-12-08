@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What is being waited for, so that the button that was pressed can show it. */
-enum class BackupTask { CONNECT, CHECK, DISCONNECT }
+enum class BackupTask { CONNECT, CHECK, DISCONNECT, START_OVER }
 
 /** [consent] is Google's own screen, waiting to be shown. */
 data class BackupState(
@@ -165,6 +165,27 @@ class BackupViewModel @Inject constructor(
         appLock.endExternalFlow()
         saved.remove<String>(PENDING)
         _state.value = BackupState(error = error, errorCode = code)
+    }
+
+    /** Deletes the other install's backup in Drive and begins a new one from this vault. */
+    fun startOver() {
+        if (_state.value.task != null) return
+        _state.value = BackupState(task = BackupTask.START_OVER)
+        viewModelScope.launch {
+            val result = backup.startOver()
+            if (result == BackupRepository.StartOver.DONE) {
+                access.check()
+                setEnabled(true)
+            }
+            _state.value = BackupState(
+                error = when (result) {
+                    BackupRepository.StartOver.DONE -> null
+                    BackupRepository.StartOver.NEEDS_SIGN_IN -> R.string.backup_check_sign_in
+                    BackupRepository.StartOver.OFFLINE -> R.string.backup_offline
+                    BackupRepository.StartOver.FAILED -> R.string.backup_failed
+                }
+            )
+        }
     }
 
     fun check() {

@@ -99,6 +99,38 @@ class BackupRepository @Inject constructor(
         settings.setBackedUpAccount(email)
     }
 
+    /** How [startOver] ended. */
+    enum class StartOver { DONE, NEEDS_SIGN_IN, OFFLINE, FAILED }
+
+    /**
+     * Replaces the backup in Drive, which another install made, with a new one from this vault. The
+     * caller has already made sure the person knows the old backup is deleted for good.
+     */
+    suspend fun startOver(): StartOver = running.withLock {
+        val email = settings.settings.first().backupAccount ?: return StartOver.NEEDS_SIGN_IN
+        when (val grant = auth.authorize(email)) {
+            is DriveGrant.NeedsConsent -> StartOver.NEEDS_SIGN_IN
+            is DriveGrant.Failed -> if (grant.offline) StartOver.OFFLINE else StartOver.FAILED
+            is DriveGrant.Granted -> try {
+                claim.startOver(grant.token)
+                // Nothing marked as uploaded before can be trusted now.
+                dao.forgetSessions()
+                dao.forgetPacks()
+                dao.forgetUploads()
+                settings.forgetLibraryCopy()
+                settings.setBackupProblem(null)
+                StartOver.DONE
+            } catch (e: DriveRefusal) {
+                logger.w(TAG, "Drive refused a new backup, code ${e.code}")
+                if (e.reason == DriveRefusal.Reason.UNAUTHORIZED) auth.discard(grant.token)
+                StartOver.FAILED
+            } catch (e: IOException) {
+                logger.w(TAG, "A new backup was interrupted", e)
+                StartOver.OFFLINE
+            }
+        }
+    }
+
     /** One run at a time, whether it was asked for or came round by itself. */
     private val running = Mutex()
 

@@ -224,7 +224,9 @@ fun GalleryScreen(
     ) { padding ->
         // The grid runs to the bottom edge, behind whichever bar floats there.
         val actionBar = picking || selection.active
-        val underBar = if (actionBar) padding.calculateBottomPadding() else LocalTabBarInset.current
+        // Kept the same whichever bar is up, so choosing a photo at the end of the grid doesn't slide it.
+        val tabBar = LocalTabBarInset.current
+        val underBar = if (actionBar) maxOf(padding.calculateBottomPadding(), tabBar) else tabBar
         val top = padding.calculateTopPadding()
         val destination = LocalDestinationScope.current
         // A new order or filter cross-fades to a whole new grid, which starts from the top.

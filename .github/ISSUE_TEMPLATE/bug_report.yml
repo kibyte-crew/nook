@@ -1,0 +1,58 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Please don't attach private photos, file names, locations or account details.** Use sample photos if you need to show something. Security problems go through the [private form](https://github.com/kibyte-crew/nook/security/advisories/new), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: nook-version
+    attributes:
+      label: Nook version
+      description: Settings → About → Version.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and phone
+      placeholder: "Android 15, Samsung Galaxy S24"
+    validations:
+      required: true
+  - type: dropdown
+    id: gms
+    attributes:
+      label: Does the phone have Google Play services?
+      options: ["Yes", "No", "Not sure"]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots of Nook's own screens are welcome. Remove anything private first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: I removed private photos, names, locations and account details from this report.
+          required: true

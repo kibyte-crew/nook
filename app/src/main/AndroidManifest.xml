@@ -201,6 +201,76 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherDeviceHealth"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_device_health"
+            android:label="@string/disguise_device_health"
+            android:roundIcon="@mipmap/ic_device_health"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherSystemTools"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_system_tools"
+            android:label="@string/disguise_system_tools"
+            android:roundIcon="@mipmap/ic_system_tools"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherFileManager"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_file_manager"
+            android:label="@string/disguise_file_manager"
+            android:roundIcon="@mipmap/ic_file_manager"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherClock"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_clock"
+            android:label="@string/disguise_clock"
+            android:roundIcon="@mipmap/ic_clock"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherCompass"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_compass"
+            android:label="@string/disguise_compass"
+            android:roundIcon="@mipmap/ic_compass"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Share target. No Direct Share or sharing shortcuts: Nook never suggests content. -->
         <activity
             android:name=".ui.share.ShareReceiverActivity"
@@ -215,5 +285,119 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- The share target under a disguise's name and icon. Only the one matching the disguise is enabled. -->
+        <activity-alias
+            android:name=".ShareCalculator"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_calculator"
+            android:label="@string/disguise_calculator"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The share target under a disguise's name and icon. Only the one matching the disguise is enabled. -->
+        <activity-alias
+            android:name=".ShareNotes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_notes"
+            android:label="@string/disguise_notes"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareDeviceHealth"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_device_health"
+            android:label="@string/disguise_device_health"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareSystemTools"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_system_tools"
+            android:label="@string/disguise_system_tools"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareFileManager"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_file_manager"
+            android:label="@string/disguise_file_manager"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareClock"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_clock"
+            android:label="@string/disguise_clock"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareCompass"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_compass"
+            android:label="@string/disguise_compass"
+            android:targetActivity=".ui.share.ShareReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

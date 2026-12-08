@@ -3,6 +3,7 @@ package io.github.kibyte_crew.nook.ui.backup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,16 +71,21 @@ import io.github.kibyte_crew.nook.ui.settings.SettingRow
 
 /** Connecting Google Drive, or saying why that isn't possible on this phone. */
 @Composable
-fun BackupScreen(onBack: () -> Unit, onExport: () -> Unit) {
-    if (LocalGoogleServices.current) DriveBackupScreen(onBack) else NoGoogleServices(onBack, onExport)
+fun BackupScreen(onBack: () -> Unit, onExport: () -> Unit, onRestore: () -> Unit) {
+    if (LocalGoogleServices.current) DriveBackupScreen(onBack, onRestore) else NoGoogleServices(onBack, onExport)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DriveBackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel()) {
+private fun DriveBackupScreen(
+    onBack: () -> Unit,
+    onRestore: () -> Unit,
+    viewModel: BackupViewModel = hiltViewModel()
+) {
     val setup by viewModel.setup.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var disconnecting by rememberSaveable { mutableStateOf(false) }
+    var startingOver by rememberSaveable { mutableStateOf(false) }
     var turningOn by rememberSaveable { mutableStateOf(false) }
     var choosingCache by rememberSaveable { mutableStateOf(false) }
     var choosingFrequency by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +125,16 @@ private fun DriveBackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = h
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val account = current.backupAccount
+            if (account != null &&
+                (current.backupProblem == DriveCheck.OTHER_PHONE || current.driveCheck == DriveCheck.OTHER_PHONE)
+            ) {
+                OtherInstallCard(
+                    canRestore = counts.total == 0,
+                    working = state.task == BackupTask.START_OVER,
+                    onRestore = onRestore,
+                    onStartOver = { startingOver = true }
+                )
+            }
             if (account != null) {
                 Group(R.string.backup_uploads) {
                     val on = current.backupEnabled
@@ -245,6 +262,19 @@ private fun DriveBackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = h
         )
     }
 
+    if (startingOver) {
+        ConfirmSheet(
+            title = stringResource(R.string.backup_start_over_title),
+            text = stringResource(R.string.backup_start_over_body),
+            confirmLabel = stringResource(R.string.backup_start_over_confirm),
+            onConfirm = {
+                startingOver = false
+                viewModel.startOver()
+            },
+            onDismiss = { startingOver = false }
+        )
+    }
+
     if (disconnecting) {
         ConfirmSheet(
             title = stringResource(R.string.backup_disconnect_title),
@@ -366,6 +396,40 @@ private fun NoGoogleServices(onBack: () -> Unit, onExport: () -> Unit) {
                     stringResource(R.string.export_row_body),
                     onClick = onExport
                 )
+            }
+        }
+    }
+}
+
+/** Drive holds a backup that an earlier install made: say why, and what can be done about it. */
+@Composable
+private fun OtherInstallCard(canRestore: Boolean, working: Boolean, onRestore: () -> Unit, onStartOver: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(stringResource(R.string.backup_other_phone), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.backup_other_why),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (canRestore) {
+            Button(onClick = onRestore, Modifier.fillMaxWidth()) { Text(stringResource(R.string.backup_restore_that)) }
+        } else {
+            Text(
+                stringResource(R.string.backup_restore_needs_new),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (working) {
+            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+        } else {
+            OutlinedButton(onClick = onStartOver, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.backup_start_over))
             }
         }
     }

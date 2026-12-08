@@ -1,38 +1,132 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="Nook" width="120" height="120">
+
 # Nook
 
-A private photo and video vault for Android 11+, by KiByte Crew.
+**A private photo and video vault for Android.**<br>
+Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.
 
-**Status: early development.** The local vault works. Google Drive backup is not built yet, so anything
-you add exists only on that phone: uninstalling Nook or resetting the phone deletes it.
+[![Latest release](https://img.shields.io/github/v/release/kibyte-crew/nook?label=release&color=ff8a5b)](https://github.com/kibyte-crew/nook/releases/latest)
+[![PR checks](https://github.com/kibyte-crew/nook/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/kibyte-crew/nook/actions/workflows/pr-checks.yml)
+[![License: MIT](https://img.shields.io/github/license/kibyte-crew/nook?color=3d2b52)](LICENSE)
+![Android 11+](https://img.shields.io/badge/Android-11%2B-3ddc84)
 
-## What works today
+[Website](https://kibyte-crew.github.io/nook/) ·
+[Download](https://github.com/kibyte-crew/nook/releases/latest) ·
+[Privacy policy](https://kibyte-crew.github.io/nook/privacy) ·
+[Report a bug](https://github.com/kibyte-crew/nook/issues/new/choose)
 
-- 6-digit PIN with increasing delays after wrong attempts, plus your screen lock or biometrics
-- Auto-lock when you leave the app or the screen turns off, at once or after a delay you choose; screenshots are blocked unless you allow them
-- Import from the system photo picker or the share sheet, with duplicate detection
-- Photo viewer with zoom, video playback, details
-- Albums and Trash
+</div>
 
-Planned: media compression, Google Drive backup and restore, sharing and export.
+---
 
-## Build
+> **Early software.** Nook is at version 0.1. It works, but back up anything you can't replace, and keep
+> Drive backup on. If you uninstall Nook before a photo is backed up, that photo is gone.
 
-Requires JDK 17 and the Android SDK.
+## Why Nook
+
+Android galleries show everything to everything. Nook copies the photos and videos you choose into its
+own private storage, where other apps and your gallery can't see them, and puts them behind a PIN.
+
+- **No Nook account and no Nook server.** Your backup goes from your phone straight to your own Google Drive.
+- **No ads, analytics, crash reporters or third-party SDKs.** Nook talks to Google (sign-in and Drive, only if
+  you turn backup on) and, when you tap *Check for updates*, to GitHub. Nobody else.
+- **Open source.** Read every line, build it yourself, and verify the release you install.
+
+## Features
+
+| | |
+|---|---|
+| **Lock** | 6-digit PIN with growing delays after wrong guesses, plus your screen lock or biometrics. Auto-locks when you leave. Screenshots and recent-apps previews are blocked unless you allow them. |
+| **Decoy vault** | A second PIN opens a separate, harmless vault. It is left out of backups. |
+| **Disguise** | Show Nook as Calculator, Notes, Device Health, System Tools, File Manager, Clock or Compass on your launcher and in other apps' share lists. Choose from several icon colours, including outline icons. |
+| **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
+| **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
+| **Albums** | Albums with covers, favourites, a slideshow, per-album lock, and a Trash you can recover from. |
+| **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone. |
+| **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
+| **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |
+| **Updates** | *Settings → About → Check for updates* asks GitHub for the latest release, only when you tap it. |
+
+## Install
+
+Nook is distributed as an APK on GitHub, signed with the project's release key.
+
+1. Download `nook-vX.Y.Z.apk` and `checksums.txt` from the [latest release](https://github.com/kibyte-crew/nook/releases/latest), on your phone.
+2. Check the file is the one we published:
+   ```sh
+   sha256sum -c checksums.txt
+   ```
+   You can also compare the signing certificate. See [SECURITY.md](SECURITY.md#verifying-a-release).
+3. Allow your browser or file manager to install unknown apps for this one install, open the APK, and set your PIN.
+
+Update by installing the newer APK over the old one. Your vault is kept. Requires Android 11 or newer.
+Drive backup needs Google Play services for sign-in. Without them, Nook still works as a local vault and
+you can use **Export** to keep a copy elsewhere.
+
+## What Nook does not do
+
+Nook keeps your media away from other apps and from anyone casually holding your phone. It does **not**
+encrypt files itself: they rely on Android's app sandbox and device encryption, so a rooted or
+compromised phone is outside what it can defend against. File encryption is planned. The full picture is
+in [SECURITY.md](SECURITY.md) and on the [website](https://kibyte-crew.github.io/nook/#security).
+
+## Build from source
+
+You need JDK 17 and the Android SDK.
 
 ```sh
+git clone https://github.com/kibyte-crew/nook.git
+cd nook
 ./gradlew assembleDebug
 ```
 
-Google sign-in client IDs will be read from a git-ignored `oauth.properties` file
-(`standard.webClientId`).
+The APK is written to `app/build/outputs/apk/debug/`. Everything that works on the phone alone, such as the
+vault, albums, compression and export, runs from this build.
 
-## Layout
+### Drive backup in your own build
+
+Google sign-in is tied to a signing key, so a build you make yourself needs its own Google Cloud setup:
+
+1. In a Google Cloud project, enable the **Google Drive API** and configure the OAuth consent screen with
+   the single scope `https://www.googleapis.com/auth/drive.appdata`.
+2. Create an **Android** OAuth client with package name `io.github.kibyte_crew.nook` and the SHA-1 of your
+   debug key (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+3. Create a **Web application** OAuth client and put its client ID in a git-ignored `oauth.properties`
+   file in the repo root:
+   ```properties
+   standard.webClientId=your-web-client-id.apps.googleusercontent.com
+   ```
+
+Never commit `oauth.properties`, keystores or `google-services.json`.
+
+### Checks
+
+```sh
+./gradlew ktlintCheck detekt lint testDebugUnitTest
+```
+
+## Project layout
 
 | Module | Contents |
 |---|---|
-| `:app` | Compose UI, navigation, share receiver |
-| `:data` | Database, file storage, security, repositories (no UI) |
-| `:media` | Thumbnails and metadata |
+| `:app` | Jetpack Compose UI, navigation, share receiver, disguise and launcher icons, background work |
+| `:data` | Room database, file storage, security (PIN, lockout), repositories, Drive client, export, update check |
+| `:media` | Photo and video processing, thumbnails, metadata |
+| `docs/` | The project website, published with GitHub Pages |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the
-[privacy policy](https://kibyte-crew.github.io/nook/privacy). Licensed under the [MIT License](LICENSE).
+Built with Kotlin, Jetpack Compose, Hilt, Room, WorkManager, Media3, Coil and OkHttp.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md) first. Found a security problem? Report it privately, as described in
+[SECURITY.md](SECURITY.md), not in a public issue.
+
+## Credits and licence
+
+Made by **KiByte Crew: Charged By Community**. Released under the [MIT License](LICENSE).
+
+Nook is an independent project. Google and Google Drive are trademarks of Google LLC, and Nook is not
+affiliated with or endorsed by Google.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/kibyte-crew/nook/security/advisories/new
+    about: Report vulnerabilities privately. Please don't open a public issue.
+  - name: Nook website and privacy policy
+    url: https://kibyte-crew.github.io/nook/
+    about: Install steps, FAQ and the privacy policy.

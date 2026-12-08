@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Splitscreen
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
@@ -38,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -140,12 +138,6 @@ fun ExportScreen(onBack: () -> Unit, viewModel: ExportViewModel = hiltViewModel(
                         }
                     }
                     Group(R.string.export_options) {
-                        SettingRow(
-                            Icons.Outlined.Save,
-                            stringResource(R.string.export_originals),
-                            stringResource(R.string.export_originals_body),
-                            trailing = { Switch(form.originals, onCheckedChange = null) }
-                        ) { viewModel.edit { it.copy(originals = !it.originals) } }
                         SettingRow(
                             Icons.Outlined.Splitscreen,
                             stringResource(R.string.export_split),

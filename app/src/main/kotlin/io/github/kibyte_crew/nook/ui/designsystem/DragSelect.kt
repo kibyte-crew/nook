@@ -64,20 +64,33 @@ internal fun Modifier.dragSelect(state: LazyGridState, selection: SelectionState
             }
             if (moved != null || !drag.start(down.position, lookUp)) return@awaitEachGesture
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            val top = -state.layoutInfo.viewportStartOffset
-            val bottom = size.height - state.layoutInfo.afterContentPadding
+            val startY = down.position.y
+            val intent = 16.dp.toPx()
+            var dragging = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.fastForEach { it.consume() }
                 val at = event.changes.firstOrNull { it.id == down.id }
-                if (at != null && at.pressed) {
+                // Choosing the first cell reshapes the bars and moves the grid under a finger that is
+                // still resting, so nothing is added until the finger itself has moved.
+                if (at != null && at.pressed && !dragging) {
+                    dragging = (at.position - down.position).getDistance() > intent
+                }
+                if (at != null && at.pressed && dragging) {
                     drag.pointer = at.position
                     drag.reach(lookUp)
+                    // The bars change size once choosing begins, so the edges are read afresh each time.
+                    val top = -state.layoutInfo.viewportStartOffset
+                    val bottom = size.height - state.layoutInfo.afterContentPadding
                     val above = (top + edge) - at.position.y
                     val below = at.position.y - (bottom - edge)
+                    // Only a finger that has been moved towards an edge scrolls; one resting there, or
+                    // wobbling where the press began, does not.
                     speed = when {
-                        above > 0 -> -(above / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
-                        below > 0 -> (below / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
+                        above > 0 && at.position.y < startY - intent ->
+                            -(above / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
+                        below > 0 && at.position.y > startY + intent ->
+                            (below / edge).coerceAtMost(1f) * edge * SCROLL_PER_FRAME
                         else -> 0f
                     }
                 }

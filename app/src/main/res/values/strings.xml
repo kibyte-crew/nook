@@ -130,8 +130,6 @@
     <string name="export_everything">Everything</string>
     <string name="export_albums">Choose albums</string>
     <string name="export_options">Options</string>
-    <string name="export_originals">Include kept originals</string>
-    <string name="export_originals_body">Adds the untouched file next to the compressed one</string>
     <string name="export_split">Largest ZIP file</string>
     <string name="export_split_value">%1$d GB</string>
     <string name="export_split_body">A bigger export is split into several ZIP files, never in the middle of a photo or video.</string>
@@ -408,6 +406,11 @@
     <string name="share_out_failed">Couldn\'t prepare it for sharing</string>
     <string name="disguise_calculator">Calculator</string>
     <string name="disguise_notes">Notes</string>
+    <string name="disguise_device_health">Device Health</string>
+    <string name="disguise_system_tools">System Tools</string>
+    <string name="disguise_file_manager">File Manager</string>
+    <string name="disguise_clock">Clock</string>
+    <string name="disguise_compass">Compass</string>
     <string name="settings_disguise">Disguise</string>
     <string name="disguise_off">None</string>
     <string name="settings_app_icon">App icon</string>
@@ -421,7 +424,7 @@
     <string name="icon_black">Black outline</string>
     <string name="icon_white">White outline</string>
     <string name="icon_default">Default</string>
-    <string name="disguise_note">Changes how Nook looks on your home screen and app list. Nook is also left out of other apps\' share lists. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
+    <string name="disguise_note">Changes how Nook looks on your home screen and app list. Other apps\' share lists show the same name and icon. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
     <string name="settings_second_pin">Second PIN</string>
     <string name="settings_second_pin_off">Opens a separate vault</string>
     <string name="settings_second_pin_on">On · opens a separate vault</string>
@@ -522,6 +525,13 @@
     <string name="notification_backing_up">Backing up %1$d of %2$d</string>
     <string name="backup_pending">Waiting to back up</string>
     <string name="backup_other_phone">This Drive holds another install\'s backup</string>
+    <string name="backup_other_why">A backup belongs to one install of Nook. This one was made by an earlier install, for example before a reinstall or on another phone. Nook won\'t write over it.</string>
+    <string name="backup_restore_that">Restore that backup</string>
+    <string name="backup_restore_needs_new">To bring that backup back, export this vault first, then install Nook fresh and choose Restore on the first screen. Import the export afterwards; photos that are already there are skipped.</string>
+    <string name="backup_start_over">Start a new backup</string>
+    <string name="backup_start_over_title">Delete the old backup?</string>
+    <string name="backup_start_over_body">The backup in your Google Drive is deleted for good, and this phone starts a new one from what is in its vault. The install that made the old backup can no longer use it. This can\'t be undone.</string>
+    <string name="backup_start_over_confirm">Delete and start new</string>
     <string name="backup_library">Albums and details</string>
     <string name="backup_library_at">Copied %1$s, %2$s</string>
     <string name="backup_library_none">Not copied yet</string>
