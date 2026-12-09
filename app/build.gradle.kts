@@ -21,7 +21,7 @@ fun oauthValue(key: String): String =
 
 // versionCode = major*10000 + minor*100 + patch
 val versionMajor = 0
-val versionMinor = 2
+val versionMinor = 3
 val versionPatch = 0
 
 android {
