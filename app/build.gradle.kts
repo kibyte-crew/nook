@@ -57,6 +57,15 @@ android {
     }
 
     buildTypes {
+        // A debug build installs beside the real app instead of over it: its own id, its own vault and
+        // settings, and a name that says which is which.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // No Google sign-in, so no Drive backup: the real app's backup is never reachable from here. A blank
+            // id is what makes the app say backup is not set up.
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+        }
         release {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true

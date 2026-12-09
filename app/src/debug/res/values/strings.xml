@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Beside the real Nook on the home screen, so the two can be told apart. -->
+    <string name="app_name">Nook Debug</string>
+</resources>

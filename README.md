@@ -91,13 +91,17 @@ Google sign-in is tied to a signing key, so a build you make yourself needs its 
 
 1. In a Google Cloud project, enable the **Google Drive API** and configure the OAuth consent screen with
    the single scope `https://www.googleapis.com/auth/drive.appdata`.
-2. Create an **Android** OAuth client with package name `io.github.kibyte_crew.nook` and the SHA-1 of your
-   debug key (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+2. Create an **Android** OAuth client with package name `io.github.kibyte_crew.nook` and the SHA-1 of the
+   key you sign with (`keytool -list -v -keystore your.keystore -alias your-alias`). Debug builds have no
+   sign-in, so build a release to try backup.
 3. Create a **Web application** OAuth client and put its client ID in a git-ignored `oauth.properties`
    file in the repo root:
    ```properties
    standard.webClientId=your-web-client-id.apps.googleusercontent.com
    ```
+
+A debug build is a separate app (`io.github.kibyte_crew.nook.debug`, shown as "Nook Debug") and has no Google
+sign-in or Drive backup, so it can never touch the real app's backup. Try backup with a release-style build.
 
 Never commit `oauth.properties`, keystores or `google-services.json`.
 

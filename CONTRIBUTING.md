@@ -65,6 +65,10 @@ These are not up for debate in a pull request, because breaking them would hurt 
 
 ## Debug builds
 
+A debug build is a separate app, `io.github.kibyte_crew.nook.debug`, named "Nook Debug". It installs beside the
+real Nook without replacing it, and has its own vault and settings. It has no Google sign-in or Drive backup,
+so it never touches the real app's backup.
+
 Screenshots are blocked in every build. Debug builds have a switch under Settings to allow them. Use sample
 photos, never personal ones, in anything you attach to an issue or pull request.
 
