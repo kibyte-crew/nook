@@ -7,9 +7,9 @@
 **A private photo and video vault for Android.**<br>
 Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.
 
-[![Latest release](https://img.shields.io/github/v/release/kibyte-crew/nook?label=release&color=ff8a5b)](https://github.com/kibyte-crew/nook/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/kibyte-crew/nook?label=release&color=d4ff3f)](https://github.com/kibyte-crew/nook/releases/latest)
 [![PR checks](https://github.com/kibyte-crew/nook/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/kibyte-crew/nook/actions/workflows/pr-checks.yml)
-[![License: MIT](https://img.shields.io/github/license/kibyte-crew/nook?color=3d2b52)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/kibyte-crew/nook?color=33332f)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-3ddc84)
 
 [Website](https://kibyte-crew.github.io/nook/) ·
@@ -21,7 +21,7 @@ Hidden from your gallery and every other app, locked behind a PIN, and backed up
 
 ---
 
-> **Early software.** Nook is at version 0.1. It works, but back up anything you can't replace, and keep
+> **Early software.** It works, but back up anything you can't replace, and keep
 > Drive backup on. If you uninstall Nook before a photo is backed up, that photo is gone.
 
 ## Why Nook
@@ -40,7 +40,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 |---|---|
 | **Lock** | 6-digit PIN with growing delays after wrong guesses, plus your screen lock or biometrics. Auto-locks when you leave. Screenshots and recent-apps previews are blocked unless you allow them. |
 | **Decoy vault** | A second PIN opens a separate, harmless vault. It is left out of backups. |
-| **Disguise** | Show Nook as Calculator, Notes, Device Health, System Tools, File Manager, Clock or Compass on your launcher and in other apps' share lists. Choose from several icon colours, including outline icons. |
+| **Disguise** | Show Nook as Calculator, Notes, Device Health, System Tools, File Manager, Clock or Compass on your launcher and in other apps' share lists. The home screen icon follows your accent colour. |
 | **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
 | **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
 | **Albums** | Albums with covers, favourites, a slideshow, per-album lock, and a Trash you can recover from. |

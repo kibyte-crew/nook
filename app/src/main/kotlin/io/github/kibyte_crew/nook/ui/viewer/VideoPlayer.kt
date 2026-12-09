@@ -44,8 +44,6 @@ fun VideoPlayer(
     DisposableEffect(file) {
         val created = ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            // Autoplay muted, the user chooses when to hear it.
-            volume = 0f
             prepare()
             playWhenReady = true
         }

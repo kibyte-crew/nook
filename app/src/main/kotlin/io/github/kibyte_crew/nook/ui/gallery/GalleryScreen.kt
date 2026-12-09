@@ -11,8 +11,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -46,8 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.LoadState
-import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
@@ -63,17 +63,16 @@ import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
 import io.github.kibyte_crew.nook.ui.designsystem.Format
+import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalCensored
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
-import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
 import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
-import io.github.kibyte_crew.nook.ui.designsystem.glassSource
-import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 import kotlinx.coroutines.flow.flowOf
@@ -131,23 +130,16 @@ fun GalleryScreen(
     CompressSheets(compress)
     val send = rememberSendOut(onStarted = selection::clear)
 
-    // What the floating bars frost under the glass theme.
-    val behind = rememberGlassSource()
-
     Scaffold(
         snackbarHost = {
             SnackbarHost(snackbar, Modifier.padding(bottom = if (selection.active) 0.dp else LocalTabBarInset.current))
         },
         topBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 val total by viewModel.total.collectAsStateWithLifecycle()
                 HidingTitleBar(
                     title = when {
-                        selection.active -> pluralStringResource(
-                            R.plurals.selected_count,
-                            selection.count,
-                            selection.count
-                        )
+                        selection.active -> stringResource(R.string.select_title)
                         picking -> stringResource(R.string.gallery_pick_title)
                         else -> stringResource(R.string.gallery_title)
                     },
@@ -162,12 +154,19 @@ fun GalleryScreen(
                     } else {
                         null
                     },
+                    actions = {
+                        if (!picking && !selection.active) {
+                            CensorButton(LocalCensored.current, viewModel::setCensored)
+                            Spacer(Modifier.width(8.dp))
+                            SortButton(view.sort) { sorting = true }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    },
                     controls = if (picking || selection.active) {
                         null
                     } else {
                         {
-                            ViewControls(view, viewModel::setView, onPickSort = { sorting = true }) {
-                                CensorButton(LocalCensored.current, viewModel::setCensored)
+                            ViewControls(view, viewModel::setView) {
                                 AnimatedVisibility(
                                     busy,
                                     enter = fadeIn() + scaleIn(),
@@ -180,7 +179,7 @@ fun GalleryScreen(
             }
         },
         bottomBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 if (picking) {
                     ActionBar(
                         listOf(
@@ -193,7 +192,9 @@ fun GalleryScreen(
                     )
                 } else {
                     RisingBar(selection.active) {
-                        ActionBar(
+                        SelectionTray(
+                            selection.ids.toList(),
+                            viewModel::thumbnailFile,
                             listOf(
                                 BarAction(Icons.Outlined.LibraryAdd, stringResource(R.string.viewer_album)) {
                                     dialog = GalleryDialog.PICK_ALBUM
@@ -232,13 +233,14 @@ fun GalleryScreen(
         // A new order or filter cross-fades to a whole new grid, which starts from the top.
         AnimatedContent(
             view,
-            modifier = Modifier.fillMaxSize().glassSource(behind),
+            modifier = Modifier.fillMaxSize(),
             transitionSpec = { fadeIn(tween(MOTION_MS)) togetherWith fadeOut(tween(MOTION_MS)) },
             label = "view"
         ) { shown ->
-            val items = remember(shown) { viewModel.items(shown) }.collectAsLazyPagingItems()
+            val model by remember(shown) { viewModel.items(shown) }.collectAsStateWithLifecycle()
+            val count = model?.count ?: 0
             val state = rememberLazyGridState()
-            SideEffect { if (shown == view) grid = state.takeIf { items.itemCount > 0 } }
+            SideEffect { if (shown == view) grid = state.takeIf { count > 0 } }
             // The grid fading out must not claim the same shared photos as the one fading in.
             CompositionLocalProvider(LocalDestinationScope provides destination.takeIf { shown == view }) {
                 Box(Modifier.fillMaxSize()) {
@@ -249,8 +251,7 @@ fun GalleryScreen(
                                 .zIndex(1f)
                         )
                     }
-                    if (items.itemCount == 0 &&
-                        items.loadState.refresh is LoadState.NotLoading &&
+                    if (model?.count == 0 &&
                         shown.filter != GalleryFilter.ALL
                     ) {
                         EmptyState(
@@ -266,7 +267,7 @@ fun GalleryScreen(
                             actionLabel = stringResource(R.string.filter_show_all),
                             onAction = { viewModel.setView(view.copy(filter = GalleryFilter.ALL)) }
                         )
-                    } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+                    } else if (model?.count == 0) {
                         EmptyState(
                             modifier = Modifier.padding(top = top),
                             icon = Icons.Outlined.PhotoLibrary,
@@ -276,13 +277,13 @@ fun GalleryScreen(
                         )
                     } else {
                         MediaGrid(
-                            items = items,
+                            model = model ?: GridModel.Empty,
                             columns = columns,
                             state = state,
                             selection = selection.ids,
                             added = alreadyIn,
                             thumbnailFor = viewModel::thumbnailFile,
-                            onClick = { item, _ ->
+                            onClick = { item ->
                                 if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
                             },
                             onLongClick = { selection.toggle(it.id) },
@@ -312,7 +313,7 @@ fun GalleryScreen(
         ActivitySheet(activity, onDismiss = { showingActivity = false })
     }
     if (sorting) {
-        SortSheet(view, viewModel::setView, onDismiss = { sorting = false })
+        SortScreen(view, viewModel::setView, onDismiss = { sorting = false })
     }
 
     when (dialog) {

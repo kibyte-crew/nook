@@ -2,6 +2,7 @@ package io.github.kibyte_crew.nook.ui.designsystem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -31,51 +31,29 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import kotlin.math.roundToInt
 
 /** Space the floating tab bar covers at the bottom of a tab screen. Scrolling content ends above it. */
 val LocalTabBarInset = compositionLocalOf { 0.dp }
 
-/** The bar's capsules: frosted under the glass theme, nearly solid otherwise. */
+/** The bar's capsules: solid and raised. */
 @Composable
-internal fun Modifier.bar(): Modifier = lift().then(
-    if (LocalAppTheme.current == AppTheme.GLASS) Modifier.glass(CircleShape) else Modifier.raisedSurface()
-)
+internal fun Modifier.bar(): Modifier = lift().then(Modifier.raisedSurface())
 
-data class Tab(val label: String, val selected: Boolean, val onClick: () -> Unit)
+data class Tab(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
 
 data class TabBarAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
-/** A translucent capsule of tabs with round buttons beside it; photos scroll underneath. */
+/** A capsule of icon tabs, with the accent Add button beside it when the screen has one. */
 @Composable
-fun FloatingTabBar(
-    tabs: List<Tab>,
-    buttonIcon: ImageVector,
-    buttonLabel: String,
-    buttonSelected: Boolean,
-    onButtonClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    action: TabBarAction? = null
-) {
+fun FloatingTabBar(tabs: List<Tab>, modifier: Modifier = Modifier, action: TabBarAction? = null) {
     Row(
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TabCapsule(tabs)
-        // Grouped, so the row's spacing doesn't appear or vanish in one step with the extra button.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(
-                buttonIcon,
-                buttonLabel,
-                tint = if (buttonSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .selectedPill(if (buttonSelected) 1f else 0f)
-                    .selectable(selected = buttonSelected, role = Role.Tab, onClick = onButtonClick)
-            )
-            ExtraButton(action)
-        }
+        ExtraButton(action)
     }
 }
 
@@ -92,14 +70,14 @@ private fun TabCapsule(tabs: List<Tab>) {
                         .then(slots.slot(index))
                         .clip(CircleShape)
                         .selectable(selected = tab.selected, role = Role.Tab, onClick = tab.onClick)
-                        .defaultMinSize(minWidth = 104.dp, minHeight = 48.dp)
-                        .padding(horizontal = 18.dp),
+                        .defaultMinSize(minWidth = 64.dp, minHeight = 48.dp)
+                        .padding(horizontal = 14.dp),
                     Alignment.Center
                 ) {
-                    Text(
-                        tab.label,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleSmall
+                    Icon(
+                        tab.icon,
+                        contentDescription = tab.label,
+                        tint = if (tab.selected) MaterialTheme.colorScheme.primary else Volt.TextDim
                     )
                 }
             }
@@ -135,27 +113,27 @@ private fun ExtraButton(action: TabBarAction?) {
             }
             .padding(start = 12.dp)
     ) {
-        RoundButton(
+        AddButton(
             shown.icon,
             shown.label,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.clickable(enabled = action != null, role = Role.Button, onClick = shown.onClick)
+            Modifier.clickable(enabled = action != null, role = Role.Button, onClick = shown.onClick)
         )
     }
 }
 
 private const val MIN_SCALE = 0.6f
 
-/** [modifier] supplies the click behaviour; it is applied inside the circle so ripples stay round. */
+/** The accent round button. */
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, tint: Color, modifier: Modifier) {
+private fun AddButton(icon: ImageVector, label: String, modifier: Modifier) {
     Box(
         Modifier
             .size(56.dp)
-            .bar()
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
             .then(modifier),
         Alignment.Center
     ) {
-        Icon(icon, contentDescription = label, tint = tint)
+        Icon(icon, contentDescription = label, tint = Color.Black)
     }
 }

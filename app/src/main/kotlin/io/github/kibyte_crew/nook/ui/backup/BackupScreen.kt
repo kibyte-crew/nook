@@ -6,13 +6,16 @@ import androidx.activity.result.contract.ActivityResultContracts.StartIntentSend
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -28,13 +31,11 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,15 +60,22 @@ import io.github.kibyte_crew.nook.backup.BackupWorker
 import io.github.kibyte_crew.nook.data.datastore.BackupFrequency
 import io.github.kibyte_crew.nook.data.datastore.DriveCheck
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
+import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.sync.BackupCounts
+import io.github.kibyte_crew.nook.ui.designsystem.BigNumberHeader
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
+import io.github.kibyte_crew.nook.ui.designsystem.VaultThumbnail
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.lock.findFragmentActivity
 import io.github.kibyte_crew.nook.ui.settings.ChoiceSheet
 import io.github.kibyte_crew.nook.ui.settings.Group
 import io.github.kibyte_crew.nook.ui.settings.SettingRow
+import java.io.File
 
 /** Connecting Google Drive, or saying why that isn't possible on this phone. */
 @Composable
@@ -90,6 +98,7 @@ private fun DriveBackupScreen(
     var choosingCache by rememberSaveable { mutableStateOf(false) }
     var choosingFrequency by rememberSaveable { mutableStateOf(false) }
     val counts by viewModel.counts.collectAsStateWithLifecycle()
+    val newest by viewModel.newest.collectAsStateWithLifecycle()
     val run by viewModel.run.collectAsStateWithLifecycle()
     val activity = LocalContext.current.findFragmentActivity()
     val consent = rememberLauncherForActivityResult(StartIntentSenderForResult()) { viewModel.onConsent(it.data) }
@@ -136,6 +145,7 @@ private fun DriveBackupScreen(
                 )
             }
             if (account != null) {
+                BackupHero(counts, current.driveCheckAt, newest, viewModel::thumbnailFile)
                 Group(R.string.backup_uploads) {
                     val on = current.backupEnabled
                     SettingRow(
@@ -214,9 +224,7 @@ private fun DriveBackupScreen(
                 if (state.task == BackupTask.CONNECT) {
                     CircularProgressIndicator()
                 } else if (account == null || current.driveCheck == DriveCheck.NEEDS_SIGN_IN) {
-                    Button(onClick = { activity?.let(viewModel::connect) }) {
-                        Text(stringResource(R.string.backup_connect))
-                    }
+                    VoltButton(stringResource(R.string.backup_connect), { activity?.let(viewModel::connect) })
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -408,7 +416,7 @@ private fun OtherInstallCard(canRestore: Boolean, working: Boolean, onRestore: (
         Modifier
             .fillMaxWidth()
             .padding(top = 20.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+            .background(Volt.Surface, RoundedCornerShape(24.dp))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -418,7 +426,7 @@ private fun OtherInstallCard(canRestore: Boolean, working: Boolean, onRestore: (
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (canRestore) {
-            Button(onClick = onRestore, Modifier.fillMaxWidth()) { Text(stringResource(R.string.backup_restore_that)) }
+            VoltButton(stringResource(R.string.backup_restore_that), onRestore, Modifier.fillMaxWidth())
         } else {
             Text(
                 stringResource(R.string.backup_restore_needs_new),
@@ -428,9 +436,39 @@ private fun OtherInstallCard(canRestore: Boolean, working: Boolean, onRestore: (
         if (working) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         } else {
-            OutlinedButton(onClick = onStartOver, Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.backup_start_over))
+            VoltButton(
+                stringResource(R.string.backup_start_over),
+                onStartOver,
+                Modifier.fillMaxWidth(),
+                destructive = true
+            )
+        }
+    }
+}
+
+/** How many items are safe in Drive, in big numbers; "of" the total while some are still going up. */
+@Composable
+private fun BackupHero(counts: BackupCounts, checkedAt: Long, newest: List<ItemId>, thumbnailFor: (ItemId) -> File) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BigNumberHeader(
+            counts.backedUp.toString(),
+            stringResource(R.string.backup_hero_title),
+            if (counts.backedUp < counts.total) {
+                stringResource(R.string.backup_hero_of, counts.total)
+            } else {
+                stringResource(R.string.backup_hero_all)
+            }
+        )
+        if (checkedAt > 0) {
+            VoltLabel(stringResource(R.string.backup_hero_checked, Format.date(checkedAt), Format.time(checkedAt)))
+        }
+        if (newest.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                newest.forEach { VaultThumbnail(it, thumbnailFor(it), Modifier.weight(1f).aspectRatio(1f)) }
+                repeat(HERO_PREVIEWS - newest.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
+
+private const val HERO_PREVIEWS = 3

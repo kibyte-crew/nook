@@ -38,19 +38,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
 /** What a [MenuPanel] is drawn with. */
 data class MenuColors(val fill: Color, val edge: Color, val content: Color)
 
-/** The theme's own menu colours. */
+/** Volt's menu colours: a near-black panel with a hairline edge. */
 @Composable
-fun themedMenuColors() = MenuColors(
-    fill = MaterialTheme.colorScheme.surfaceContainerHigh,
-    edge = MaterialTheme.colorScheme.outlineVariant,
-    content = MaterialTheme.colorScheme.onSurface
-)
+fun themedMenuColors() = MenuColors(fill = Volt.Surface, edge = Volt.Outline, content = Volt.Text)
 
 /**
  * A small panel hanging under the button that opened it, as wide as its longest row. Put it in a
@@ -71,7 +68,7 @@ fun MenuPanel(onDismiss: () -> Unit, colors: MenuColors, rows: @Composable Colum
             shown,
             enter = fadeIn(tween(MENU_MS)) + scaleIn(tween(MENU_MS), initialScale = 0.85f, transformOrigin = corner)
         ) {
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(18.dp)
             CompositionLocalProvider(LocalContentColor provides colors.content) {
                 Column(
                     Modifier
@@ -96,7 +93,9 @@ fun MenuRow(
     destructive: Boolean = false,
     onClick: () -> Unit
 ) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current
+    val color = if (destructive) Volt.Destructive else LocalContentColor.current
+    // The accent marks what is on, and the icons, so the panel reads as part of the theme.
+    val accent = if (destructive) Volt.Destructive else MaterialTheme.colorScheme.primary
     Row(
         Modifier
             .fillMaxWidth()
@@ -112,10 +111,10 @@ fun MenuRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(label, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        VoltLabel(label, Modifier.weight(1f), color = color, size = 12.sp)
         if (checked == true) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
         }
     }
 }

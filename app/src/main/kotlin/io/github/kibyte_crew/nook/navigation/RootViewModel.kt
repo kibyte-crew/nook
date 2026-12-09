@@ -3,7 +3,6 @@ package io.github.kibyte_crew.nook.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.kibyte_crew.nook.data.datastore.AppIcon
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
@@ -31,9 +30,6 @@ class RootViewModel @Inject constructor(
     space: VaultSpace,
     settings: SettingsRepository
 ) : ViewModel() {
-    val appIcon: StateFlow<AppIcon> = settings.settings.map { it.appIcon }.distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppIcon.PLUM)
-
     val state: StateFlow<RootState> = combine(
         lockSetup.setup,
         appLock.isLocked,

@@ -1,6 +1,5 @@
 package io.github.kibyte_crew.nook.data.database
 
-import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -77,9 +76,9 @@ interface ItemDao {
           ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun pagedActive(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): PagingSource<Int, GridItemRow>
+    fun observeActive(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): Flow<List<GridItemRow>>
 
-    /** Ordered ids for the viewer pager; same order as [pagedActive]. */
+    /** Ordered ids for the viewer pager; same order as [observeActive]. */
     @Query(
         """
         SELECT id FROM items
@@ -105,19 +104,19 @@ interface ItemDao {
         SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,
           COALESCE(capturedAt, importedAt) AS takenAt FROM items
         WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN
-        ORDER BY trashedAt DESC
+        ORDER BY CASE WHEN :oldestFirst THEN trashedAt END ASC, trashedAt DESC
         """
     )
-    fun pagedTrashed(decoy: Boolean, open: List<String>): PagingSource<Int, GridItemRow>
+    fun observeTrashed(decoy: Boolean, open: List<String>, oldestFirst: Boolean): Flow<List<GridItemRow>>
 
-    /** Same order as [pagedTrashed]. */
+    /** Same order as [observeTrashed]. */
     @Query(
         """
         SELECT id FROM items WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN
-        ORDER BY trashedAt DESC
+        ORDER BY CASE WHEN :oldestFirst THEN trashedAt END ASC, trashedAt DESC
         """
     )
-    fun observeTrashedIds(decoy: Boolean, open: List<String>): Flow<List<String>>
+    fun observeTrashedIds(decoy: Boolean, open: List<String>, oldestFirst: Boolean): Flow<List<String>>
 
     @Query("SELECT COUNT(*) FROM items WHERE lifecycle = 'TRASHED' AND decoy = :decoy AND $NOT_HIDDEN")
     fun observeTrashedCount(decoy: Boolean, open: List<String>): Flow<Int>
@@ -392,10 +391,10 @@ interface AlbumDao {
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
         AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
             WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
-        ORDER BY ai.addedAt DESC
+        ORDER BY COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
         """
     )
-    fun pagedAlbumItems(albumId: String): PagingSource<Int, GridItemRow>
+    fun observeAlbumItems(albumId: String): Flow<List<GridItemRow>>
 
     @Query(
         """
@@ -403,7 +402,7 @@ interface AlbumDao {
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
         AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
             WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
-        ORDER BY ai.addedAt DESC
+        ORDER BY COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
         """
     )
     fun observeAlbumItemIds(albumId: String): Flow<List<String>>
@@ -417,6 +416,16 @@ data class AlbumLink(val albumName: String, val itemId: String)
 /** What backing up reads and writes. The decoy vault is left out of every query here. */
 @Dao
 interface BackupDao {
+    /** The three newest backed-up items shown in the plain vault, newest first. */
+    @Query(
+        """
+        SELECT id FROM items
+        WHERE decoy = 0 AND lifecycle = 'ACTIVE' AND backupState = 'BACKED_UP' AND $UNLOCKED_ONLY
+        ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC LIMIT 3
+        """
+    )
+    fun observeNewestBackedUp(): Flow<List<String>>
+
     @Query(
         """
         SELECT * FROM items

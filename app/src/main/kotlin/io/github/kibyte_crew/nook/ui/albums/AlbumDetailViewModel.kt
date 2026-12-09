@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
@@ -13,12 +12,14 @@ import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.navigation.AlbumDetailRoute
-import io.github.kibyte_crew.nook.ui.designsystem.asCells
+import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,7 +55,10 @@ class AlbumDetailViewModel @Inject constructor(
         viewModelScope.launch { albumRepository.setCover(albumId, item) }
     }
 
-    val items = albumRepository.pagedItems(albumId).map { it.asCells() }.cachedIn(viewModelScope)
+    val items = albumRepository.observeItems(albumId)
+        .map { GridModel.of(it, headings = true) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as GridModel?)
 
     val columns = settings.settings.map { it.gridColumns }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 4)

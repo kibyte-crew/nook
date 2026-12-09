@@ -17,14 +17,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.kibyte_crew.nook.applySecureWindow
-import io.github.kibyte_crew.nook.data.datastore.NookSettings
+import io.github.kibyte_crew.nook.data.datastore.AccentColor
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.ui.designsystem.LocalCensored
-import io.github.kibyte_crew.nook.ui.designsystem.Look
 import io.github.kibyte_crew.nook.ui.designsystem.NookTheme
 import io.github.kibyte_crew.nook.ui.designsystem.enableDarkEdgeToEdge
-import io.github.kibyte_crew.nook.ui.designsystem.look
 import javax.inject.Inject
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -52,12 +50,11 @@ class ShareReceiverActivity : FragmentActivity() {
         }
         viewModel.start(sharedUris(intent))
         setContent {
-            val look by remember { settings.settings.map { it.look } }
-                .collectAsStateWithLifecycle(null as Look?)
-            val shown = look ?: NookSettings().look
+            val accent by remember { settings.settings.map { it.accent } }
+                .collectAsStateWithLifecycle(AccentColor.LIME)
             // Censored until the setting has been read, so nothing shows clear for a moment.
             val censored by remember { settings.settings.map { it.censorThumbnails } }.collectAsStateWithLifecycle(true)
-            NookTheme(shown.theme, shown.accent, shown.glassTint, ready = look != null, font = shown.font) {
+            NookTheme(accent) {
                 CompositionLocalProvider(LocalCensored provides censored) {
                     ShareScreen(viewModel, onClose = ::finish)
                 }

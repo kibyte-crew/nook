@@ -1,8 +1,5 @@
 package io.github.kibyte_crew.nook.data.repository
 
-import androidx.paging.Pager
-import androidx.paging.PagingData
-import androidx.paging.map
 import androidx.room.withTransaction
 import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.database.AlbumDao
@@ -60,9 +57,8 @@ class AlbumRepository @Inject constructor(
 
     fun observeAlbum(id: AlbumId): Flow<Album?> = albumDao.observe(id.value).map { it?.toModel() }
 
-    fun pagedItems(id: AlbumId): Flow<PagingData<GridItem>> = whenOpen(id, PagingData.empty()) {
-        Pager(GRID_PAGING) { albumDao.pagedAlbumItems(id.value) }.flow
-            .map { data -> data.map { it.toModel() } }
+    fun observeItems(id: AlbumId): Flow<List<GridItem>> = whenOpen(id, emptyList()) {
+        albumDao.observeAlbumItems(id.value).map { rows -> rows.map { it.toModel() } }
     }
 
     fun observeItemIds(id: AlbumId): Flow<List<ItemId>> = whenOpen(id, emptyList()) {

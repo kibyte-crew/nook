@@ -29,8 +29,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -58,7 +60,9 @@ class ViewerViewModel @Inject constructor(
     /** Swipe order follows the screen the viewer was opened from. Null while loading. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val ids = when {
-        route.trashed -> trashRepository.observeTrashedIds()
+        // The same order as the Trash grid, which counts down from the oldest when items expire.
+        route.trashed -> settings.settings.map { it.trashDays > 0 }.distinctUntilChanged()
+            .flatMapLatest { trashRepository.observeTrashedIds(oldestFirst = it) }
         route.albumId != null -> albumRepository.observeItemIds(AlbumId(route.albumId))
         // The same order and filter as the grid it was opened from.
         else ->

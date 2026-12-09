@@ -7,36 +7,36 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.NoPhotography
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -48,20 +48,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import io.github.kibyte_crew.nook.R
-import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
-import io.github.kibyte_crew.nook.ui.designsystem.LockArt
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
-import io.github.kibyte_crew.nook.ui.designsystem.LockPoint
-import io.github.kibyte_crew.nook.ui.designsystem.LockStatus
-import io.github.kibyte_crew.nook.ui.designsystem.PinCard
+import io.github.kibyte_crew.nook.ui.designsystem.PinBars
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
+import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.WarningAmber
-import io.github.kibyte_crew.nook.ui.designsystem.backdrop
+import io.github.kibyte_crew.nook.ui.designsystem.headlineSize
+import io.github.kibyte_crew.nook.ui.designsystem.tightLines
+import io.github.kibyte_crew.nook.ui.settings.label
 
 /** Full-screen, opaque unlock. */
 @Composable
@@ -105,7 +105,7 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
     }
 
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.backdrop().safeDrawingPadding()) {
+        Box(Modifier.background(Volt.Background).safeDrawingPadding()) {
             AnimatedContent(
                 state.step,
                 transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = false) },
@@ -124,78 +124,90 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
     }
 }
 
+/** The small "locked" mark at the top of both lock screens. */
+@Composable
+private fun LockedLabel() {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Outlined.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(14.dp)
+        )
+        VoltLabel(stringResource(R.string.unlock_locked), color = MaterialTheme.colorScheme.primary, bold = true)
+    }
+}
+
+/** The word of the headline that takes the accent. */
+private const val ACCENT_LINE = 2
+private const val UNLOCK_HEADLINE_SP = 92f
+
 @Composable
 private fun DeviceAuthStep(state: UnlockState, onUnlock: () -> Unit) {
     LockPage(
         content = {
-            Spacer(Modifier.height(24.dp))
-            LockArt()
-            Spacer(Modifier.height(8.dp))
-            LockHeading(
-                stringResource(R.string.unlock_locked),
-                stringResource(
-                    if (state.deviceAuthFailed) R.string.unlock_not_verified else R.string.unlock_locked_body
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
                 )
+                VoltLabel(
+                    stringResource(R.string.unlock_locked),
+                    color = MaterialTheme.colorScheme.primary,
+                    bold = true
+                )
+            }
+            Spacer(Modifier.height(56.dp))
+            // Read as one heading, drawn a word to a line.
+            val headline = stringArrayResource(R.array.unlock_headline).toList()
+            val headlineSize = headlineSize(headline, UNLOCK_HEADLINE_SP)
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }) {
+                headline.forEachIndexed { index, line ->
+                    VoltHeading(
+                        line,
+                        Modifier.tightLines(),
+                        size = headlineSize,
+                        color = if (index == ACCENT_LINE) MaterialTheme.colorScheme.primary else Volt.Text
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            // A failed attempt is said under the heading.
+            val failed = state.deviceAuthFailed
+            Text(
+                stringResource(if (failed) R.string.unlock_not_verified else R.string.unlock_locked_body),
+                color = if (failed) Volt.Destructive else Volt.TextDim,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(32.dp))
-            LockStatus(protections(state))
-            Spacer(Modifier.height(24.dp))
         },
         bottom = {
-            val label = stringResource(R.string.unlock_action)
-            FilledIconButton(
-                onClick = onUnlock,
-                modifier = Modifier.size(80.dp).background(LocalAccentBrush.current, CircleShape),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = Color.Transparent,
-                    // Not worked out from a see-through container: the accent is painted behind it.
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(Icons.Outlined.Fingerprint, contentDescription = label, modifier = Modifier.size(40.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.unlock_tap),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            VoltButton(
+                stringResource(R.string.unlock_action),
+                onUnlock,
+                Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.Fingerprint,
+                big = true
+            )
+            Spacer(Modifier.height(14.dp))
+            VoltLabel(
+                stringResource(R.string.unlock_auto_lock, stringResource(state.autoLockDelay.label())),
+                Modifier.fillMaxWidth(),
+                align = TextAlign.Center
             )
             Spacer(Modifier.height(12.dp))
         }
     )
 }
-
-@Composable
-private fun protections(state: UnlockState) = listOf(
-    LockPoint(
-        Icons.Outlined.Shield,
-        stringResource(R.string.lock_private_title),
-        stringResource(R.string.lock_private_value)
-    ),
-    LockPoint(
-        Icons.Outlined.Timer,
-        stringResource(R.string.lock_auto_title),
-        stringResource(
-            when (state.autoLockDelay) {
-                AutoLockDelay.IMMEDIATELY -> R.string.lock_value_instant
-                AutoLockDelay.SECONDS_30 -> R.string.lock_delay_30s
-                AutoLockDelay.MINUTE_1 -> R.string.lock_delay_1m
-                AutoLockDelay.MINUTES_5 -> R.string.lock_delay_5m
-                AutoLockDelay.NEVER -> R.string.lock_value_off
-            }
-        )
-    ),
-    LockPoint(
-        Icons.Outlined.NoPhotography,
-        stringResource(R.string.lock_screenshots_title),
-        stringResource(if (state.allowScreenshots) R.string.lock_value_allowed else R.string.lock_value_blocked)
-    ),
-    LockPoint(
-        Icons.Outlined.Compress,
-        stringResource(R.string.lock_space_title),
-        stringResource(R.string.lock_space_value)
-    )
-)
 
 @Composable
 private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
@@ -214,24 +226,27 @@ private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
     }
     LockPage(
         content = {
-            Spacer(Modifier.height(16.dp))
-            Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(72.dp))
-            Spacer(Modifier.height(16.dp))
-            LockHeading(stringResource(R.string.unlock_enter_pin), stringResource(R.string.unlock_pin_body))
+            LockedLabel()
+            Spacer(Modifier.height(40.dp))
+            LockHeading(
+                stringResource(R.string.unlock_enter_pin),
+                stringResource(R.string.unlock_pin_body),
+                problem = message
+            )
             if (!state.deviceSecure) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.unlock_no_screen_lock),
                     style = MaterialTheme.typography.bodySmall,
                     color = WarningAmber,
-                    textAlign = TextAlign.Center
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             Spacer(Modifier.height(20.dp))
-            PinCard(
+            PinBars(
                 length = state.entered.length,
                 isError = state.wrongAttempts > 0 && state.entered.isEmpty(),
-                message = message
+                modifier = Modifier.align(Alignment.Start)
             )
             Spacer(Modifier.height(16.dp))
         },

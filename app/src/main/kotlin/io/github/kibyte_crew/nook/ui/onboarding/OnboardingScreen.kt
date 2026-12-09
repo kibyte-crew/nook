@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,9 +35,11 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
@@ -51,25 +54,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
-import io.github.kibyte_crew.nook.ui.designsystem.backdrop
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.panel
 import io.github.kibyte_crew.nook.ui.lock.deviceHasScreenLock
 import io.github.kibyte_crew.nook.ui.lock.rememberDeviceAuth
-import io.github.kibyte_crew.nook.ui.settings.ThemePicker
 import kotlinx.coroutines.launch
 
 private const val PAGES = 4
@@ -86,7 +91,10 @@ fun OnboardingScreen(onSetPin: () -> Unit, onRestore: () -> Unit, viewModel: Onb
     }
     BackHandler(enabled = pager.currentPage > 0) { show(pager.currentPage - 1) }
 
-    Column(Modifier.fillMaxSize().backdrop().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.fillMaxSize().background(Volt.Background).safeDrawingPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             when (page) {
                 0 -> WelcomePage(restored, onRestore)
@@ -97,12 +105,11 @@ fun OnboardingScreen(onSetPin: () -> Unit, onRestore: () -> Unit, viewModel: Onb
         }
         Dots(pager.currentPage)
         val last = pager.currentPage == PAGES - 1
-        Button(
-            onClick = { if (last) viewModel.finish() else show(pager.currentPage + 1) },
-            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().height(52.dp)
-        ) {
-            Text(stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next))
-        }
+        VoltButton(
+            stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next),
+            { if (last) viewModel.finish() else show(pager.currentPage + 1) },
+            Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth()
+        )
         // Skipping keeps every default, including no lock.
         TextButton(onClick = viewModel::finish, enabled = !last) {
             Text(if (last) "" else stringResource(R.string.onboarding_skip))
@@ -111,9 +118,11 @@ fun OnboardingScreen(onSetPin: () -> Unit, onRestore: () -> Unit, viewModel: Onb
 }
 
 @Composable
-private fun Page(content: @Composable ColumnScope.() -> Unit) {
+private fun Page(scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().then(
+            if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier
+        ).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         content = content
@@ -122,7 +131,7 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Heading(title: Int, body: Int) {
-    Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+    VoltHeading(stringResource(title), size = 40.sp)
     Text(
         stringResource(body),
         style = MaterialTheme.typography.bodyLarge,
@@ -132,9 +141,9 @@ private fun Heading(title: Int, body: Int) {
 }
 
 @Composable
-private fun WelcomePage(restored: Boolean, onRestore: () -> Unit) = Page {
-    Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(144.dp))
-    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium)
+private fun WelcomePage(restored: Boolean, onRestore: () -> Unit) = Page(scrolls = false) {
+    Collage(Modifier.weight(1f, fill = false))
+    VoltHeading(stringResource(R.string.app_name), size = 72.sp)
     Heading(R.string.welcome_subhead, R.string.welcome_tagline)
     if (restored) {
         InfoCard(Icons.Outlined.CloudDone, R.string.restore_done_title, R.string.restore_done_welcome) {
@@ -168,7 +177,6 @@ private fun FeaturesPage() = Page {
 private fun PreferencesPage(viewModel: OnboardingViewModel) = Page {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     Heading(R.string.onboarding_preferences_title, R.string.onboarding_preferences_body)
-    ThemePicker(preferences.theme, viewModel::setTheme)
     Text(stringResource(R.string.settings_default_quality), style = MaterialTheme.typography.titleMedium)
     QualityPicker(preferences.defaultQuality, viewModel::setQuality, Modifier.widthIn(max = 480.dp))
 }
@@ -220,7 +228,7 @@ internal fun InfoCard(
         Modifier
             .widthIn(max = 480.dp)
             .fillMaxWidth()
-            .panel(RoundedCornerShape(24.dp), colors.surfaceContainer)
+            .panel(RoundedCornerShape(24.dp), Volt.Surface)
             .then(modifier)
             .heightIn(min = 80.dp)
             .padding(16.dp),
@@ -228,7 +236,7 @@ internal fun InfoCard(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerHighest),
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Volt.Background),
             Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = colors.primary)
@@ -246,13 +254,50 @@ private fun Dots(current: Int) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(PAGES) { page ->
-            val width by animateDpAsState(if (page == current) 22.dp else 8.dp, tween(MOTION_MS), label = "dot")
+            val width by animateDpAsState(if (page == current) 28.dp else 12.dp, tween(MOTION_MS), label = "dot")
             val fill by animateColorAsState(
-                if (page == current) colors.primary else colors.outlineVariant,
+                if (page == current) colors.primary else Volt.Outline,
                 tween(MOTION_MS),
                 label = "dotColor"
             )
-            Box(Modifier.width(width).height(8.dp).clip(CircleShape).background(fill))
+            Box(Modifier.width(width).height(6.dp).clip(CircleShape).background(fill))
         }
+    }
+}
+
+/**
+ * A few tiles cut like the library's day layouts, flat accent and surface colours with an icon each.
+ * No photographs: none with a licence that allows bundling could be verified, and a user's own
+ * pictures must never show here.
+ */
+@Composable
+private fun Collage(modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val gap = 4.dp
+    // Gives way to the rest of the page on a short screen, so the page never needs to scroll.
+    Column(
+        modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 96.dp, max = 300.dp).clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        CollageTile(Icons.Outlined.Image, accent, Color.Black, Modifier.fillMaxWidth().weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            CollageTile(Icons.Outlined.Videocam, Volt.Surface, accent, Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) {
+                CollageTile(Icons.Outlined.PhotoAlbum, Volt.Surface, Volt.Text, Modifier.fillMaxWidth().weight(1f))
+                CollageTile(
+                    Icons.Outlined.Shield,
+                    accent.copy(alpha = 0.55f),
+                    Color.Black,
+                    Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollageTile(icon: ImageVector, fill: Color, content: Color, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(fill), Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(32.dp))
     }
 }

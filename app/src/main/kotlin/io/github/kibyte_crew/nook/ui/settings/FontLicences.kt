@@ -27,11 +27,8 @@ import io.github.kibyte_crew.nook.ui.designsystem.SheetRow
 
 /** A bundled font and the file in assets holding its licence, which has to ship with it. */
 private enum class FontLicence(val family: String, val file: String) {
-    DM_SANS("DM Sans", "dm_sans"),
-    FIGTREE("Figtree", "figtree"),
-    MANROPE("Manrope", "manrope"),
-    NUNITO("Nunito", "nunito"),
-    PLUS_JAKARTA("Plus Jakarta Sans", "plus_jakarta_sans")
+    BARLOW_CONDENSED("Barlow Condensed", "barlow_condensed"),
+    JETBRAINS_MONO("JetBrains Mono", "jetbrains_mono")
 }
 
 /** The fonts, and then the licence of the one tapped. */

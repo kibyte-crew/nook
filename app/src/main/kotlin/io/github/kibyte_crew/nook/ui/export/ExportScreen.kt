@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Splitscreen
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
@@ -60,6 +59,8 @@ import io.github.kibyte_crew.nook.data.export.ExportState
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
 import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.settings.ChoiceSheet
 import io.github.kibyte_crew.nook.ui.settings.Group
 import io.github.kibyte_crew.nook.ui.settings.SettingRow
@@ -110,7 +111,7 @@ fun ExportScreen(onBack: () -> Unit, viewModel: ExportViewModel = hiltViewModel(
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Group(R.string.export_what) {
+                    Group(R.string.export_what, step = 1) {
                         SettingRow(
                             Icons.Outlined.PhotoLibrary,
                             stringResource(R.string.export_everything),
@@ -137,14 +138,19 @@ fun ExportScreen(onBack: () -> Unit, viewModel: ExportViewModel = hiltViewModel(
                             }
                         }
                     }
-                    Group(R.string.export_options) {
+                    Group(R.string.export_where, step = 2) {
+                        SettingRow(
+                            Icons.Outlined.Inventory2,
+                            stringResource(R.string.export_folder),
+                            form.folder?.let(::folderName) ?: stringResource(R.string.export_folder_none)
+                        ) { picker.launch(null) }
                         SettingRow(
                             Icons.Outlined.Splitscreen,
                             stringResource(R.string.export_split),
                             stringResource(R.string.export_split_value, form.splitGb)
                         ) { choosingSplit = true }
                     }
-                    Group(R.string.export_password_group) {
+                    Group(R.string.export_password_group, step = 3) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             PasswordField(form.password, stringResource(R.string.export_password)) { text ->
                                 viewModel.edit { it.copy(password = text) }
@@ -171,18 +177,12 @@ fun ExportScreen(onBack: () -> Unit, viewModel: ExportViewModel = hiltViewModel(
                             )
                         }
                     }
-                    Group(R.string.export_where) {
-                        SettingRow(
-                            Icons.Outlined.Inventory2,
-                            stringResource(R.string.export_folder),
-                            form.folder?.let(::folderName) ?: stringResource(R.string.export_folder_none)
-                        ) { picker.launch(null) }
-                    }
-                    Button(
-                        onClick = viewModel::start,
-                        enabled = form.ready,
-                        modifier = Modifier.padding(vertical = 24.dp).fillMaxWidth().height(52.dp)
-                    ) { Text(stringResource(R.string.export_start)) }
+                    VoltButton(
+                        stringResource(R.string.export_start),
+                        viewModel::start,
+                        Modifier.padding(vertical = 24.dp).fillMaxWidth(),
+                        enabled = form.ready
+                    )
                 }
                 is ExportState.Running -> Progress(
                     now,
@@ -247,7 +247,7 @@ private fun Progress(state: ExportState.Running, onCancel: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(stringResource(R.string.export_working), style = MaterialTheme.typography.titleLarge)
+        VoltHeading(stringResource(R.string.export_working), size = 32.sp)
         if (state.total > 0) {
             LinearProgressIndicator(
                 progress = { state.done.toFloat() / state.total },
@@ -266,7 +266,7 @@ private fun Progress(state: ExportState.Running, onCancel: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+        VoltButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth(), destructive = true)
     }
 }
 
@@ -290,11 +290,9 @@ private fun Result(success: Boolean, title: String, body: String, onDone: () -> 
                 if (success) SuccessGreen else MaterialTheme.colorScheme.error
             )
         }
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        VoltHeading(title, size = 32.sp)
         Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(stringResource(R.string.restore_continue))
-        }
+        VoltButton(stringResource(R.string.restore_continue), onDone, Modifier.fillMaxWidth())
     }
 }
 

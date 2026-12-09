@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -62,17 +63,12 @@ import io.github.kibyte_crew.nook.ui.backup.GoogleServices
 import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
 import io.github.kibyte_crew.nook.ui.backup.WithBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
-import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.LocalSharedTransitionScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
-import io.github.kibyte_crew.nook.ui.designsystem.art
-import io.github.kibyte_crew.nook.ui.designsystem.backdrop
-import io.github.kibyte_crew.nook.ui.designsystem.glassSource
-import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
 import io.github.kibyte_crew.nook.ui.export.ExportScreen
 import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
 import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
@@ -100,13 +96,12 @@ import kotlin.reflect.KClass
 @Composable
 fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
     val vaultState = rememberSaveableStateHolder()
     val context = LocalContext.current
     val googleServices = remember { GoogleServices.isAvailable(context) }
-    CompositionLocalProvider(LocalAppLogo provides appIcon.art, LocalGoogleServices provides googleServices) {
+    CompositionLocalProvider(LocalGoogleServices provides googleServices) {
         Surface(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().backdrop())
+            Box(Modifier.fillMaxSize().background(Volt.Background))
             // Only entering the vault is animated. Locking must take it off the screen at once.
             AnimatedContent(
                 targetState = state,
@@ -219,9 +214,8 @@ private fun VaultNavHost(decoy: Boolean) {
     var measuredBar by remember { mutableStateOf<Dp?>(null) }
     val barHeight = measuredBar ?: (76.dp + systemBar)
 
-    val frosted = rememberGlassSource()
     Box(Modifier.fillMaxSize()) {
-        SharedTransitionLayout(Modifier.glassSource(frosted)) {
+        SharedTransitionLayout(Modifier) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 NavHost(
                     nav,
@@ -326,14 +320,9 @@ private fun VaultNavHost(decoy: Boolean) {
                     restoreState = true
                 }
             }
-            val settings = topLevels.last()
-            CompositionLocalProvider(LocalGlassSource provides frosted) {
+            run {
                 FloatingTabBar(
-                    tabs = topLevels.dropLast(1).map { t -> Tab(stringResource(t.label), isOn(t)) { open(t) } },
-                    buttonIcon = settings.icon,
-                    buttonLabel = stringResource(settings.label),
-                    buttonSelected = isOn(settings),
-                    onButtonClick = { open(settings) },
+                    tabs = topLevels.map { t -> Tab(stringResource(t.label), t.icon, isOn(t)) { open(t) } },
                     modifier = Modifier.onSizeChanged { measuredBar = with(density) { it.height.toDp() } },
                     action = when {
                         destination?.hasRoute(GalleryRoute::class) == true ->
@@ -365,7 +354,7 @@ private fun AnimatedVisibilityScope.Destination(padding: PaddingValues? = null, 
         ?: PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     CompositionLocalProvider(LocalDestinationScope provides this) {
         Surface(Modifier.fillMaxSize()) {
-            Box(Modifier.backdrop().padding(reserved).consumeWindowInsets(reserved)) { content() }
+            Box(Modifier.background(Volt.Background).padding(reserved).consumeWindowInsets(reserved)) { content() }
         }
     }
 }

@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -16,60 +15,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** The typeface. SYSTEM is the phone's; the rest ship with Nook. */
-enum class AppFont { SYSTEM, NUNITO, FIGTREE, DM_SANS, MANROPE, PLUS_JAKARTA }
-
 /** The colour of the launcher icon. [PLUM] is the original. */
-enum class AppIcon { PLUM, SUNSET, MINT, OCEAN, GRAPHITE, ROSE, BLACK, WHITE }
 
-/** The highlight colour. Each [AppTheme] offers its own set; NEBULA to MINT are gradients. */
-enum class AccentColor { WHITE, BLUE, ORANGE, GREEN, PURPLE, PINK, GRAPHITE, NEBULA, OCEAN, SUNSET, MINT, EMBER, LIME }
-
-/** The look of the app. The first of [accents] is its default. */
-enum class AppTheme(val accents: List<AccentColor>) {
-    DARK(
-        listOf(
-            AccentColor.WHITE,
-            AccentColor.BLUE,
-            AccentColor.ORANGE,
-            AccentColor.GREEN,
-            AccentColor.PURPLE,
-            AccentColor.PINK
-        )
-    ),
-    LIGHT(
-        listOf(
-            AccentColor.GRAPHITE,
-            AccentColor.BLUE,
-            AccentColor.ORANGE,
-            AccentColor.GREEN,
-            AccentColor.PURPLE,
-            AccentColor.PINK
-        )
-    ),
-    AURORA(
-        listOf(
-            AccentColor.NEBULA,
-            AccentColor.OCEAN,
-            AccentColor.SUNSET,
-            AccentColor.MINT,
-            AccentColor.EMBER,
-            AccentColor.LIME
-        )
-    ),
-
-    /** WHITE is dark glass and GRAPHITE light glass; [NookSettings.glassTint] adjusts any of them. */
-    GLASS(
-        listOf(
-            AccentColor.WHITE,
-            AccentColor.GRAPHITE,
-            AccentColor.BLUE,
-            AccentColor.ORANGE,
-            AccentColor.NEBULA,
-            AccentColor.SUNSET
-        )
-    )
-}
+/** The highlight colour. LIME is the default. */
+enum class AccentColor { LIME, CYAN, ORANGE, PINK, VIOLET, WHITE }
 
 /** How newly added photos are stored. */
 enum class MediaQuality {
@@ -126,7 +75,6 @@ data class NookSettings(
     val backupOverMobileData: Boolean = false,
     val backupFrequency: BackupFrequency = BackupFrequency.DAILY,
     /** Whose Drive the "backed up" marks refer to; kept after disconnecting. */
-    val appIcon: AppIcon = AppIcon.PLUM,
     val backedUpAccount: String? = null,
     /** This install has held the claim on the connected Drive's backup. */
     val ownsBackup: Boolean = false,
@@ -154,17 +102,11 @@ data class NookSettings(
     val onboarded: Boolean = false,
     /** Ask for the fingerprint or screen lock to open Nook. The PIN is separate. */
     val deviceAuthLock: Boolean = false,
-    val theme: AppTheme = AppTheme.DARK,
-    /** The accent chosen for [theme]. */
-    val accent: AccentColor = AccentColor.WHITE,
-    /** For the glass theme: 0 is clear glass, 1 is fully tinted. */
-    val glassTint: Float = DEFAULT_GLASS_TINT,
-    val font: AppFont = AppFont.SYSTEM
+    val accent: AccentColor = AccentColor.LIME
 ) {
     companion object {
         const val DEFAULT_REMOTE_CACHE_BYTES = 2_000_000_000L
-        const val DEFAULT_GRID_COLUMNS = 4
-        const val DEFAULT_GLASS_TINT = 0.4f
+        const val DEFAULT_GRID_COLUMNS = 3
         const val DEFAULT_COMPRESS_MIN_BATTERY = 15
         val COMPRESS_MIN_BATTERY_CHOICES = listOf(0, 15, 30, 50)
         val GRID_COLUMN_RANGE = 3..8
@@ -213,8 +155,6 @@ interface SettingsRepository {
 
     suspend fun setRemoteCacheMaxBytes(value: Long)
 
-    suspend fun setAppIcon(value: AppIcon)
-
     suspend fun setBackedUpAccount(email: String)
 
     suspend fun setOwnsBackup(value: Boolean)
@@ -249,14 +189,7 @@ interface SettingsRepository {
      */
     suspend fun adoptExistingInstall(): Boolean
 
-    /** Remembered for the current theme only. */
     suspend fun setAccent(value: AccentColor)
-
-    suspend fun setTheme(value: AppTheme)
-
-    suspend fun setGlassTint(value: Float)
-
-    suspend fun setFont(value: AppFont)
 
     suspend fun clear()
 }
@@ -283,7 +216,6 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val BACKUP_ENABLED = booleanPreferencesKey("backup_enabled")
         val BACKUP_MOBILE = booleanPreferencesKey("backup_mobile_data")
         val BACKUP_FREQUENCY = stringPreferencesKey("backup_frequency")
-        val APP_ICON = stringPreferencesKey("app_icon")
         val OWNS_BACKUP = booleanPreferencesKey("owns_backup")
         val PHONE_REPLACED = booleanPreferencesKey("phone_replaced")
         val BACKED_UP_ACCOUNT = stringPreferencesKey("backed_up_account")
@@ -297,13 +229,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val DEBUG_SKIP_PIN = booleanPreferencesKey("debug_skip_pin")
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val DEVICE_AUTH_LOCK = booleanPreferencesKey("device_auth_lock")
-        val THEME = stringPreferencesKey("theme")
-        val ACCENT = stringPreferencesKey("accent")
-        val ACCENT_LIGHT = stringPreferencesKey("accent_light")
-        val ACCENT_AURORA = stringPreferencesKey("accent_aurora")
-        val ACCENT_GLASS = stringPreferencesKey("accent_glass")
-        val GLASS_TINT = floatPreferencesKey("glass_tint")
-        val FONT = stringPreferencesKey("font")
+        val ACCENT = stringPreferencesKey("volt_accent")
         val GALLERY_SORT = stringPreferencesKey("gallery_sort")
         val AUTO_LOCK = booleanPreferencesKey("auto_lock")
     }
@@ -328,7 +254,6 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             backupFrequency = BackupFrequency.entries.firstOrNull { it.name == p[Keys.BACKUP_FREQUENCY] }
                 ?: BackupFrequency.DAILY,
             backedUpAccount = p[Keys.BACKED_UP_ACCOUNT],
-            appIcon = AppIcon.entries.firstOrNull { it.name == p[Keys.APP_ICON] } ?: AppIcon.PLUM,
             ownsBackup = p[Keys.OWNS_BACKUP] ?: false,
             phoneReplaced = p[Keys.PHONE_REPLACED] ?: false,
             backupProblem = DriveCheck.entries.firstOrNull { it.name == p[Keys.BACKUP_PROBLEM] },
@@ -348,12 +273,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
                 .coerceIn(NookSettings.GRID_COLUMN_RANGE),
             onboarded = p[Keys.ONBOARDED] ?: false,
             deviceAuthLock = p[Keys.DEVICE_AUTH_LOCK] ?: false,
-            theme = theme(p),
-            accent = theme(p).let { theme ->
-                theme.accents.firstOrNull { it.name == p[accentKey(theme)] } ?: theme.accents.first()
-            },
-            glassTint = p[Keys.GLASS_TINT] ?: NookSettings.DEFAULT_GLASS_TINT,
-            font = AppFont.entries.firstOrNull { it.name == p[Keys.FONT] } ?: AppFont.SYSTEM
+            accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.LIME
         )
     }.distinctUntilChanged()
 
@@ -426,8 +346,6 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
 
     override suspend fun setBackedUpAccount(email: String) = set(Keys.BACKED_UP_ACCOUNT, email)
 
-    override suspend fun setAppIcon(value: AppIcon) = set(Keys.APP_ICON, value.name)
-
     override suspend fun setOwnsBackup(value: Boolean) = set(Keys.OWNS_BACKUP, value)
 
     override suspend fun setPhoneReplaced(value: Boolean) = set(Keys.PHONE_REPLACED, value)
@@ -474,24 +392,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         return skipped
     }
 
-    override suspend fun setAccent(value: AccentColor) {
-        store.edit { it[accentKey(theme(it))] = value.name }
-    }
-
-    override suspend fun setTheme(value: AppTheme) = set(Keys.THEME, value.name)
-
-    override suspend fun setGlassTint(value: Float) = set(Keys.GLASS_TINT, value.coerceIn(0f, 1f))
-
-    override suspend fun setFont(value: AppFont) = set(Keys.FONT, value.name)
-
-    private fun theme(p: Preferences) = AppTheme.entries.firstOrNull { it.name == p[Keys.THEME] } ?: AppTheme.DARK
-
-    private fun accentKey(theme: AppTheme) = when (theme) {
-        AppTheme.DARK -> Keys.ACCENT
-        AppTheme.LIGHT -> Keys.ACCENT_LIGHT
-        AppTheme.AURORA -> Keys.ACCENT_AURORA
-        AppTheme.GLASS -> Keys.ACCENT_GLASS
-    }
+    override suspend fun setAccent(value: AccentColor) = set(Keys.ACCENT, value.name)
 
     override suspend fun setDefaultSort(value: GallerySort) = set(Keys.GALLERY_SORT, value.name)
 

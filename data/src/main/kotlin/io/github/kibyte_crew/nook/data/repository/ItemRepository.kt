@@ -1,9 +1,5 @@
 package io.github.kibyte_crew.nook.data.repository
 
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.PagingData
-import androidx.paging.map
 import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.database.GridItemRow
 import io.github.kibyte_crew.nook.data.database.ItemDao
@@ -32,14 +28,6 @@ data class Savings(val count: Int = 0, val beforeBytes: Long = 0, val afterBytes
     val percent: Int get() = if (beforeBytes == 0L) 0 else (savedBytes * 100 / beforeBytes).toInt()
 }
 
-internal val GRID_PAGING = PagingConfig(pageSize = 120, prefetchDistance = 120, enablePlaceholders = true)
-
-/**
- * For the gallery: date headings can't be counted into placeholders, which made positions jump.
- * Everything after the first page loads in the background, so the scroll pill spans the library.
- */
-private val GROUPED_PAGING = PagingConfig(pageSize = 300, prefetchDistance = 100_000, enablePlaceholders = false)
-
 internal fun GridItemRow.toModel() = GridItem(
     id = ItemId(id),
     kind = kind,
@@ -63,11 +51,9 @@ class ItemRepository @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun <T> inSpace(query: (Boolean) -> Flow<T>): Flow<T> = space.decoy.flatMapLatest(query)
 
-    fun pagedActive(view: GalleryView = GalleryView()): Flow<PagingData<GridItem>> = inSpace { decoy ->
-        Pager(GROUPED_PAGING) {
-            itemDao.pagedActive(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
-        }.flow
-    }.map { data -> data.map { it.toModel() } }
+    fun observeActive(view: GalleryView = GalleryView()): Flow<List<GridItem>> = inSpace { decoy ->
+        itemDao.observeActive(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
+    }.map { rows -> rows.map { it.toModel() } }
 
     fun observeActiveIds(view: GalleryView = GalleryView()): Flow<List<ItemId>> = inSpace { decoy ->
         itemDao.observeActiveIds(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)

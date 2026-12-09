@@ -3,13 +3,11 @@ package io.github.kibyte_crew.nook.ui.lock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,10 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
-import io.github.kibyte_crew.nook.ui.designsystem.PinCard
+import io.github.kibyte_crew.nook.ui.designsystem.PinBars
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,22 +60,24 @@ fun PinScreen(onDone: () -> Unit, viewModel: PinViewModel = hiltViewModel()) {
         LockPage(
             Modifier.padding(padding),
             content = {
-                Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(72.dp))
-                Spacer(Modifier.height(16.dp))
                 AnimatedContent(
                     state.stage,
                     transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = true) },
                     label = "pinStage"
                 ) { stage ->
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        LockHeading(stringResource(stage.title(state.task)), stringResource(stage.body(state.task)))
+                    Column(Modifier.fillMaxWidth()) {
+                        LockHeading(
+                            stringResource(stage.title(state.task)),
+                            stringResource(stage.body(state.task)),
+                            problem = message(state)
+                        )
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                PinCard(
+                PinBars(
                     length = state.entered.length,
                     isError = state.problem != PinProblem.NONE,
-                    message = message(state)
+                    modifier = Modifier.align(Alignment.Start)
                 )
                 Spacer(Modifier.height(16.dp))
             },

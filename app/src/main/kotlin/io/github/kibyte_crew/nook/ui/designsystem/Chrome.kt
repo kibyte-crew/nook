@@ -2,6 +2,7 @@ package io.github.kibyte_crew.nook.ui.designsystem
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,18 +19,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -37,8 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,18 +57,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.kibyte_crew.nook.R
-import io.github.kibyte_crew.nook.data.datastore.AppTheme
+import io.github.kibyte_crew.nook.data.model.ItemId
+import java.io.File
 
 private const val HEADER_SCALE = 1.2f
-private val TITLE_AREA_HEIGHT = 168.dp * HEADER_SCALE
+private const val TITLE_SP = 36f
 private val BUTTON_ROW_HEIGHT = 64.dp
 
 /**
@@ -86,43 +89,34 @@ fun LargeTitleBar(
     painted: Boolean = true
 ) {
     Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Box(
+        Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (painted) Modifier.backdrop() else Modifier)
-                .height(TITLE_AREA_HEIGHT)
+                .then(if (painted) Modifier.background(Volt.Background) else Modifier)
         ) {
-            AnimatedContent(
-                title,
-                // Equal room on both sides keeps it truly centred and clear of the buttons.
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp),
-                transitionSpec = { fadeIn(tween(MOTION_MS)) togetherWith fadeOut(tween(MOTION_MS)) },
-                contentAlignment = Alignment.Center,
-                label = "title"
-            ) { shown ->
-                Text(
-                    shown,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.headlineMedium.let {
-                        it.copy(fontSize = it.fontSize * HEADER_SCALE, lineHeight = it.lineHeight * HEADER_SCALE)
-                    },
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
+            // The title on the left, with the buttons on its row.
             Row(
-                Modifier.fillMaxWidth().height(BUTTON_ROW_HEIGHT).padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = BUTTON_ROW_HEIGHT).padding(start = 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 navigationIcon()
-                Spacer(Modifier.weight(1f))
+                AnimatedContent(
+                    title,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp).rise(),
+                    transitionSpec = { fadeIn(tween(MOTION_MS)) togetherWith fadeOut(tween(MOTION_MS)) },
+                    label = "title"
+                ) { shown ->
+                    VoltHeading(
+                        shown,
+                        Modifier.semantics { heading() },
+                        size = (TITLE_SP * HEADER_SCALE).sp,
+                        maxLines = 1
+                    )
+                }
                 actions()
             }
-            // In the room under the centred title, so the header is no taller for having them.
             if (controls != null) {
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)) { controls() }
+                Box(Modifier.fillMaxWidth(), Alignment.Center) { controls() }
             }
         }
     }
@@ -131,23 +125,13 @@ fun LargeTitleBar(
 /** Keeps content that scrolls from running under the clock and icons. */
 @Composable
 fun StatusStrip() {
-    Spacer(Modifier.fillMaxWidth().backdrop().windowInsetsTopHeight(WindowInsets.statusBars))
+    Spacer(Modifier.fillMaxWidth().background(Volt.Background).windowInsetsTopHeight(WindowInsets.statusBars))
 }
 
-/** Set for controls shown over photos, which need a body and a shadow of their own. */
-val LocalFloatingControls = compositionLocalOf { false }
-
-/** The look of anything that floats over photos: glass under the glass theme, otherwise solid. */
+/** The look of anything that floats over photos: a solid raised surface. */
 @Composable
 fun Modifier.floating(shape: Shape): Modifier = lift().then(
-    if (LocalAppTheme.current == AppTheme.GLASS) {
-        Modifier.glass(shape)
-    } else {
-        Modifier
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-    }
+    Modifier.clip(shape).background(Volt.Surface)
 )
 
 /**
@@ -175,27 +159,40 @@ fun HidingTitleBar(
             else -> -height.toFloat()
         }
     }
-    val gone by remember(grid) { derivedStateOf { height > 0 && offset() <= -height } }
+    // Any of the header is off screen. Pinned from there, so it joins the returning header rather than flickering.
+    val scrolledAway by remember(grid) { derivedStateOf { height > 0 && offset() < 0f } }
     // Kept while the buttons animate away.
     var lastSelection by remember { mutableStateOf(selection) }
     if (selection != null) lastSelection = selection
+    // The controls are drawn once, below. Here is only the room they take, so they can scroll away with
+    // the header and come back pinned to the top without a second copy.
+    var controlsHeight by remember { mutableIntStateOf(0) }
+    val controlsDp = with(LocalDensity.current) { controlsHeight.toDp() }
+    val pinned = scrolledAway && grid?.lastScrolledBackward == true
+    val topGap = with(LocalDensity.current) { PINNED_GAP.toPx() }
+    val pin by animateFloatAsState(
+        if (pinned) topGap else -controlsHeight.toFloat(),
+        tween(MOTION_MS),
+        label = "pin"
+    )
     Column {
         StatusStrip()
         Box(Modifier.clipToBounds()) {
             Box(Modifier.onSizeChanged { height = it.height }.graphicsLayer { translationY = offset() }) {
-                LargeTitleBar(title, navigationIcon, actions, controls)
+                LargeTitleBar(title, navigationIcon, actions, controls?.let { { Spacer(Modifier.height(controlsDp)) } })
             }
             if (controls != null) {
-                androidx.compose.animation.AnimatedVisibility(
-                    gone && grid?.lastScrolledBackward == true,
-                    Modifier.align(Alignment.TopCenter),
-                    enter = slideInVertically(tween(MOTION_MS)) { -it } + fadeIn(tween(MOTION_MS)),
-                    exit = slideOutVertically(tween(MOTION_MS)) { -it } + fadeOut(tween(MOTION_MS))
-                ) {
-                    Box(Modifier.padding(vertical = 8.dp)) {
-                        CompositionLocalProvider(LocalFloatingControls provides true, content = controls)
-                    }
-                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { controlsHeight = it.height }
+                        .graphicsLayer {
+                            // Where it sits in the header, unless the pin holds it lower down the screen.
+                            translationY = maxOf(height - controlsHeight + offset(), pin)
+                        }
+                        .padding(bottom = PINNED_GAP),
+                    Alignment.Center
+                ) { controls() }
             }
             androidx.compose.animation.AnimatedVisibility(
                 selection != null,
@@ -203,11 +200,14 @@ fun HidingTitleBar(
                 enter = fadeIn(tween(MOTION_MS)) + slideInVertically(tween(MOTION_MS)) { -it / 2 },
                 exit = fadeOut(tween(MOTION_MS)) + slideOutVertically(tween(MOTION_MS)) { -it / 2 }
             ) {
-                lastSelection?.let { SelectionRow(it, title.takeIf { gone }) }
+                lastSelection?.let { SelectionRow(it) }
             }
         }
     }
 }
+
+/** The gap between the pinned controls and the top, and below them in the header. */
+private val PINNED_GAP = 8.dp
 
 /** What can be done with the choice as a whole. */
 class SelectionTools(
@@ -217,12 +217,12 @@ class SelectionTools(
     val onClear: () -> Unit
 )
 
-/** Close, how many (once the big title has scrolled off) and select all, floating over the photos. */
+/** Back and select all, floating over the photos. */
 @Composable
-private fun SelectionRow(tools: SelectionTools, count: String?) {
-    val colors = MaterialTheme.colorScheme
+private fun SelectionRow(tools: SelectionTools) {
     Row(
-        Modifier.fillMaxWidth().height(BUTTON_ROW_HEIGHT).padding(horizontal = 12.dp),
+        // Opaque, so the title of the header underneath does not show through.
+        Modifier.fillMaxWidth().background(Volt.Background).height(BUTTON_ROW_HEIGHT).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -230,18 +230,10 @@ private fun SelectionRow(tools: SelectionTools, count: String?) {
             Modifier.size(44.dp).floating(CircleShape).clickable(role = Role.Button, onClick = tools.onClose),
             Alignment.Center
         ) {
-            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_cancel))
-        }
-        if (count != null) {
-            Text(
-                count,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                modifier = Modifier.floating(CircleShape).padding(horizontal = 18.dp, vertical = 12.dp)
-            )
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_cancel))
         }
         Spacer(Modifier.weight(1f))
-        val fill = LocalAccentBrush.current
+        val fill = accentBrush()
         Row(
             Modifier
                 .height(44.dp)
@@ -254,13 +246,9 @@ private fun SelectionRow(tools: SelectionTools, count: String?) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val content = if (tools.allSelected) colors.onPrimary else colors.onSurface
+            val content = if (tools.allSelected) Color.Black else Volt.Text
             Icon(Icons.Rounded.DoneAll, contentDescription = null, Modifier.size(20.dp), tint = content)
-            Text(
-                stringResource(R.string.action_select_all),
-                style = MaterialTheme.typography.labelLarge,
-                color = content
-            )
+            VoltLabel(stringResource(R.string.action_select_all), color = content, size = 12.sp)
         }
     }
 }
@@ -274,50 +262,91 @@ data class BarAction(
 )
 
 /**
- * The actions for what is chosen, in a capsule floating over the photos. A single action is one
- * wide button.
+ * The actions for what is chosen, in a panel at the foot of the screen. A single action is one wide
+ * button.
  */
 @Composable
 fun ActionBar(actions: List<BarAction>, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     Box(
-        modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         Alignment.Center
     ) {
         val single = actions.singleOrNull()
         if (single != null) {
-            Button(
-                onClick = single.onClick,
+            VoltButton(
+                single.label,
+                single.onClick,
+                Modifier.widthIn(max = BAR_WIDTH).fillMaxWidth(),
+                icon = single.icon,
                 enabled = single.enabled,
-                // Solid behind the faded disabled colour, so photos don't show through it.
-                modifier = Modifier.widthIn(max = BAR_WIDTH).fillMaxWidth().floating(CircleShape).height(56.dp)
-            ) {
-                Icon(single.icon, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text(single.label, style = MaterialTheme.typography.titleMedium)
-            }
+                destructive = single.destructive
+            )
             return@Box
         }
-        Row(Modifier.widthIn(max = BAR_WIDTH).fillMaxWidth().bar().padding(6.dp)) {
-            actions.forEach { action ->
-                val tint = if (action.destructive) colors.error else colors.onSurface
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
-                        .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(action.icon, contentDescription = null, tint = tint)
-                    Text(action.label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
+        ActionRow(
+            actions,
+            Modifier.widthIn(max = BAR_WIDTH).fillMaxWidth().trayPanel()
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(actions: List<BarAction>, modifier: Modifier) {
+    Row(modifier.padding(6.dp)) {
+        actions.forEach { action ->
+            val tint = if (action.destructive) Volt.Destructive else Volt.Text
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(ACTION_RADIUS))
+                    .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
+                    .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(action.icon, contentDescription = null, tint = tint)
+                VoltLabel(action.label, color = tint, size = 11.sp)
             }
         }
     }
 }
 
+/**
+ * What is chosen, at the foot of the screen: a row of thumbnails, how many, and the [actions]. Used by
+ * the library, albums and Trash.
+ */
+@Composable
+fun SelectionTray(
+    ids: List<ItemId>,
+    thumbnailFor: (ItemId) -> File,
+    actions: List<BarAction>,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .trayPanel()
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(ids, key = { it.value }) { id ->
+                    VaultThumbnail(id, thumbnailFor(id), Modifier.size(THUMB_SIZE))
+                }
+            }
+            VoltHeading(ids.size.toString(), size = 40.sp, color = MaterialTheme.colorScheme.primary)
+        }
+        ActionRow(actions, Modifier.fillMaxWidth())
+    }
+}
+
+private val THUMB_SIZE = 44.dp
+
+/** The corners of an action inside a tray: the tray's, less the room around it. */
+private val ACTION_RADIUS = 22.dp
 private val BAR_WIDTH = 480.dp
 private const val DISABLED_ALPHA = 0.38f

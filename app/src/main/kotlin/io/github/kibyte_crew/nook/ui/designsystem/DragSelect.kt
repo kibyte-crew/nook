@@ -28,12 +28,17 @@ import io.github.kibyte_crew.nook.data.model.ItemId
  * Long-press a cell, then drag: everything between where the press began and the finger is chosen,
  * or let go of again if the drag began on a chosen cell. Near the top and bottom the grid scrolls.
  *
- * [idAt] gives the item at a grid position, or null for headings and anything that can't be chosen.
+ * [idsAt] gives the items at a grid position: nothing for headings and anything that can't be chosen.
+ * [within] is how far down the entry the finger is, or null for the whole entry.
  */
 @Composable
-internal fun Modifier.dragSelect(state: LazyGridState, selection: SelectionState?, idAt: (Int) -> ItemId?): Modifier {
+internal fun Modifier.dragSelect(
+    state: LazyGridState,
+    selection: SelectionState?,
+    idsAt: (index: Int, within: Float?) -> List<ItemId>
+): Modifier {
     if (selection == null) return this
-    val lookUp by rememberUpdatedState(idAt)
+    val lookUp by rememberUpdatedState(idsAt)
     val view = LocalView.current
     val edge = with(LocalDensity.current) { EDGE.toPx() }
     val drag = remember(state, selection) { Drag(state, selection) }
@@ -103,39 +108,47 @@ internal fun Modifier.dragSelect(state: LazyGridState, selection: SelectionState
 private class Drag(private val state: LazyGridState, private val selection: SelectionState) {
     var pointer = Offset.Zero
     private var anchor = 0
+    private var anchorWithin = 0f
     private var last = 0
     private var base = emptySet<ItemId>()
     private var adding = true
 
-    fun start(at: Offset, idAt: (Int) -> ItemId?): Boolean {
+    fun start(at: Offset, idsAt: (Int, Float?) -> List<ItemId>): Boolean {
         pointer = at
-        val index = indexUnder() ?: return false
-        val id = idAt(index) ?: return false
+        val (index, within) = entryUnder() ?: return false
+        val ids = idsAt(index, within)
+        if (ids.isEmpty()) return false
         anchor = index
+        anchorWithin = within
         last = index
         base = selection.ids
-        adding = id !in base
-        selection.drag(base, listOf(id), adding)
+        adding = ids.first() !in base
+        selection.drag(base, ids, adding)
         return true
     }
 
-    fun reach(idAt: (Int) -> ItemId?) {
-        val index = indexUnder() ?: return
+    fun reach(idsAt: (Int, Float?) -> List<ItemId>) {
+        val index = entryUnder()?.first ?: return
         if (index == last) return
         last = index
-        selection.drag(base, (minOf(anchor, index)..maxOf(anchor, index)).mapNotNull(idAt), adding)
+        val range = minOf(anchor, index)..maxOf(anchor, index)
+        // A press stays on the one tile it began on; anything wider takes whole entries.
+        val ids = range.flatMap { idsAt(it, if (range.first == range.last) anchorWithin else null) }
+        selection.drag(base, ids, adding)
     }
 
-    private fun indexUnder(): Int? {
+    /** The grid position under the finger, and how far down that entry the finger is. */
+    private fun entryUnder(): Pair<Int, Float>? {
         val info = state.layoutInfo
         // Item offsets start after the top padding; the pointer starts at the very top.
         val y = pointer.y + info.viewportStartOffset
-        return info.visibleItemsInfo.firstOrNull {
+        val hit = info.visibleItemsInfo.firstOrNull {
             pointer.x >= it.offset.x &&
                 pointer.x < it.offset.x + it.size.width &&
                 y >= it.offset.y &&
                 y < it.offset.y + it.size.height
-        }?.index
+        } ?: return null
+        return hit.index to ((y - hit.offset.y) / hit.size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
     }
 }
 

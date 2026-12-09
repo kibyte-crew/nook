@@ -7,9 +7,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.datastore.AccentColor
-import io.github.kibyte_crew.nook.data.datastore.AppFont
-import io.github.kibyte_crew.nook.data.datastore.AppIcon
-import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
@@ -31,7 +28,6 @@ import io.github.kibyte_crew.nook.data.sync.Freeable
 import io.github.kibyte_crew.nook.data.sync.Freed
 import io.github.kibyte_crew.nook.data.update.UpdateChecker
 import io.github.kibyte_crew.nook.data.update.UpdateResult
-import io.github.kibyte_crew.nook.ui.designsystem.look
 import io.github.kibyte_crew.nook.update.UpdateWorker
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,13 +125,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    val appIcon = settings.settings.map { it.appIcon }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppIcon.PLUM)
-
-    fun setAppIcon(value: AppIcon) {
-        viewModelScope.launch { settings.setAppIcon(value) }
-    }
-
     val backupAccount = settings.settings.map { it.backupAccount }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -159,20 +148,8 @@ class SettingsViewModel @Inject constructor(
 
     fun onDeviceAuthAnswered() = appLock.endExternalFlow()
 
-    val look = settings.settings.map { it.look }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NookSettings().look)
-
-    fun setTheme(value: AppTheme) {
-        viewModelScope.launch { settings.setTheme(value) }
-    }
-
-    fun setFont(value: AppFont) {
-        viewModelScope.launch { settings.setFont(value) }
-    }
-
-    fun setGlassTint(value: Float) {
-        viewModelScope.launch { settings.setGlassTint(value) }
-    }
+    val accent = settings.settings.map { it.accent }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccentColor.LIME)
 
     val defaultQuality = settings.settings.map { it.defaultQuality }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaQuality.COMPRESSED)

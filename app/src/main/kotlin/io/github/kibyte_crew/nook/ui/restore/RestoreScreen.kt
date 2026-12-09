@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,12 +46,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
-import io.github.kibyte_crew.nook.ui.designsystem.backdrop
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.lock.findFragmentActivity
 import io.github.kibyte_crew.nook.ui.onboarding.InfoCard
 
@@ -79,14 +81,16 @@ fun RestoreScreen(onBack: () -> Unit, viewModel: RestoreViewModel = hiltViewMode
     }
 
     Column(
-        Modifier.fillMaxSize().backdrop().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(
+            Volt.Background
+        ).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
     ) {
         val colors = MaterialTheme.colorScheme
         val done = step is RestoreStep.Done
         Box(
-            Modifier.size(88.dp).clip(RoundedCornerShape(30.dp)).background(colors.surfaceContainerHighest),
+            Modifier.size(88.dp).clip(RoundedCornerShape(30.dp)).background(Volt.Surface),
             Alignment.Center
         ) {
             if (step is RestoreStep.Looking) {
@@ -100,19 +104,13 @@ fun RestoreScreen(onBack: () -> Unit, viewModel: RestoreViewModel = hiltViewMode
                 )
             }
         }
-        Text(
-            stringResource(if (done) R.string.restore_done_title else R.string.restore_title),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center
-        )
-        val wide = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(52.dp)
+        VoltHeading(stringResource(if (done) R.string.restore_done_title else R.string.restore_title), size = 40.sp)
+        val wide = Modifier.widthIn(max = 480.dp).fillMaxWidth()
         when (val now = step) {
             is RestoreStep.Start -> {
                 Message(stringResource(R.string.restore_intro))
                 now.error?.let { Text(stringResource(it), color = colors.error, textAlign = TextAlign.Center) }
-                Button(onClick = { activity?.let(viewModel::connect) }, modifier = wide) {
-                    Text(stringResource(R.string.backup_connect))
-                }
+                VoltButton(stringResource(R.string.backup_connect), { activity?.let(viewModel::connect) }, wide)
                 TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
             }
             RestoreStep.Looking -> Message(stringResource(R.string.restore_looking))
@@ -124,9 +122,7 @@ fun RestoreScreen(onBack: () -> Unit, viewModel: RestoreViewModel = hiltViewMode
                     stringResource(R.string.restore_found_at, Format.date(at), Format.time(at))
                 )
                 InfoCard(Icons.Outlined.SwapHoriz, R.string.restore_found_title, R.string.restore_warning)
-                Button(onClick = { viewModel.restoreNow(now.email) }, modifier = wide) {
-                    Text(stringResource(R.string.restore_confirm))
-                }
+                VoltButton(stringResource(R.string.restore_confirm), { viewModel.restoreNow(now.email) }, wide)
                 TextButton(onClick = onBack) { Text(stringResource(R.string.action_cancel)) }
             }
             is RestoreStep.Restoring -> {
@@ -152,7 +148,7 @@ fun RestoreScreen(onBack: () -> Unit, viewModel: RestoreViewModel = hiltViewMode
                         stringResource(R.string.restore_missing_body)
                     )
                 }
-                Button(onClick = onBack, modifier = wide) { Text(stringResource(R.string.restore_continue)) }
+                VoltButton(stringResource(R.string.restore_continue), onBack, wide)
             }
         }
     }

@@ -2,8 +2,10 @@ package io.github.kibyte_crew.nook.ui.albums
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -27,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,27 +39,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.LoadState
-import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
-import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
+import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
-import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
 import io.github.kibyte_crew.nook.ui.designsystem.MenuPanel
 import io.github.kibyte_crew.nook.ui.designsystem.MenuRow
 import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
-import io.github.kibyte_crew.nook.ui.designsystem.glassSource
-import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.designsystem.themedMenuColors
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
@@ -76,7 +75,8 @@ fun AlbumDetailScreen(
     viewModel: AlbumDetailViewModel = hiltViewModel()
 ) {
     val album by viewModel.album.collectAsStateWithLifecycle()
-    val items = viewModel.items.collectAsLazyPagingItems()
+    val model by viewModel.items.collectAsStateWithLifecycle()
+    val count = model?.count ?: 0
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
     val shut by viewModel.shut.collectAsStateWithLifecycle()
@@ -95,22 +95,19 @@ fun AlbumDetailScreen(
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
 
-    // What the floating bars frost under the glass theme.
-    val behind = rememberGlassSource()
-
     Scaffold(
         topBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 HidingTitleBar(
                     title = if (selection.active) {
-                        pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
+                        stringResource(R.string.select_title)
                     } else {
                         album?.name.orEmpty()
                     },
-                    grid = grid.takeIf { items.itemCount > 0 },
+                    grid = grid.takeIf { count > 0 },
                     selection = if (selection.active) {
                         SelectionTools(
-                            allSelected = selection.isFull(items.itemCount),
+                            allSelected = selection.isFull(count),
                             onClose = selection::clear,
                             onSelectAll = { viewModel.selectAll(selection::selectAll) },
                             onClear = selection::clear
@@ -125,16 +122,27 @@ fun AlbumDetailScreen(
                             }
                         }
                     },
+                    // An empty album asks for items in its own message, so the header has nothing to add.
+                    controls = if (selection.active || shut || count == 0) {
+                        null
+                    } else {
+                        {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                VoltButton(
+                                    stringResource(R.string.slideshow),
+                                    onSlideshow,
+                                    icon = Icons.Outlined.Slideshow
+                                )
+                                VoltButton(
+                                    stringResource(R.string.album_add_items),
+                                    onAddItems,
+                                    icon = Icons.Outlined.AddPhotoAlternate
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         if (!selection.active && !shut) {
-                            IconButton(onClick = onAddItems) {
-                                Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.album_add_items))
-                            }
-                            if (items.itemCount > 0) {
-                                IconButton(onClick = onSlideshow) {
-                                    Icon(Icons.Outlined.Slideshow, stringResource(R.string.slideshow))
-                                }
-                            }
                             AlbumMenu(
                                 locked = album?.locked == true,
                                 canLock = viewModel.canLock,
@@ -154,9 +162,11 @@ fun AlbumDetailScreen(
             }
         },
         bottomBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 RisingBar(selection.active) {
-                    ActionBar(
+                    SelectionTray(
+                        selection.ids.toList(),
+                        viewModel::thumbnailFile,
                         listOfNotNull(
                             BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
                                 send.share(selection.ids)
@@ -185,7 +195,7 @@ fun AlbumDetailScreen(
     ) { padding ->
         val top = padding.calculateTopPadding()
         val bottom = padding.calculateBottomPadding()
-        Box(Modifier.fillMaxSize().glassSource(behind)) {
+        Box(Modifier.fillMaxSize()) {
             if (shut) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
@@ -194,7 +204,7 @@ fun AlbumDetailScreen(
                     actionLabel = stringResource(R.string.album_unlock),
                     onAction = { unlock(viewModel.id) {} }
                 )
-            } else if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+            } else if (model?.count == 0) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
                     icon = Icons.Outlined.PhotoAlbum,
@@ -204,12 +214,12 @@ fun AlbumDetailScreen(
                 )
             } else {
                 MediaGrid(
-                    items = items,
+                    model = model ?: GridModel.Empty,
                     columns = columns,
                     selection = selection.ids,
                     state = grid,
                     thumbnailFor = viewModel::thumbnailFile,
-                    onClick = { item, _ -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
+                    onClick = { item -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
                     onLongClick = { selection.toggle(it.id) },
                     dragSelect = selection,
                     onColumnsChange = viewModel::setColumns,

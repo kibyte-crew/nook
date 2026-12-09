@@ -11,17 +11,19 @@
     <string name="action_delete">Delete</string>
     <string name="action_remove">Remove</string>
     <string name="action_import">Add photos and videos</string>
-    <string name="gallery_title">Pictures</string>
+    <string name="gallery_title">Library</string>
     <string name="selection_limit">You can select up to %1$d items</string>
     <string name="action_save_to_phone">Save to phone</string>
     <string name="save_done">Saved to %1$s</string>
     <string name="save_failed">Couldn\'t save to the phone. Check the free space.</string>
+    <string name="select_title">Select</string>
+    <string name="day_selected_of">%1$d of %2$d selected</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
     <string name="action_select_all">Select all</string>
     <string name="action_add_to_album">Add to album</string>
     <string name="action_move_to_trash">Move to Trash</string>
-    <string name="nav_photos">Pictures</string>
+    <string name="nav_photos">Library</string>
     <string name="nav_albums">Albums</string>
     <string name="nav_settings">Settings</string>
     <string name="welcome_subhead">Private Photo Vault</string>
@@ -35,7 +37,14 @@
     <string name="pin_dots_description" tools:ignore="PluralsCandidate">%1$d of %2$d digits entered</string>
     <string name="unlock_prompt_title">Unlock Nook</string>
     <string name="unlock_prompt_subtitle">Use your fingerprint, face or screen lock.</string>
-    <string name="unlock_locked">Nook is locked</string>
+    <string name="unlock_locked">Locked</string>
+    <string-array name="unlock_headline">
+        <item>Your</item>
+        <item>Photos</item>
+        <item>Stay</item>
+        <item>Here.</item>
+    </string-array>
+    <string name="unlock_auto_lock">Auto-lock · %1$s</string>
     <string name="unlock_action">Unlock</string>
     <string name="unlock_locked_body">Your photos and videos are waiting.</string>
     <string name="unlock_not_verified">That didn\'t work. Tap Unlock to try again.</string>
@@ -102,6 +111,7 @@
     <string name="album_remove_body">They stay in your vault.</string>
     <string name="album_empty">This album is empty</string>
     <string name="trash_title">Trash</string>
+    <string name="trash_days_left">Days left</string>
     <string name="trash_empty">Trash is empty</string>
     <string name="trash_retention">Deleting here is permanent.</string>
     <string name="trash_restore">Restore</string>
@@ -162,7 +172,10 @@
     </plurals>
     <string name="settings_backup_google">Google Drive backup</string>
     <string name="settings_storage">Storage</string>
-    <string name="settings_security">Security</string>
+    <string name="settings_lock">Lock</string>
+    <string name="settings_tab_lock">Lock</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_photos_video">Photos and video</string>
     <string name="settings_change_pin">Change PIN</string>
     <string name="settings_auto_lock">Auto-lock</string>
     <string name="settings_auto_lock_body">How long after you leave Nook or the screen turns off.</string>
@@ -187,6 +200,8 @@
     <string name="processing_waiting">Waiting to compress</string>
     <string name="processing_done">Compressed</string>
     <string name="action_close">Close</string>
+    <string name="action_done">Done</string>
+    <string name="sort_show">Show</string>
     <string name="import_choose">Choose files</string>
     <string name="quality_original">Original</string>
     <string name="quality_original_body">Stored exactly as it is.</string>
@@ -260,7 +275,8 @@
     <string name="info_resolution">Resolution</string>
     <string name="info_megapixels">%1$.1f MP</string>
     <string name="info_format">Format</string>
-    <string name="info_was">Was %1$s before compression</string>
+    <string name="info_compression">Compression</string>
+    <string name="info_was_label">Before compression</string>
     <string name="lock_delay_now">Immediately</string>
     <string name="lock_delay_30s">30 sec</string>
     <string name="lock_delay_1m">1 min</string>
@@ -309,7 +325,7 @@
     <string name="lock_value_allowed">Allowed</string>
     <string name="lock_value_blocked">Blocked</string>
     <string name="lock_space_value">Saver</string>
-    <string name="settings_look">Appearance</string>
+    <string name="settings_look">Look</string>
     <string name="settings_soon">Soon</string>
     <string name="settings_vault">Your vault</string>
     <plurals name="settings_saved_summary">
@@ -330,28 +346,7 @@
         <item quantity="one">Video</item>
         <item quantity="other">Videos</item>
     </plurals>
-    <string name="settings_theme_choice">Theme</string>
-    <string name="theme_dark">Dark</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_aurora">Aurora</string>
-    <string name="theme_glass">Glass</string>
-    <string name="settings_glass">Glass style</string>
-    <string name="glass_clear">Clear</string>
-    <string name="glass_tinted">Tinted</string>
-    <string name="accent_graphite">Graphite</string>
-    <string name="accent_nebula">Nebula</string>
-    <string name="accent_ocean">Ocean</string>
-    <string name="accent_sunset">Sunset</string>
-    <string name="accent_mint">Mint</string>
-    <string name="accent_ember">Ember</string>
     <string name="accent_lime">Lime</string>
-    <string name="settings_font">Font</string>
-    <string name="font_system">System</string>
-    <string name="font_nunito">Nunito</string>
-    <string name="font_figtree">Figtree</string>
-    <string name="font_dm_sans">DM Sans</string>
-    <string name="font_manrope">Manrope</string>
-    <string name="font_plus_jakarta">Jakarta</string>
     <string name="viewer_rotate">Rotate screen</string>
     <string name="viewer_album">Album</string>
     <string name="viewer_save">Save</string>
@@ -417,17 +412,6 @@
     <string name="disguise_compass">Compass</string>
     <string name="settings_disguise">Disguise</string>
     <string name="disguise_off">None</string>
-    <string name="settings_app_icon">App icon</string>
-    <string name="app_icon_note">Pick the colour of Nook on your home screen. The home screen icon may disappear for a moment. If it does, add Nook again from the app list.</string>
-    <string name="icon_plum">Plum</string>
-    <string name="icon_sunset">Sunset</string>
-    <string name="icon_mint">Mint</string>
-    <string name="icon_ocean">Ocean</string>
-    <string name="icon_graphite">Graphite</string>
-    <string name="icon_rose">Rose</string>
-    <string name="icon_black">Black outline</string>
-    <string name="icon_white">White outline</string>
-    <string name="icon_default">Default</string>
     <string name="disguise_note">Changes how Nook looks on your home screen and app list. Other apps\' share lists show the same name and icon. You may need to add the home screen icon again. The phone\'s Settings still lists it as Nook, and it still opens to Nook\'s own lock screen.</string>
     <string name="settings_second_pin">Second PIN</string>
     <string name="settings_second_pin_off">Opens a separate vault</string>
@@ -484,6 +468,10 @@
     <string name="settings_font_licences">Font licences</string>
     <string name="settings_font_licences_name">SIL Open Font License 1.1</string>
     <string name="backup_title">Backup</string>
+    <string name="backup_hero_title">Safe in Drive</string>
+    <string name="backup_hero_of">of %1$d items</string>
+    <string name="backup_hero_all">items, all backed up</string>
+    <string name="backup_hero_checked">Last checked %1$s, %2$s</string>
     <string name="backup_connection">Google Drive</string>
     <string name="backup_connect">Connect Google Drive</string>
     <string name="backup_unavailable_short">Needs Google Play services</string>
@@ -591,13 +579,11 @@
         <item quantity="one">%d item isn\'t fully on this phone. You won\'t be able to open it until you connect this account again.</item>
         <item quantity="other">%d items aren\'t fully on this phone. You won\'t be able to open them until you connect this account again.</item>
     </plurals>
-    <string name="settings_theme">Accent colour</string>
     <string name="accent_white">White</string>
-    <string name="accent_blue">Blue</string>
     <string name="accent_orange">Orange</string>
-    <string name="accent_green">Green</string>
-    <string name="accent_purple">Purple</string>
     <string name="accent_pink">Pink</string>
+    <string name="accent_cyan">Cyan</string>
+    <string name="accent_violet">Violet</string>
     <string name="share_title">Add to Nook</string>
     <string name="share_not_set_up">Open Nook and set it up first, then share again.</string>
     <string name="share_nothing">No photos or videos to add.</string>

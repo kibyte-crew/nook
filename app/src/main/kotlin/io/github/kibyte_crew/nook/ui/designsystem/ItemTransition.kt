@@ -19,7 +19,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 val LocalDestinationScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /** One duration for screens and for the photo that moves between them, so both finish together. */
-const val MOTION_MS = 250
+const val MOTION_MS = 220
 
 /**
  * Links a grid thumbnail with the same item in the viewer, so opening grows the photo out of its

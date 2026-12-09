@@ -27,11 +27,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,7 +44,6 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +72,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -91,11 +89,13 @@ import io.github.kibyte_crew.nook.data.repository.StagedBatch
 import io.github.kibyte_crew.nook.data.repository.StagedEntry
 import io.github.kibyte_crew.nook.ui.designsystem.AskNotificationPermission
 import io.github.kibyte_crew.nook.ui.designsystem.Format
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAccentBrush
-import io.github.kibyte_crew.nook.ui.designsystem.LocalAppLogo
 import io.github.kibyte_crew.nook.ui.designsystem.LocalCensored
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
+import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
+import io.github.kibyte_crew.nook.ui.designsystem.accentBrush
 import io.github.kibyte_crew.nook.ui.designsystem.censor
 import io.github.kibyte_crew.nook.ui.designsystem.gliding
 import io.github.kibyte_crew.nook.ui.importer.importSummaryText
@@ -208,14 +208,14 @@ private fun Sheet(content: @Composable ColumnScope.() -> Unit) {
         Column(
             // Solid underneath: this sits over another app, which must not show through.
             Modifier
-                .background(colors.surface)
-                .background(colors.surfaceContainer)
+                .background(Volt.Background)
+                .background(Volt.Surface)
                 .navigationBarsPadding()
                 .padding(top = 12.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Box(Modifier.width(36.dp).height(4.dp).background(colors.outlineVariant, CircleShape))
+            Box(Modifier.width(36.dp).height(4.dp).background(Volt.Outline, CircleShape))
             content()
         }
     }
@@ -228,13 +228,9 @@ private fun Header(subtitle: String?, onClose: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(painterResource(LocalAppLogo.current), contentDescription = null, modifier = Modifier.size(44.dp))
+        Image(painterResource(R.drawable.app_art), contentDescription = null, modifier = Modifier.size(44.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.share_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }
-            )
+            VoltHeading(stringResource(R.string.share_title), size = 28.sp, modifier = Modifier.semantics { heading() })
             if (subtitle != null) {
                 Text(
                     subtitle,
@@ -322,16 +318,12 @@ private fun ReadyContent(
         )
     }
     QualityPicker(quality, { chosen = it }, Modifier.padding(horizontal = 24.dp))
-    Button(onClick = ::confirm, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 56.dp)) {
-        if (secure) {
-            Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            pluralStringResource(R.plurals.share_add_count, count, count),
-            style = MaterialTheme.typography.titleMedium
-        )
-    }
+    VoltButton(
+        pluralStringResource(R.plurals.share_add_count, count, count),
+        ::confirm,
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        icon = if (secure) Icons.Outlined.Fingerprint else null
+    )
 }
 
 @Composable
@@ -347,7 +339,7 @@ private fun Preview(entry: StagedEntry, modifier: Modifier) {
             .build()
     }
     Box(
-        modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(RoundedCornerShape(24.dp)).background(Volt.Background),
         Alignment.Center
     ) {
         AsyncImage(
@@ -369,9 +361,9 @@ private fun Preview(entry: StagedEntry, modifier: Modifier) {
 
 @Composable
 private fun Adding(done: Int, total: Int) {
-    Text(
+    VoltHeading(
         pluralStringResource(R.plurals.share_adding, total, total),
-        style = MaterialTheme.typography.titleLarge,
+        size = 28.sp,
         modifier = Modifier.padding(top = 20.dp)
     )
     val fraction = gliding(if (total == 0) 0f else done.toFloat() / total)
@@ -418,12 +410,7 @@ private fun Done(summary: ImportSummary, note: Int?, closes: Boolean, onClose: (
         }
     }
     if (clean) SuccessMark()
-    Text(
-        importSummaryText(summary),
-        style = MaterialTheme.typography.titleLarge,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
+    VoltHeading(importSummaryText(summary), size = 28.sp, modifier = Modifier.padding(horizontal = 24.dp))
     if (note != null) {
         Text(
             stringResource(note),
@@ -444,11 +431,11 @@ private fun SuccessMark() {
             appear,
             enter = fadeIn() + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy), 0.4f)
         ) {
-            Box(Modifier.size(80.dp).clip(CircleShape).background(LocalAccentBrush.current), Alignment.Center) {
+            Box(Modifier.size(80.dp).clip(CircleShape).background(accentBrush()), Alignment.Center) {
                 Icon(
                     Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = Color.Black,
                     modifier = Modifier.size(44.dp)
                 )
             }

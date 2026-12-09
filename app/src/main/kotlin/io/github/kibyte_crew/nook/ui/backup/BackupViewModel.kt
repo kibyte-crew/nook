@@ -23,10 +23,13 @@ import io.github.kibyte_crew.nook.data.common.Logger
 import io.github.kibyte_crew.nook.data.datastore.BackupFrequency
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.drive.DriveAccess
+import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.ExternalFlow
 import io.github.kibyte_crew.nook.data.sync.BackupCounts
 import io.github.kibyte_crew.nook.data.sync.BackupRepository
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,6 +59,7 @@ class BackupViewModel @Inject constructor(
     private val auth: DriveAuth,
     private val access: DriveAccess,
     private val backup: BackupRepository,
+    private val items: ItemRepository,
     private val settings: SettingsRepository,
     private val appLock: AppLock,
     private val logger: Logger,
@@ -65,6 +69,12 @@ class BackupViewModel @Inject constructor(
 
     val counts = backup.observeCounts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackupCounts())
+
+    /** The three newest items safe in Drive, for the preview. */
+    val newest = backup.observeNewestBackedUp()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun thumbnailFile(id: ItemId): File = items.thumbnailFile(id)
 
     /** The upload run going on, whether asked for or scheduled. */
     val run = combine(

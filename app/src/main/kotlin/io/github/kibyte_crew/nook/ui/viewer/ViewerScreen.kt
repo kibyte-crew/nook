@@ -76,7 +76,6 @@ import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LocalBackupBadges
 import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
-import io.github.kibyte_crew.nook.ui.designsystem.OnPhotos
 import io.github.kibyte_crew.nook.ui.designsystem.aboveItemTransition
 import io.github.kibyte_crew.nook.ui.designsystem.censoredCacheKey
 import io.github.kibyte_crew.nook.ui.designsystem.isInTransition
@@ -91,7 +90,7 @@ private const val ZOOMED_FRACTION = 0.01f
 /** Full-screen photo and video pager. Tap toggles the bars; swipe down closes. */
 @Composable
 fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel()) {
-    OnPhotos { Viewer(onBack, viewModel) }
+    run { Viewer(onBack, viewModel) }
 }
 
 @Composable
@@ -179,7 +178,11 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                     BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
                         viewModel.restore(shownId)
                     },
-                    BarAction(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_now)) {
+                    BarAction(
+                        Icons.Outlined.DeleteForever,
+                        stringResource(R.string.trash_delete_now),
+                        destructive = true
+                    ) {
                         confirmDelete = true
                     }
                 )
@@ -192,7 +195,11 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                         if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         stringResource(if (favorite) R.string.viewer_favourited else R.string.viewer_favourite)
                     ) { viewModel.setFavorite(shownId, !favorite) },
-                    BarAction(Icons.Outlined.Delete, stringResource(R.string.action_delete)) {
+                    BarAction(
+                        Icons.Outlined.Delete,
+                        stringResource(R.string.action_delete),
+                        destructive = true
+                    ) {
                         confirmTrash = true
                     }
                 )
@@ -242,7 +249,17 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                 enter = fadeIn(tween(MOTION_MS)) + slideInVertically(tween(MOTION_MS)) { it },
                 exit = fadeOut(tween(MOTION_MS)) + slideOutVertically(tween(MOTION_MS)) { it }
             ) {
-                ViewerBottomBar(actions.takeUnless { wide }) { videoPlayer?.let { VideoControls(it, wide) } }
+                val video = shownItem?.kind == ItemKind.VIDEO
+                ViewerBottomBar(
+                    actions.takeUnless { wide },
+                    strip = if (stripShown(wide, list.size)) {
+                        {
+                            ThumbnailStrip(list, page, viewModel::thumbnailFile)
+                        }
+                    } else {
+                        null
+                    }
+                ) { videoPlayer?.let { VideoControls(it, wide) } }
             }
         }
     }

@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D2B52"/><stop offset="1" stop-color="#140B22"/></linearGradient>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A5B"/><stop offset="1" stop-color="#FFD39A"/></linearGradient>
-    <clipPath id="c"><rect x="34" y="26" width="40" height="38" rx="3"/></clipPath>
-  </defs>
-  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
-  <g transform="translate(54 54) scale(1.15) translate(-54 -54)">
-    <rect x="31" y="24" width="46" height="58" rx="5" fill="#CDB8E8" transform="rotate(14 54 54)"/>
-    <rect x="31" y="24" width="46" height="58" rx="5" fill="#F0D5C0" transform="rotate(-9 54 54)"/>
-    <rect x="31" y="24" width="46" height="58" rx="5" fill="#FFFFFF"/>
-    <rect x="34" y="26" width="40" height="38" rx="3" fill="url(#sky)"/>
-    <g clip-path="url(#c)"><circle cx="64" cy="37" r="4.6" fill="#FFF6D6"/>
-      <path d="M34,64 V52 C41,44 49,47 55,51 C61,47 69,47 74,53 V64 Z" fill="#3A2556"/></g>
-    <rect x="37" y="70" width="22" height="3" rx="1.5" fill="#D8D0E2"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#050505"/><g id="icon" transform="translate(54 54) scale(1.12) translate(-54 -54)"><g transform="rotate(14 54 54)"><path d="M36,24H72A5,5 0 0 1 77,29V77A5,5 0 0 1 72,82H36A5,5 0 0 1 31,77V29A5,5 0 0 1 36,24Z" fill="#33332F"/></g><g transform="rotate(-9 54 54)"><path d="M36,24H72A5,5 0 0 1 77,29V77A5,5 0 0 1 72,82H36A5,5 0 0 1 31,77V29A5,5 0 0 1 36,24Z" fill="#8A8A82"/></g><path d="M36,24H72A5,5 0 0 1 77,29V77A5,5 0 0 1 72,82H36A5,5 0 0 1 31,77V29A5,5 0 0 1 36,24Z" fill="#F4F4EE"/><path d="M37,26H71A3,3 0 0 1 74,29V61A3,3 0 0 1 71,64H37A3,3 0 0 1 34,61V29A3,3 0 0 1 37,26Z" fill="#171715"/><path d="M64,32.4A4.6,4.6 0 1 1 64,41.6A4.6,4.6 0 1 1 64,32.4Z" fill="#D4FF3F"/><path d="M34,61V52C41,44 49,47 55,51C61,47 69,47 74,53V61A3,3 0 0 1 71,64H37A3,3 0 0 1 34,61Z" fill="#D4FF3F"/><path d="M38.5,70H57.5A1.5,1.5 0 0 1 57.5,73H38.5A1.5,1.5 0 0 1 38.5,70Z" fill="#8A8A82"/></g></svg>

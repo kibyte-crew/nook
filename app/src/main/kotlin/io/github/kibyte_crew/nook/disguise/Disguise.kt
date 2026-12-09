@@ -5,8 +5,33 @@ import android.content.Context
 import android.content.pm.PackageManager
 import io.github.kibyte_crew.nook.MainActivity
 import io.github.kibyte_crew.nook.R
-import io.github.kibyte_crew.nook.data.datastore.AppIcon
+import io.github.kibyte_crew.nook.data.datastore.AccentColor
 import io.github.kibyte_crew.nook.ui.share.ShareReceiverActivity
+
+/** The launcher entry whose icon is in [accent]. Lime is the original entry. */
+internal fun accentAlias(accent: AccentColor): String =
+    if (accent ==
+        AccentColor.LIME
+    ) {
+        "LauncherNook"
+    } else {
+        "LauncherAccent" +
+            accent.name.lowercase().replaceFirstChar(Char::uppercase)
+    }
+
+/**
+ * Whether no launcher entry at all is enabled, so Nook can't be opened from the home screen. An update
+ * can do this: an older release may have left one of its own, since removed, entries as the only one on.
+ * [isEnabled] says whether an entry is on, counting the original one as on unless it was turned off.
+ */
+internal fun launcherMissing(isEnabled: (String) -> Boolean): Boolean {
+    val entries = Disguise.entries.map { it.alias } + AccentColor.entries.map(::accentAlias)
+    return entries.none(isEnabled)
+}
+
+/** The icon only changes once nobody is looking at Nook, and not while it hands off to another app. */
+internal fun shouldSwapIcon(startedActivities: Int, inExternalFlow: Boolean): Boolean =
+    startedActivities == 0 && !inExternalFlow
 
 /**
  * What the home screen shows instead of Nook. [NOOK] means no disguise. Each way of showing the app
@@ -31,15 +56,39 @@ enum class Disguise(val alias: String, val label: Int, val icon: Int) {
         fun current(context: Context): Disguise =
             entries.firstOrNull { it != NOOK && it.isOn(context) } ?: NOOK
 
-        /** Shows [chosen] if it is a disguise, otherwise the Nook icon in colour [icon]. */
-        fun apply(context: Context, chosen: Disguise, icon: AppIcon) {
-            val shown = if (chosen == NOOK) iconAlias(icon) else chosen.alias
-            val all = entries.filter { it != NOOK }.map { it.alias } + AppIcon.entries.map(::iconAlias)
+        /** Shows [chosen] on the home screen: a disguise, or Nook itself with the icon in [accent]. */
+        fun apply(context: Context, chosen: Disguise, accent: AccentColor) {
+            val shown = if (chosen == NOOK) accentAlias(accent) else chosen.alias
+            val all = entries.filter { it != NOOK }.map { it.alias } + AccentColor.entries.map(::accentAlias)
             // The new one first, so there is never a moment with no way to open the app.
             set(context, component(context, shown), true)
             all.filter { it != shown }.forEach { set(context, component(context, it), false) }
             // The share list shows the same name and icon as the home screen, never "Nook" under a disguise.
             showShareTarget(context, chosen)
+        }
+
+        /** Puts an icon back when an update left none enabled, so Nook can always be opened. */
+        fun repairLauncher(context: Context, accent: AccentColor) {
+            val pm = context.packageManager
+            val missing = launcherMissing { alias ->
+                val state = pm.getComponentEnabledSetting(component(context, alias))
+                state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && alias == NOOK.alias)
+            }
+            if (missing) apply(context, NOOK, accent)
+        }
+
+        /**
+         * Shows the icon in [accent], if Nook itself is showing and it is not already. Changing it
+         * restarts the app, so this waits until nobody is looking at it.
+         */
+        fun showAccentIcon(context: Context, accent: AccentColor) {
+            if (current(context) != NOOK) return
+            val shown = accentAlias(accent)
+            val state = context.packageManager.getComponentEnabledSetting(component(context, shown))
+            val on = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && shown == accentAlias(AccentColor.LIME))
+            if (!on) apply(context, NOOK, accent)
         }
 
         /** Makes the share list entry match what the phone is showing now. Safe to call often. */
@@ -75,17 +124,6 @@ enum class Disguise(val alias: String, val label: Int, val icon: Int) {
         /** Beside MainActivity, whose name the manifest keeps as it is. */
         private fun component(context: Context, alias: String) =
             ComponentName(context.packageName, MainActivity::class.java.name.substringBeforeLast('.') + ".$alias")
-
-        private fun iconAlias(icon: AppIcon) = when (icon) {
-            AppIcon.PLUM -> "LauncherNook"
-            AppIcon.SUNSET -> "LauncherSunset"
-            AppIcon.MINT -> "LauncherMint"
-            AppIcon.OCEAN -> "LauncherOcean"
-            AppIcon.GRAPHITE -> "LauncherGraphite"
-            AppIcon.ROSE -> "LauncherRose"
-            AppIcon.BLACK -> "LauncherBlack"
-            AppIcon.WHITE -> "LauncherWhite"
-        }
 
         private fun set(context: Context, component: ComponentName, on: Boolean) {
             context.packageManager.setComponentEnabledSetting(

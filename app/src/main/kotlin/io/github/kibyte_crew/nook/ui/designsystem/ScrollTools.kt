@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.kibyte_crew.nook.R
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,15 +96,43 @@ internal fun BoxScope.ScrollTools(state: LazyGridState, bottom: Dp, label: (Int)
     ToTopButton(state, shown && !dragging, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
 }
 
+/**
+ * How far down a list is, from 0 to 1, from where its first row starts. The row's own items
+ * ([firstIndex] up to [nextRowIndex]) are walked through as [offset] of [rowHeight] goes by. Only the
+ * position counts, never how many items are on screen, which changes as headers and tiles pass.
+ */
+internal fun scrollFraction(
+    firstIndex: Int,
+    offset: Int,
+    rowHeight: Int,
+    nextRowIndex: Int,
+    total: Int,
+    canBack: Boolean,
+    canForward: Boolean
+): Float {
+    if (!canForward) return 1f
+    if (!canBack || total <= 1) return 0f
+    val part = if (rowHeight > 0) offset.toFloat() / rowHeight * (nextRowIndex - firstIndex) else 0f
+    return ((firstIndex + part) / (total - 1)).coerceIn(0f, MAX_BEFORE_END)
+}
+
+/** Short of the end, so the pill only sits at the bottom when the list does. */
+private const val MAX_BEFORE_END = 0.999f
+
 /** How far down the grid is, from 0 to 1. */
 private fun LazyGridState.fraction(): Float {
     val info = layoutInfo
-    val range = info.totalItemsCount - info.visibleItemsInfo.size
-    if (range <= 0) return 0f
-    val height = info.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.size?.height ?: 0
-    // Part of a row counts, so the pill glides instead of stepping.
-    val part = if (height > 0) firstVisibleItemScrollOffset.toFloat() / height * info.maxSpan else 0f
-    return ((firstVisibleItemIndex + part) / range).coerceIn(0f, 1f)
+    val first = info.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }
+    val nextRow = first?.let { f -> info.visibleItemsInfo.firstOrNull { it.row > f.row } }
+    return scrollFraction(
+        firstIndex = firstVisibleItemIndex,
+        offset = firstVisibleItemScrollOffset,
+        rowHeight = first?.size?.height ?: 0,
+        nextRowIndex = nextRow?.index ?: ((first?.index ?: firstVisibleItemIndex) + 1),
+        total = info.totalItemsCount,
+        canBack = canScrollBackward,
+        canForward = canScrollForward
+    )
 }
 
 @Composable
@@ -117,6 +146,7 @@ private fun BoxScope.ScrollPill(
     val scope = rememberCoroutineScope()
     var dragged by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
+    var scrolling by remember { mutableStateOf<Job?>(null) }
     val resting by remember(state) { derivedStateOf { state.fraction() } }
     val report by rememberUpdatedState(onDragging)
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TRACK_TOP
@@ -165,14 +195,11 @@ private fun BoxScope.ScrollPill(
                             ) { change, amount ->
                                 change.consume()
                                 dragFraction = (dragFraction + amount / currentTravel).coerceIn(0f, 1f)
-                                val info = state.layoutInfo
-                                val range = info.totalItemsCount - info.visibleItemsInfo.size
-                                val target = if (dragFraction == 1f) {
-                                    info.totalItemsCount - 1
-                                } else {
-                                    (dragFraction * range).roundToInt()
-                                }
-                                scope.launch { state.scrollToItem(target.coerceAtLeast(0)) }
+                                val last = state.layoutInfo.totalItemsCount - 1
+                                val target = (dragFraction * last).roundToInt().coerceIn(0, last.coerceAtLeast(0))
+                                // Each move replaces the one before, so they never pile up.
+                                scrolling?.cancel()
+                                scrolling = scope.launch { state.scrollToItem(target) }
                             }
                         }
                         .size(PILL_WIDTH, PILL_HEIGHT)

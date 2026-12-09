@@ -5,16 +5,8 @@
 
   /* nav gets a glass background once the page scrolls */
   var nav = document.getElementById("nav");
-  /* phone tilts back at the top and flattens as you scroll (container-scroll style) */
-  var phone = document.querySelector(".phone");
   function onScroll() {
-    var y = window.scrollY;
-    if (nav) nav.classList.toggle("is-scrolled", y > 8);
-    if (phone && !reduce) {
-      var t = Math.min(1, y / 420);
-      phone.style.setProperty("--rot", (16 * (1 - t)).toFixed(2) + "deg");
-      phone.style.setProperty("--s", (0.94 + 0.06 * t).toFixed(3));
-    }
+    if (nav) nav.classList.toggle("is-scrolled", window.scrollY > 8);
   }
   onScroll();
   addEventListener("scroll", onScroll, { passive: true });

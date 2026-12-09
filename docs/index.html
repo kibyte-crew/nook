@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nook: a private photo and video vault for Android</title>
 <meta name="description" content="Nook is a free, open-source Android vault that hides your photos and videos from other apps and backs them up to your own Google Drive. No ads, no tracking, no servers.">
-<meta name="theme-color" content="#0d0816">
+<meta name="theme-color" content="#050505">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="canonical" href="https://kibyte-crew.github.io/nook/">
@@ -59,62 +59,27 @@
 
 <!-- ================= hero ================= -->
 <section class="hero">
-  <div class="hero__bg" aria-hidden="true"></div>
-  <div class="hero__grain" aria-hidden="true"></div>
   <div class="hero__inner">
-    <a class="chip" href="https://github.com/kibyte-crew/nook/releases/latest">
-      <span class="chip__dot"></span><span>Early release · v0.1</span><span class="chip__more">Latest on GitHub →</span>
-    </a>
-    <h1 class="hero__title"><span class="l">Your photos,</span> <span class="l l2 grad">kept in your nook.</span></h1>
-    <p class="hero__sub">A private photo and video vault for Android. Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.</p>
-    <div class="hero__cta">
-      <a class="btn btn--primary btn--lg" href="#download">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16"/></svg>
-        Download for Android
+    <div class="hero__copy">
+      <a class="chip" href="https://github.com/kibyte-crew/nook/releases/latest">
+        <span class="chip__dot"></span><span>Early release</span><span class="chip__more">Get it on GitHub →</span>
       </a>
-      <a class="btn btn--ghost btn--lg" href="https://github.com/kibyte-crew/nook">View source</a>
+      <h1 class="hero__title"><span class="l">Your</span><span class="l">photos</span><span class="l grad">stay</span><span class="l">here.</span></h1>
+      <p class="hero__sub">A private photo and video vault for Android. Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.</p>
+      <div class="hero__cta">
+        <a class="btn btn--primary btn--lg" href="#download">Download for Android</a>
+        <a class="btn btn--ghost btn--lg" href="https://github.com/kibyte-crew/nook">View source</a>
+      </div>
     </div>
-    <ul class="for" aria-label="Who Nook is for">
-      <li>Family photos you keep to yourself</li><li>IDs, receipts and documents</li><li>Anything you'd rather not show in a gallery</li>
-    </ul>
-    <p class="hero__meta">Free and open source · MIT licence · Android 11 or newer · No ads, no analytics</p>
-
     <div class="stage" aria-hidden="true">
       <div class="phone">
         <div class="phone__screen">
-          <div class="phone__bar">
-            <span class="phone__title">Nook</span>
-            <span class="phone__lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-          </div>
-          <div class="phone__tabs"><span>All</span><span>Albums</span><span>Favourites</span></div>
+          <div class="phone__day"><b>09</b><span>Dec · Wednesday<br>44 items</span></div>
           <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
-      <div class="float float--a">
-        <span class="float__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19Z"/></svg></span>
-        <div><b>Backed up</b><span>Your Drive, hidden folder</span></div>
-      </div>
-      <div class="float float--b">
-        <span class="float__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-        <div><b>Locked</b><span>Screen lock + 6-digit PIN</span></div>
-      </div>
-      <div class="float float--c">
-        <span class="float__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6Z"/></svg></span>
-        <div><b>Invisible to other apps</b><span>Private app storage</span></div>
-      </div>
     </div>
   </div>
-</section>
-
-<!-- ================= stats ================= -->
-<section class="stats" aria-label="Nook at a glance">
-  <div class="stats__grid">
-    <div class="stat"><div class="stat__num">0</div><div class="stat__label">ads, analytics or trackers</div></div>
-    <div class="stat"><div class="stat__num">0</div><div class="stat__label">servers run by us. Your data never touches ours</div></div>
-    <div class="stat"><div class="stat__num"><span data-count="11">11</span><small>+</small></div><div class="stat__label">Android version required</div></div>
-    <div class="stat"><div class="stat__num">MIT</div><div class="stat__label">licence. Read every line on GitHub</div></div>
-  </div>
-  <p class="stats__note">Nook talks to Google for sign-in and Drive backup, and only if you turn backup on. It asks GitHub for the latest release when you tap Check for updates, or daily if you turn on update notifications. It talks to no one else.</p>
 </section>
 
 <!-- ================= features ================= -->
@@ -151,24 +116,9 @@
       <p>Take everything, or just chosen albums, as AES-256 ZIP files saved to a folder you pick. Large vaults split into several files.</p>
     </article>
     <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg></div>
-      <h3>Free up space</h3>
-      <p>Once Drive holds a verified copy, clear full files from your phone. Thumbnails stay, and opening an item downloads it again.</p>
-    </article>
-    <article class="card">
       <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
       <h3>Albums, favourites, trash</h3>
       <p>Organise with albums and covers, star favourites, play a slideshow, and recover deleted items from Trash before they are purged.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4m4-4v13"/></svg></div>
-      <h3>Share straight in</h3>
-      <p>Send photos to Nook from the share sheet of any app. Duplicates are spotted and skipped.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18M3 12h18"/></svg></div>
-      <h3>Make it yours</h3>
-      <p>Pick an icon colour or an outline icon, choose the theme, and turn screenshots on if you want them.</p>
     </article>
   </div>
 </section>
@@ -185,21 +135,21 @@
       <figure class="shot">
         <div class="shot__frame">
           <div class="ph" aria-hidden="true"><b>Library</b><div class="ph__grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/library.png" alt="Nook library screen" loading="lazy" onerror="this.remove()">
+          <img src="img/library.jpg" alt="Nook library screen" loading="lazy" onerror="this.remove()">
         </div>
         <figcaption><b>Library</b><span>Browse everything in one grid</span></figcaption>
       </figure>
       <figure class="shot">
         <div class="shot__frame">
           <div class="ph" aria-hidden="true"><b>Viewer</b><div class="ph__big"></div><small>Screenshot coming soon</small></div>
-          <img src="img/viewer.png" alt="Nook viewer screen" loading="lazy" onerror="this.remove()">
+          <img src="img/viewer.jpg" alt="Nook viewer screen" loading="lazy" onerror="this.remove()">
         </div>
         <figcaption><b>Viewer</b><span>Zoom, play video, see details</span></figcaption>
       </figure>
       <figure class="shot">
         <div class="shot__frame">
           <div class="ph" aria-hidden="true"><b>Albums</b><div class="ph__rows"><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/albums.png" alt="Nook albums screen" loading="lazy" onerror="this.remove()">
+          <img src="img/albums.jpg" alt="Nook albums screen" loading="lazy" onerror="this.remove()">
         </div>
         <figcaption><b>Albums</b><span>Organise, favourite, lock albums</span></figcaption>
       </figure>
@@ -215,7 +165,7 @@
           <div class="ph" aria-hidden="true"><b>Settings</b><div class="ph__rows"><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
           <img src="img/settings.png" alt="Nook settings screen" loading="lazy" onerror="this.remove()">
         </div>
-        <figcaption><b>Settings</b><span>Themes, fonts, app icon and disguise</span></figcaption>
+        <figcaption><b>Settings</b><span>Accent colours, disguise and privacy</span></figcaption>
       </figure>
       <figure class="shot">
         <div class="shot__frame">
@@ -244,7 +194,6 @@
         <ul class="list">
           <li><b>Disguise the icon</b> as Calculator or Notes on your launcher.</li>
           <li><b>Lock single albums</b> behind your phone's screen lock as well.</li>
-          <li><b>Failed unlock attempts</b> are reported to you when you next open Nook.</li>
           <li><b>Screenshots and recent-apps previews</b> are blocked unless you allow them.</li>
         </ul>
       </div>
@@ -263,9 +212,7 @@
         <p>There is no Nook account and no Nook cloud. Backups go from your phone straight to a hidden folder in your Google Drive that no other app, and not even you in the Drive app, can browse.</p>
         <ul class="list">
           <li><b>Narrow access.</b> Nook asks only for the non-sensitive <code>drive.appdata</code> scope, so it can't see any other file in your Drive.</li>
-          <li><b>Verified.</b> Each upload is checked against its checksum before Nook offers to free space.</li>
           <li><b>Restore anywhere.</b> Sign in on a new phone and your albums and thumbnails come back at once. Full files download when you open them.</li>
-          <li><b>One phone at a time</b>, so two devices can't quietly overwrite each other's backup.</li>
         </ul>
       </div>
       <figure class="panel" aria-label="How backup works" style="margin:0">
@@ -277,26 +224,6 @@
         </div>
       </figure>
     </div>
-
-    <div class="row">
-      <div class="row__copy">
-        <p class="eyebrow">Honest by default</p>
-        <h3>We tell you what Nook doesn't do.</h3>
-        <p>Nook keeps your media away from other apps and from anyone casually holding your phone. It does not encrypt files itself, so a rooted or compromised phone is outside what it can defend against. File encryption is on the roadmap.</p>
-        <ul class="list">
-          <li><b>Forgot your PIN?</b> There is no back door. Reinstall, sign in and restore from Drive. Anything not backed up is lost.</li>
-          <li><b>Uninstalling</b> deletes the local vault. Back up first.</li>
-          <li><b>Exports are encrypted</b> with the password you choose each time, and it is never stored.</li>
-        </ul>
-      </div>
-      <figure class="panel" aria-label="What Nook sends over the network" style="margin:0">
-        <div class="flow">
-          <div class="flow__step"><span class="flow__n">✓</span><div><b>Google</b><span>Sign-in and Drive backup, only if you turn it on</span></div></div>
-          <div class="flow__step"><span class="flow__n">✓</span><div><b>GitHub</b><span>When you tap Check for updates, or daily if you turn it on. It sends nothing about you</span></div></div>
-          <div class="flow__step"><span class="flow__n" style="background:rgba(255,255,255,.12);color:#fff">✕</span><div><b>Everyone else</b><span>No ads, analytics, crash reporters or third-party SDKs</span></div></div>
-        </div>
-      </figure>
-    </div>
   </div>
 </section>
 
@@ -305,35 +232,25 @@
   <div class="section__head">
     <p class="eyebrow">Security model</p>
     <h2>Exactly what Nook does, and doesn't, protect.</h2>
-    <p class="lede">Nook is a privacy tool, so it should be clear about its limits. Here is the whole picture.</p>
+    <p class="lede">Nook keeps your media away from other apps and casual snoops. It does not encrypt files itself, so a rooted or compromised phone is out of scope.</p>
   </div>
   <div class="model">
     <div class="model__col model__col--yes">
       <h3><span aria-hidden="true">✓</span> Protects against</h3>
       <ul>
         <li><b>Other apps and galleries.</b> Media sits in private app storage, outside Pictures and DCIM.</li>
-        <li><b>Someone borrowing your unlocked phone.</b> Nook needs your screen lock or biometrics and its own PIN, with growing delays after wrong guesses.</li>
+        <li><b>Someone borrowing your phone.</b> Nook needs your screen lock or biometrics and its own PIN, with growing delays after wrong guesses.</li>
         <li><b>Screens and previews.</b> Screenshots and recent-apps thumbnails are blocked unless you allow them.</li>
-        <li><b>Android backup leaks.</b> Android's own cloud and device-transfer backups are turned off for Nook.</li>
-        <li><b>Prying through your Drive.</b> The backup lives in a hidden app folder that no other app can read.</li>
       </ul>
     </div>
     <div class="model__col model__col--no">
       <h3><span aria-hidden="true">✕</span> Does not protect against</h3>
       <ul>
         <li><b>A rooted or compromised phone</b>, or someone with ADB or forensic access.</li>
-        <li><b>Unencrypted files.</b> Nook doesn't encrypt your media itself; it relies on Android's sandbox and device encryption. File encryption is planned.</li>
-        <li><b>Google.</b> Your backup sits in your Google account under Google's terms and security.</li>
-        <li><b>Your Google account being signed in elsewhere.</b> Someone who can sign in as you can restore your backup on another phone.</li>
-        <li><b>Uninstalling before backing up.</b> Anything not yet backed up is lost, and Nook can't warn you.</li>
+        <li><b>Google.</b> Your backup sits in your Google account under Google's terms.</li>
+        <li><b>Uninstalling before backing up.</b> Anything not yet backed up is lost.</li>
       </ul>
     </div>
-  </div>
-
-  <div class="road" aria-label="Roadmap">
-    <div class="road__col"><p class="eyebrow">Available now</p><ul><li>Private vault, PIN and biometrics</li><li>Decoy vault and app disguise</li><li>WebP and video compression</li><li>Google Drive backup, restore and free up space</li><li>Password-protected export</li><li>Signed, checksummed releases with a manual update check</li></ul></div>
-    <div class="road__col"><p class="eyebrow">Planned</p><ul><li>File encryption</li><li>Android developer verification</li></ul></div>
-    <div class="road__col"><p class="eyebrow">Not in v1</p><ul><li>Multi-phone sync</li><li>Streaming playback</li></ul></div>
   </div>
 </section>
 
@@ -342,7 +259,7 @@
   <div class="section__head">
     <p class="eyebrow">Get Nook</p>
     <h2>Install it in a minute.</h2>
-    <p class="lede">Nook is distributed as an APK on GitHub. Each release includes one signed APK and a checksum file.</p>
+    <p class="lede">Nook is an APK on GitHub, with a checksum file for each release.</p>
   </div>
   <div class="dl">
     <div class="dl__card dl__card--main">
@@ -360,18 +277,8 @@
         <li><b>Open Nook</b> and set your PIN. If Play Protect shows a warning for an app it hasn't seen before, choose "Install anyway".</li>
       </ol>
     </div>
-    <div class="install__col">
-      <h3>Verify it first</h3>
-      <p>Each release includes a <code>checksums.txt</code> file with the SHA-256 of every APK. Compare it before installing:</p>
-      <div class="code code--in">$ sha256sum nook-v*.apk</div>
-      <p>It should match the matching line in <code>checksums.txt</code>. Only download from the <a href="https://github.com/kibyte-crew/nook/releases">official releases page</a>.</p>
-    </div>
-    <div class="install__col install__col--wide">
-      <h3>Staying up to date</h3>
-      <p>Nook never installs updates itself. <b>Settings → About → Check for updates</b> tells you when a newer release exists and opens its download page. You can also switch on <b>Tell me about new versions</b>, which checks once a day and shows a notification. It is off until you turn it on. To get new versions, install the newer APK over the old one. You can also add the repository to an app like <b>Obtainium</b>, which watches GitHub releases and installs updates for you. Your vault is kept when you update.</p>
-    </div>
   </div>
-  <p class="note"><b>Early software.</b> Nook is at v0.1. Back up anything you can't replace, and keep backup on. Backup needs Google Play services for sign-in.</p>
+  <p class="note"><b>Early software.</b> Back up anything you can't replace, and keep backup on. Backup needs Google Play services for sign-in.</p>
   <div class="code">$ git clone https://github.com/kibyte-crew/nook &amp;&amp; cd nook &amp;&amp; ./gradlew assembleDebug</div>
 </section>
 
@@ -383,15 +290,12 @@
   </div>
   <div class="faq__list">
     <details><summary>Is Nook free?</summary><p>Yes. It is free and open source under the MIT licence, with no ads, subscriptions or in-app purchases. Your backup uses your own Google Drive storage, so videos in particular count against your Drive quota.</p></details>
-    <details><summary>Are my photos encrypted?</summary><p>Not by Nook itself. Files sit in Android's private app storage, which other apps can't read, and Android's own device encryption protects them while the phone is locked. Exports are AES-256 encrypted with a password you choose. Encrypting the vault itself is planned for a later version.</p></details>
-    <details><summary>Can Google see my backup?</summary><p>Your backup is stored in your Google Drive account, so Google holds it under its own terms like any other Drive data. It is kept in a hidden app data folder that only Nook can read through the narrow <code>drive.appdata</code> permission. Nook never sends your media to anyone else.</p></details>
+    <details><summary>Are my photos encrypted?</summary><p>Not by Nook itself. Files sit in Android's private app storage, which other apps can't read, and Android's own device encryption protects them while the phone is locked. Exports are AES-256 encrypted with a password you choose. </p></details>
     <details><summary>I forgot my PIN. What now?</summary><p>There is deliberately no "Forgot PIN" button, because it would let anyone holding your phone wipe or reset the vault. Reinstall Nook, sign in with Google and restore. Anything that was not yet backed up is lost, so keep backup on.</p></details>
     <details><summary>I have a new phone, or reinstalled Nook. How do I get my photos back?</summary><p>A Drive backup belongs to one install of Nook at a time. On the new phone, install Nook and choose Restore on the first screen, then sign in with the same Google account. If you already set Nook up as new and then connect Drive, it will say the Drive holds another install's backup. With an empty vault you can restore it from there. If the vault already has photos, you can start a new backup, which deletes the old one after you confirm. To keep both, export this vault first, restore the old backup on a fresh install, and import the export. Photos that are already there are skipped.</p></details>
     <details><summary>What happens if I uninstall Nook?</summary><p>The local vault is deleted. Your Drive backup stays until you remove it. You can erase it from Google Drive on the web under Settings → Manage apps → Nook → Delete hidden app data.</p></details>
-    <details><summary>Is it safe to install an APK from GitHub?</summary><p>It is as safe as the source you get it from. Download only from the official releases page, and compare the file's SHA-256 with <code>checksums.txt</code> from the same release. Nook is open source, so you can also read the code or build the APK yourself.</p></details>
-    <details><summary>Will Android's developer verification affect Nook?</summary><p>Google has announced that Android will require developer verification, and that apps from unregistered developers will need an extra advanced step to install once it expands in 2027. Registering Nook is on our list but isn't done yet. Until then, nothing changes for you, and we'll update this page if the install steps do.</p></details>
-    <details><summary>Is it on the Play Store?</summary><p>Not yet. Releases are published as APKs on GitHub, so you update by installing the newer APK over the old one.</p></details>
-    <details><summary>Who makes it?</summary><p>Nook is made by KiByte Crew: Charged By Community. It is an independent open-source project and is not affiliated with Google. Report bugs or ideas on <a href="https://github.com/kibyte-crew/nook/issues">GitHub</a>.</p></details>
+    <details><summary>Is it safe to install an APK from GitHub?</summary><p>It is as safe as the source you get it from. Download only from the <a href="https://github.com/kibyte-crew/nook/releases">official releases page</a>, and compare the file\'s SHA-256 (<code>sha256sum nook-v*.apk</code>) with <code>checksums.txt</code> from the same release. Nook is open source, so you can also read the code or build the APK yourself.</p></details>
+    <details><summary>How do I update Nook?</summary><p>Nook never installs updates itself. <b>Settings → About → Check for updates</b> tells you when a newer release exists and opens its download page, and you can switch on <b>Tell me about new versions</b> for a daily check (off by default). Install the newer APK over the old one; your vault is kept.</p></details>
   </div>
 </section>
 

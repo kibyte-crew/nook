@@ -3,8 +3,6 @@ package io.github.kibyte_crew.nook.ui.gallery
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
 import io.github.kibyte_crew.nook.data.datastore.GalleryView
@@ -17,19 +15,20 @@ import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
-import io.github.kibyte_crew.nook.ui.designsystem.GridEntry
-import io.github.kibyte_crew.nook.ui.designsystem.asCells
-import io.github.kibyte_crew.nook.ui.designsystem.groupedByDay
+import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -68,17 +67,18 @@ class GalleryViewModel @Inject constructor(
     val view = shownView
         .stateIn(viewModelScope, SharingStarted.Eagerly, GalleryView())
 
-    private val itemsByView = mutableMapOf<GalleryView, Flow<PagingData<GridEntry>>>()
+    private val itemsByView = mutableMapOf<GalleryView, StateFlow<GridModel?>>()
 
     /**
      * One stream per view, kept for the life of the screen. A grid on its way out goes on showing
      * its own items instead of receiving the next view's.
      */
-    fun items(view: GalleryView): Flow<PagingData<GridEntry>> = itemsByView.getOrPut(view) {
-        itemRepository.pagedActive(view).map { data ->
-            // Headings only make sense in date order.
-            if (view.sort == GallerySort.SIZE) data.asCells() else data.groupedByDay()
-        }.cachedIn(viewModelScope)
+    fun items(view: GalleryView): StateFlow<GridModel?> = itemsByView.getOrPut(view) {
+        // Headings only make sense in date order.
+        itemRepository.observeActive(view)
+            .map { items -> GridModel.of(items, headings = view.sort != GallerySort.SIZE) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
 
     val columns = settings.settings.map { it.gridColumns }

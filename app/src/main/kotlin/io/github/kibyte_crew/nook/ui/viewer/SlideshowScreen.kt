@@ -55,7 +55,6 @@ import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.sync.Fetched
 import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.SlideshowRoute
-import io.github.kibyte_crew.nook.ui.designsystem.OnPhotos
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -88,8 +87,8 @@ private const val FADE_MS = 600
 @Composable
 fun SlideshowScreen(onBack: () -> Unit, viewModel: SlideshowViewModel = hiltViewModel()) {
     val ids by viewModel.ids.collectAsStateWithLifecycle()
-    OnPhotos {
-        val list = ids ?: return@OnPhotos
+    run {
+        val list = ids ?: return@run
         if (list.isEmpty()) {
             LaunchedEffect(Unit) { onBack() }
         } else {

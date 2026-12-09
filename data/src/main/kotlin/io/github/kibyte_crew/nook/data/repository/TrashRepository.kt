@@ -1,8 +1,5 @@
 package io.github.kibyte_crew.nook.data.repository
 
-import androidx.paging.Pager
-import androidx.paging.PagingData
-import androidx.paging.map
 import androidx.room.withTransaction
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
 import io.github.kibyte_crew.nook.data.common.Clock
@@ -34,12 +31,12 @@ class TrashRepository @Inject constructor(
     private val dispatchers: AppDispatchers,
     private val space: VaultSpace
 ) {
-    fun observeTrashedIds(): Flow<List<ItemId>> =
-        visible { decoy, open -> itemDao.observeTrashedIds(decoy, open) }.map { ids -> ids.map(::ItemId) }
+    fun observeTrashedIds(oldestFirst: Boolean): Flow<List<ItemId>> =
+        visible { decoy, open -> itemDao.observeTrashedIds(decoy, open, oldestFirst) }.map { ids -> ids.map(::ItemId) }
 
-    fun pagedTrashed(): Flow<PagingData<GridItem>> = visible { decoy, open ->
-        Pager(GRID_PAGING) { itemDao.pagedTrashed(decoy, open) }.flow
-    }.map { data -> data.map { it.toModel() } }
+    fun observeTrashed(oldestFirst: Boolean): Flow<List<GridItem>> = visible { decoy, open ->
+        itemDao.observeTrashed(decoy, open, oldestFirst)
+    }.map { rows -> rows.map { it.toModel() } }
 
     fun observeTrashedCount(): Flow<Int> = visible { decoy, open -> itemDao.observeTrashedCount(decoy, open) }
 

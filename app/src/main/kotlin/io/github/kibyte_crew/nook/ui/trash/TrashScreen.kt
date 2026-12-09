@@ -20,7 +20,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,22 +33,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.paging.LoadState
-import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.ItemId
-import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.EmptyState
-import io.github.kibyte_crew.nook.ui.designsystem.GridEntry
+import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import io.github.kibyte_crew.nook.ui.designsystem.HidingTitleBar
-import io.github.kibyte_crew.nook.ui.designsystem.LocalGlassSource
 import io.github.kibyte_crew.nook.ui.designsystem.MediaGrid
 import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
+import io.github.kibyte_crew.nook.ui.designsystem.SHAPED_COLUMNS
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
-import io.github.kibyte_crew.nook.ui.designsystem.glassSource
-import io.github.kibyte_crew.nook.ui.designsystem.rememberGlassSource
+import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import kotlinx.coroutines.launch
 
@@ -62,7 +57,8 @@ fun TrashScreen(
     viewModel: TrashViewModel = hiltViewModel()
 ) {
     val trashDays by viewModel.trashDays.collectAsStateWithLifecycle()
-    val items = viewModel.items.collectAsLazyPagingItems()
+    val model by viewModel.items.collectAsStateWithLifecycle()
+    val count = model?.count ?: 0
     val selection = rememberSelectionState()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -76,30 +72,23 @@ fun TrashScreen(
 
     val grid = rememberLazyGridState()
 
-    // What the floating bars frost under the glass theme.
-    val behind = rememberGlassSource()
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 HidingTitleBar(
                     title = if (selection.active) {
-                        pluralStringResource(R.plurals.selected_count, selection.count, selection.count)
+                        stringResource(R.string.select_title)
                     } else {
                         stringResource(R.string.trash_title)
                     },
-                    grid = grid.takeIf { items.itemCount > 0 },
+                    grid = grid.takeIf { count > 0 },
                     selection = if (selection.active) {
                         SelectionTools(
-                            allSelected = selection.isFull(items.itemCount),
+                            allSelected = selection.isFull(count),
                             onClose = selection::clear,
                             onSelectAll = {
-                                selection.selectAll(
-                                    items.itemSnapshotList.items.filterIsInstance<GridEntry.Cell>().map {
-                                        it.item.id
-                                    }
-                                )
+                                selection.selectAll(model?.allIds().orEmpty())
                             },
                             onClear = selection::clear
                         )
@@ -117,9 +106,11 @@ fun TrashScreen(
             }
         },
         bottomBar = {
-            CompositionLocalProvider(LocalGlassSource provides behind) {
+            run {
                 RisingBar(selection.active) {
-                    ActionBar(
+                    SelectionTray(
+                        selection.ids.toList(),
+                        viewModel::thumbnailFile,
                         listOf(
                             BarAction(Icons.Outlined.RestoreFromTrash, stringResource(R.string.trash_restore)) {
                                 viewModel.restore(selection.ids) { report(R.plurals.trash_restored, it) }
@@ -140,18 +131,18 @@ fun TrashScreen(
     ) { padding ->
         val top = padding.calculateTopPadding()
         val bottom = padding.calculateBottomPadding()
-        Box(Modifier.fillMaxSize().glassSource(behind)) {
-            if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+        Box(Modifier.fillMaxSize()) {
+            if (model?.count == 0) {
                 EmptyState(Icons.Outlined.Delete, stringResource(R.string.trash_empty), Modifier.padding(top = top))
             } else {
                 MediaGrid(
-                    items = items,
-                    columns = 4,
+                    model = model ?: GridModel.Empty,
+                    columns = SHAPED_COLUMNS,
                     selection = selection.ids,
                     dragSelect = selection,
                     state = grid,
                     thumbnailFor = viewModel::thumbnailFile,
-                    onClick = { item, _ -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
+                    onClick = { item -> if (selection.active) selection.toggle(item.id) else onOpenItem(item.id) },
                     onLongClick = { selection.toggle(it.id) },
                     showBackupBadge = false,
                     contentPadding = PaddingValues(top = top, bottom = bottom),

@@ -24,6 +24,7 @@ import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import io.github.kibyte_crew.nook.data.sync.BackupRepository
 import io.github.kibyte_crew.nook.disguise.Disguise
+import io.github.kibyte_crew.nook.disguise.shouldSwapIcon
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
@@ -70,6 +72,7 @@ class NookApplication :
         super.onCreate()
         registerAutoLock()
         Disguise.syncShareTarget(this)
+        appScope.launch { Disguise.repairLauncher(this@NookApplication, settings.settings.first().accent) }
         appScope.launch { settings.settings.collect { appLock.lockDelayMs = it.autoLockDelay.millis } }
         appScope.launch { lockSetup.setup.collect { appLock.setRequired(it.required) } }
         // Startup cleanup: stale staging,
@@ -124,6 +127,16 @@ class NookApplication :
                         // A locked album is asked for again, unless Nook opened what is now in front.
                         if (!appLock.inExternalFlow) vaultSpace.closeAlbums()
                         appLock.onAppBackgrounded()
+                        // The icon follows the accent, but changing it restarts the app, so it waits for this.
+                        if (shouldSwapIcon(started, appLock.inExternalFlow)) {
+                            appScope.launch {
+                                val accent = settings.settings.first().accent
+                                // Back in front, or off to another app, by the time the setting was read.
+                                if (shouldSwapIcon(started, appLock.inExternalFlow)) {
+                                    Disguise.showAccentIcon(this@NookApplication, accent)
+                                }
+                            }
+                        }
                     }
                 }
 

@@ -3,7 +3,6 @@ package io.github.kibyte_crew.nook.ui.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.kibyte_crew.nook.data.datastore.AppTheme
 import io.github.kibyte_crew.nook.data.datastore.AutoLockDelay
 import io.github.kibyte_crew.nook.data.datastore.MediaQuality
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
@@ -27,10 +26,6 @@ class OnboardingViewModel @Inject constructor(
     val preferences = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, NookSettings())
 
     val locks = lockSetup.setup.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    fun setTheme(value: AppTheme) {
-        viewModelScope.launch { settings.setTheme(value) }
-    }
 
     fun setQuality(value: MediaQuality) {
         viewModelScope.launch { settings.setDefaultQuality(value) }
