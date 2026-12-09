@@ -24,6 +24,16 @@ Hidden from your gallery and every other app, locked behind a PIN, and backed up
 > **Early software.** It works, but back up anything you can't replace, and keep
 > Drive backup on. If you uninstall Nook before a photo is backed up, that photo is gone.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/img/lock.png" alt="Lock screen" width="190">
+  <img src="docs/img/library.jpg" alt="Library" width="190">
+  <img src="docs/img/viewer.jpg" alt="Viewer" width="190">
+  <img src="docs/img/albums.jpg" alt="Albums" width="190">
+  <img src="docs/img/settings.png" alt="Settings" width="190">
+</p>
+
 ## Why Nook
 
 Android galleries show everything to everything. Nook copies the photos and videos you choose into its
@@ -41,6 +51,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Lock** | 6-digit PIN with growing delays after wrong guesses, plus your screen lock or biometrics. Auto-locks when you leave. Screenshots and recent-apps previews are blocked unless you allow them. |
 | **Decoy vault** | A second PIN opens a separate, harmless vault. It is left out of backups. |
 | **Disguise** | Show Nook as Calculator, Notes, Device Health, System Tools, File Manager, Clock or Compass on your launcher and in other apps' share lists. The home screen icon follows your accent colour. |
+| **Look** | A near-black design with six accent colours to choose from, lime by default. No themes to manage. |
 | **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
 | **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
 | **Albums** | Albums with covers, favourites, a slideshow, per-album lock, and a Trash you can recover from. |
@@ -85,6 +96,10 @@ cd nook
 The APK is written to `app/build/outputs/apk/debug/`. Everything that works on the phone alone, such as the
 vault, albums, compression and export, runs from this build.
 
+A debug build is a separate app (`io.github.kibyte_crew.nook.debug`, shown as "Nook Debug"). It installs beside the
+real Nook with its own vault and settings, and it has no Google sign-in or Drive backup, so it can never touch
+the real app's backup.
+
 ### Drive backup in your own build
 
 Google sign-in is tied to a signing key, so a build you make yourself needs its own Google Cloud setup:
@@ -99,9 +114,6 @@ Google sign-in is tied to a signing key, so a build you make yourself needs its 
    ```properties
    standard.webClientId=your-web-client-id.apps.googleusercontent.com
    ```
-
-A debug build is a separate app (`io.github.kibyte_crew.nook.debug`, shown as "Nook Debug") and has no Google
-sign-in or Drive backup, so it can never touch the real app's backup. Try backup with a release-style build.
 
 Never commit `oauth.properties`, keystores or `google-services.json`.
 
@@ -131,6 +143,8 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and th
 ## Credits and licence
 
 Made by **KiByte Crew: Charged By Community**. Released under the [MIT License](LICENSE).
+
+Type: Barlow Condensed and JetBrains Mono, both under the SIL Open Font License (texts in the app's *Settings → About*).
 
 Nook is an independent project. Google and Google Drive are trademarks of Google LLC, and Nook is not
 affiliated with or endorsed by Google.
