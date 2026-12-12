@@ -107,6 +107,16 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
     // arrive, so the opening animation is never restarted by a new layout.
     val list = ids ?: listOf(ItemId(currentId))
     val pager = rememberPagerState(initialPage = list.indexOf(ItemId(currentId)).coerceAtLeast(0)) { list.size }
+    // Key tracking only finds items within ~130 of the first page, so a photo deeper in the list
+    // would be left behind at page 0. Jump to it explicitly once, when the full list arrives.
+    var positioned by remember { mutableStateOf(false) }
+    LaunchedEffect(ids) {
+        val all = ids ?: return@LaunchedEffect
+        if (positioned) return@LaunchedEffect
+        positioned = true
+        val target = all.indexOf(ItemId(currentId))
+        if (target >= 0 && target != pager.currentPage) pager.scrollToPage(target)
+    }
     var barsVisible by rememberSaveable { mutableStateOf(true) }
     var videoPlayer by remember { mutableStateOf<Player?>(null) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
