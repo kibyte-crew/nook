@@ -127,8 +127,8 @@ internal fun StatTile(value: String, label: String, modifier: Modifier = Modifie
 
 /** Two tiles to a row, level with each other. */
 @Composable
-internal fun StatTiles(tiles: List<Pair<String, String>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun StatTiles(tiles: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (value, label) -> StatTile(value, label, Modifier.weight(1f)) }

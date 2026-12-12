@@ -83,7 +83,7 @@ fun PeopleScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             if (people.isEmpty()) {
-                EmptyState(icon = Icons.Outlined.Face, message = stringResource(R.string.faces_empty))
+                EmptyState(message = stringResource(R.string.faces_empty))
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(108.dp),

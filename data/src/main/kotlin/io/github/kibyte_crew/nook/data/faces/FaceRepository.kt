@@ -43,6 +43,13 @@ class FaceRepository @Inject constructor(
         }
     }
 
+    /** The people on [item], for its details. */
+    fun observePeopleOn(item: ItemId): Flow<List<PersonSummary>> = realVault(emptyList()) {
+        dao.observePeopleOn(item.value).map { rows ->
+            rows.map { PersonSummary(it.id, it.name, it.photos, it.cover, it.fallbackItem?.let(::ItemId), it.hidden) }
+        }
+    }
+
     /** Every name in use, including people with no photo to show just now. */
     fun observeNames(): Flow<List<String>> = realVault(emptyList()) { dao.observeNames() }
 

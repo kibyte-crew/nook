@@ -38,6 +38,8 @@ class FaceTagViewModel @Inject constructor(
 
     fun observeFaces(item: ItemId) = repository.observeFaces(item)
 
+    fun observePeopleOn(item: ItemId) = repository.observePeopleOn(item)
+
     private val mutableTapped = MutableStateFlow<TapResult?>(null)
     private val mutableSearching = MutableStateFlow(false)
 

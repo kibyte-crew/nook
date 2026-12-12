@@ -3,6 +3,8 @@ package io.github.kibyte_crew.nook.ui.designsystem
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -42,8 +44,8 @@ val WarningAmber = Color(0xFFFFB300)
 /** Marks something finished. */
 val SuccessGreen = Color(0xFF34C759)
 
-private fun voltColors(accent: AccentColor) = darkColorScheme(
-    primary = accent.color,
+private fun voltColors(accent: Color) = darkColorScheme(
+    primary = accent,
     onPrimary = Color.Black,
     primaryContainer = Volt.Surface,
     onPrimaryContainer = Volt.Text,
@@ -51,7 +53,7 @@ private fun voltColors(accent: AccentColor) = darkColorScheme(
     onSecondary = Color.Black,
     secondaryContainer = Volt.Surface,
     onSecondaryContainer = Volt.Text,
-    tertiary = accent.color,
+    tertiary = accent,
     error = Volt.Destructive,
     errorContainer = Color(0xFF3A1511),
     inverseSurface = Volt.Surface,
@@ -84,10 +86,18 @@ private val VoltShapes = Shapes(
 )
 
 // Dynamic color is off on purpose: Volt is the whole look.
+// [accent] is null until the saved one has been read.
 @Composable
-fun NookTheme(accent: AccentColor = AccentColor.LIME, content: @Composable () -> Unit) {
+fun NookTheme(accent: AccentColor? = AccentColor.LIME, content: @Composable () -> Unit) {
+    // A change fades across. The animation only starts once the accent is known, so it begins
+    // there and nothing fades from the default as the app opens.
+    val color = if (accent == null) {
+        AccentColor.LIME.color
+    } else {
+        animateColorAsState(accent.color, tween(MOTION_MS), label = "accent").value
+    }
     MaterialTheme(
-        colorScheme = voltColors(accent),
+        colorScheme = voltColors(color),
         typography = remember { voltTypography() },
         shapes = VoltShapes,
         content = content

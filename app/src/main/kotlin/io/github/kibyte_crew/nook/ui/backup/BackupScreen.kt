@@ -68,6 +68,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.BigNumberHeader
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
+import io.github.kibyte_crew.nook.ui.designsystem.OrbitRing
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
 import io.github.kibyte_crew.nook.ui.designsystem.VaultThumbnail
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
@@ -148,6 +149,9 @@ private fun DriveBackupScreen(
             }
             if (account != null) {
                 BackupHero(counts, current.driveCheckAt, newest, viewModel::thumbnailFile)
+                if (current.backupEnabled && run?.state == WorkInfo.State.RUNNING) {
+                    OrbitRing(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(96.dp))
+                }
                 Group(R.string.backup_uploads) {
                     val on = current.backupEnabled
                     SettingRow(

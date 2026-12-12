@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -75,6 +74,9 @@ import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
+import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -93,6 +95,8 @@ fun GalleryScreen(
     onSelectionActive: (Boolean) -> Unit = {},
     onImport: (() -> Unit)? = null,
     onOpenBackup: () -> Unit = {},
+    /** Each value scrolls the library back to its start. */
+    toTop: Flow<Unit> = emptyFlow(),
     viewModel: GalleryViewModel = hiltViewModel()
 ) {
     val picking = addToAlbumId != null
@@ -106,6 +110,7 @@ fun GalleryScreen(
     val selection = rememberSelectionState()
     var dialog by rememberSaveable { mutableStateOf(GalleryDialog.NONE) }
     val snackbar = remember { SnackbarHostState() }
+    val offerUndo = LocalOfferUndo.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     val openPicker = onImport.takeUnless { picking }
@@ -125,6 +130,7 @@ fun GalleryScreen(
     LaunchedEffect(selection.active) { onSelectionActive(selection.active) }
     // The grid on screen; the title follows it.
     var grid by remember { mutableStateOf<LazyGridState?>(null) }
+    LaunchedEffect(toTop) { toTop.collect { grid?.animateScrollToItem(0) } }
 
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
@@ -263,8 +269,7 @@ fun GalleryScreen(
                         shown.filter != GalleryFilter.ALL
                     ) {
                         EmptyState(
-                            modifier = Modifier.padding(top = top),
-                            icon = Icons.Outlined.PhotoLibrary,
+                            modifier = Modifier.padding(top = top, bottom = underBar),
                             message = stringResource(
                                 when (shown.filter) {
                                     GalleryFilter.VIDEOS -> R.string.filter_no_videos
@@ -278,8 +283,7 @@ fun GalleryScreen(
                         )
                     } else if (model?.count == 0) {
                         EmptyState(
-                            modifier = Modifier.padding(top = top),
-                            icon = Icons.Outlined.PhotoLibrary,
+                            modifier = Modifier.padding(top = top, bottom = underBar),
                             message = stringResource(R.string.gallery_empty),
                             actionLabel = openPicker?.let { stringResource(R.string.action_import) },
                             onAction = openPicker
@@ -291,6 +295,7 @@ fun GalleryScreen(
                             state = state,
                             selection = selection.ids,
                             added = alreadyIn,
+                            leaving = viewModel.leaving,
                             thumbnailFor = viewModel::thumbnailFile,
                             onClick = { item ->
                                 if (selection.active || picking) selection.toggle(item.id) else onOpenItem(item.id)
@@ -354,6 +359,7 @@ fun GalleryScreen(
             onConfirm = {
                 dialog = GalleryDialog.NONE
                 viewModel.trash(selection.ids)
+                offerUndo(selection.ids)
                 selection.clear()
             },
             onDismiss = { dialog = GalleryDialog.NONE }

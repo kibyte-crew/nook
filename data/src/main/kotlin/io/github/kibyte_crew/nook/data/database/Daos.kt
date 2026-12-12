@@ -31,11 +31,12 @@ data class AlbumSummaryRow(
     /** The chosen cover, if it is still in the album. */
     val chosenCover: String?,
     val itemCount: Int,
-    /** The four most recently added active items, newest first. */
+    /** The five most recently added active items, newest first. */
     val recent0: String?,
     val recent1: String?,
     val recent2: String?,
-    val recent3: String?
+    val recent3: String?,
+    val recent4: String?
 )
 
 data class LifecycleMatch(val id: String, val lifecycle: io.github.kibyte_crew.nook.data.model.Lifecycle)
@@ -146,6 +147,9 @@ interface ItemDao {
 
     @Query("UPDATE items SET favorite = :favorite, updatedAt = :now WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean, now: Long)
+
+    @Query("UPDATE items SET capturedAt = :capturedAt, updatedAt = :now WHERE id = :id")
+    suspend fun setCapturedAt(id: String, capturedAt: Long, now: Long)
 
     @Query(
         """
@@ -380,7 +384,10 @@ interface AlbumDao {
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 2) AS recent2,
           (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
              WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
-             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 3) AS recent3
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 3) AS recent3,
+          (SELECT ai.itemId FROM album_items ai JOIN items i ON i.id = ai.itemId
+             WHERE ai.albumId = a.id AND i.lifecycle = 'ACTIVE'
+             ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 4) AS recent4
         FROM albums a
         WHERE a.decoy = :decoy
         ORDER BY a.sortOrder, a.updatedAt DESC

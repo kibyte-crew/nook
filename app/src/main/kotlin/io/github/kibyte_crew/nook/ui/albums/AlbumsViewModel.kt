@@ -7,6 +7,7 @@ import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.faces.FaceRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
@@ -36,6 +37,12 @@ class AlbumsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun thumbnailFile(id: ItemId): File = itemRepository.thumbnailFile(id)
+
+    /** A photo's own file, which stays sharp at the width of a cover; otherwise the thumbnail. */
+    suspend fun coverFile(id: ItemId): File = itemRepository.getItems(listOf(id)).firstOrNull()
+        ?.takeIf { it.kind == ItemKind.PHOTO }
+        ?.let(itemRepository::localMediaFile)
+        ?: thumbnailFile(id)
 
     fun create(name: String, onCreated: (AlbumId) -> Unit) {
         viewModelScope.launch { onCreated(albumRepository.create(name)) }

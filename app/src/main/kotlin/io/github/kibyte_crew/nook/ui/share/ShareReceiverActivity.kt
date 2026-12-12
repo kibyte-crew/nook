@@ -51,7 +51,7 @@ class ShareReceiverActivity : FragmentActivity() {
         viewModel.start(sharedUris(intent))
         setContent {
             val accent by remember { settings.settings.map { it.accent } }
-                .collectAsStateWithLifecycle(AccentColor.LIME)
+                .collectAsStateWithLifecycle<AccentColor?>(null)
             // Censored until the setting has been read, so nothing shows clear for a moment.
             val censored by remember { settings.settings.map { it.censorThumbnails } }.collectAsStateWithLifecycle(true)
             NookTheme(accent) {

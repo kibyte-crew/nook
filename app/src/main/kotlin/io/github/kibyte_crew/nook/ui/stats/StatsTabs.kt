@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -21,6 +23,7 @@ import io.github.kibyte_crew.nook.data.stats.OTHER_TYPE
 import io.github.kibyte_crew.nook.data.stats.Resolution
 import io.github.kibyte_crew.nook.data.stats.Shape
 import io.github.kibyte_crew.nook.data.stats.VaultStats
+import io.github.kibyte_crew.nook.ui.designsystem.FanningCards
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.VaultThumbnail
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
@@ -278,5 +281,12 @@ internal fun BackupTab(ui: StatsUi) {
 
 @Composable
 internal fun NothingYet() {
-    Text(stringResource(R.string.stats_nothing), color = Volt.TextDim)
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        FanningCards(72.dp)
+        Text(stringResource(R.string.stats_nothing), color = Volt.TextDim, textAlign = TextAlign.Center)
+    }
 }

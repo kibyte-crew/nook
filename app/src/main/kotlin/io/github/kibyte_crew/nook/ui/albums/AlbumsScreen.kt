@@ -9,21 +9,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,30 +27,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.AlbumId
-import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.ui.designsystem.FanningCards
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
-import io.github.kibyte_crew.nook.ui.designsystem.VaultThumbnail
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
 import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
 import io.github.kibyte_crew.nook.ui.faces.FacesRow
 import io.github.kibyte_crew.nook.ui.faces.PeopleFilter
 import io.github.kibyte_crew.nook.ui.faces.matching
-import java.io.File
 
 /**
- * Album grid, ending in a fixed Trash tile. [creating] is owned by the caller because the button
+ * Albums as wide covers, ending in a Trash row. [creating] is owned by the caller because the button
  * that starts a new album sits in the floating bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +59,7 @@ fun AlbumsScreen(
     onOpenPerson: (String) -> Unit,
     onOpenPeople: () -> Unit,
     creating: Boolean,
+    onCreate: () -> Unit,
     onCreatingDone: () -> Unit,
     viewModel: AlbumsViewModel = hiltViewModel()
 ) {
@@ -87,29 +80,25 @@ fun AlbumsScreen(
                 if (people.isNotEmpty()) {
                     item(key = "faces") { FacesRow(people.matching(PeopleFilter.ALL), onOpenPerson, onOpenPeople) }
                 }
-                items(list, key = { it.album.id.value }) { summary ->
-                    AlbumBlock(
+                if (list.isEmpty()) {
+                    item(key = "none") { NoAlbums(onCreate) }
+                }
+                itemsIndexed(list, key = { _, album -> album.album.id.value }) { index, summary ->
+                    AlbumHero(
                         modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         name = summary.album.name,
                         count = summary.itemCount,
                         pinned = summary.album.pinned,
                         previews = summary.previewIds,
-                        chosenCover = summary.chosenCover,
-                        thumbnailFor = viewModel::thumbnailFile,
+                        // Neighbours change at different moments.
+                        order = index,
+                        coverFile = viewModel::coverFile,
                         onClick = { onOpenAlbum(summary.album.id) }
                     )
                 }
                 // Always there, and never previews what was thrown away.
                 item(key = "trash") {
-                    AlbumBlock(
-                        modifier = Modifier.animateItem().padding(horizontal = 16.dp),
-                        name = stringResource(R.string.trash_title),
-                        count = trashedCount,
-                        previews = emptyList(),
-                        chosenCover = false,
-                        thumbnailFor = viewModel::thumbnailFile,
-                        onClick = onOpenTrash
-                    )
+                    TrashRow(trashedCount, onOpenTrash, Modifier.animateItem().padding(horizontal = 16.dp))
                 }
             }
         }
@@ -128,59 +117,38 @@ fun AlbumsScreen(
     }
 }
 
-private const val STRIP_COUNT = 4
-private const val COVER_ASPECT = 2.4f
-
-/** A large count, the name, and up to four recent items; a chosen cover is one wide picture instead. */
 @Composable
-private fun AlbumBlock(
-    name: String,
-    count: Int,
-    previews: List<ItemId>,
-    chosenCover: Boolean,
-    thumbnailFor: (ItemId) -> File,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    pinned: Boolean = false
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val items = pluralStringResource(R.plurals.item_count, count, count)
-    val description = listOfNotNull(name, items, stringResource(R.string.album_pinned).takeIf { pinned })
-        .joinToString()
+private fun NoAlbums(onCreate: () -> Unit) {
     Column(
-        modifier
-            .pressDown(interaction)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Volt.Surface)
-            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            VoltHeading(count.toString(), size = 56.sp, color = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                VoltHeading(name, size = 24.sp, maxLines = 2)
-                VoltLabel(items)
-            }
-            if (pinned) Icon(Icons.Outlined.PushPin, contentDescription = null, tint = Volt.TextDim)
-        }
-        // An empty album shows no pictures.
-        if (previews.isNotEmpty()) {
-            if (chosenCover) {
-                VaultThumbnail(
-                    previews.first(),
-                    thumbnailFor(previews.first()),
-                    Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT)
-                )
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    previews.take(STRIP_COUNT).forEach {
-                        VaultThumbnail(it, thumbnailFor(it), Modifier.weight(1f).aspectRatio(1f))
-                    }
-                    repeat(STRIP_COUNT - previews.size.coerceAtMost(STRIP_COUNT)) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
+        FanningCards(EMPTY_ART_HEIGHT)
+        VoltHeading(stringResource(R.string.albums_empty_title), size = 28.sp)
+        Text(stringResource(R.string.albums_empty_body), color = Volt.TextDim, textAlign = TextAlign.Center)
+        VoltButton(stringResource(R.string.album_new), onCreate)
     }
 }
+
+/** A slim row, so the covers stay the main thing on the screen. */
+@Composable
+private fun TrashRow(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .pressDown(interaction)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Volt.Surface)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        VoltHeading(stringResource(R.string.trash_title), size = 22.sp, modifier = Modifier.weight(1f))
+        VoltLabel(pluralStringResource(R.plurals.item_count, count, count))
+    }
+}
+
+private val EMPTY_ART_HEIGHT = 100.dp

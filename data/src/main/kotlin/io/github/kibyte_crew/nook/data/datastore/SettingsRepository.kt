@@ -114,7 +114,9 @@ data class NookSettings(
     /** A restore brought face data and the user hasn't said yet whether to use it. */
     val faceRestorePrompt: Boolean = false,
     /** Face data was deleted here; older copies in Drive that hold it still have to go. */
-    val facePurgePending: Boolean = false
+    val facePurgePending: Boolean = false,
+    /** The note that imported originals stay in the gallery has been read. */
+    val originalsNoteShown: Boolean = false
 ) {
     companion object {
         const val DEFAULT_REMOTE_CACHE_BYTES = 2_000_000_000L
@@ -219,6 +221,8 @@ interface SettingsRepository {
 
     suspend fun setAccent(value: AccentColor)
 
+    suspend fun setOriginalsNoteShown()
+
     suspend fun clear()
 }
 
@@ -263,6 +267,7 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val DEVICE_AUTH_LOCK = booleanPreferencesKey("device_auth_lock")
         val ACCENT = stringPreferencesKey("volt_accent")
+        val ORIGINALS_NOTE_SHOWN = booleanPreferencesKey("originals_note_shown")
         val GALLERY_SORT = stringPreferencesKey("gallery_sort")
         val AUTO_LOCK = booleanPreferencesKey("auto_lock")
     }
@@ -309,7 +314,8 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
             accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.LIME,
             faceRecognition = p[Keys.FACE_RECOGNITION] ?: false,
             faceRestorePrompt = p[Keys.FACE_RESTORE_PROMPT] ?: false,
-            facePurgePending = (p[Keys.FACE_PURGE_REQUESTS] ?: 0) > 0
+            facePurgePending = (p[Keys.FACE_PURGE_REQUESTS] ?: 0) > 0,
+            originalsNoteShown = p[Keys.ORIGINALS_NOTE_SHOWN] ?: false
         )
     }.distinctUntilChanged()
 
@@ -451,6 +457,8 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     }
 
     override suspend fun setAccent(value: AccentColor) = set(Keys.ACCENT, value.name)
+
+    override suspend fun setOriginalsNoteShown() = set(Keys.ORIGINALS_NOTE_SHOWN, true)
 
     override suspend fun setDefaultSort(value: GallerySort) = set(Keys.GALLERY_SORT, value.name)
 

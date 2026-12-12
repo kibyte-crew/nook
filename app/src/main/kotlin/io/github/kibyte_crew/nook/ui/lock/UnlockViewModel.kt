@@ -36,6 +36,8 @@ data class UnlockState(
     val entered: String = "",
     val verifying: Boolean = false,
     val wrongAttempts: Int = 0,
+    /** Goes up with each wrong PIN entered, so the screen can react to every one. */
+    val rejections: Int = 0,
     val attemptsBeforeDelay: Int? = null,
     val lockoutRemainingMs: Long = 0,
     val deviceAuthFailed: Boolean = false,
@@ -146,6 +148,7 @@ class UnlockViewModel @Inject constructor(
                             entered = "",
                             verifying = false,
                             wrongAttempts = result.failedAttempts,
+                            rejections = it.rejections + 1,
                             attemptsBeforeDelay = (LockoutPolicy.FREE_ATTEMPTS - result.failedAttempts + 1)
                                 .takeIf { left -> left > 0 }
                         )

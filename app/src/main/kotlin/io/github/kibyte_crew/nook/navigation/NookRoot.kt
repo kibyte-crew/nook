@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,6 +69,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.FloatingTabBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalDestinationScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalSharedTransitionScope
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
+import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
@@ -85,10 +89,13 @@ import io.github.kibyte_crew.nook.ui.restore.RestoreScreen
 import io.github.kibyte_crew.nook.ui.settings.FaceRestoreSheet
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
 import io.github.kibyte_crew.nook.ui.stats.StatsScreen
+import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
+import io.github.kibyte_crew.nook.ui.trash.rememberTrashUndo
 import io.github.kibyte_crew.nook.ui.viewer.SlideshowScreen
 import io.github.kibyte_crew.nook.ui.viewer.ViewerScreen
 import kotlin.reflect.KClass
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * Gate: onboarding until a PIN exists; afterwards the vault UI, replaced by the unlock screen
@@ -111,7 +118,11 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
             AnimatedContent(
                 targetState = state,
                 transitionSpec = {
-                    if (targetState.screen == Screen.VAULT && initialState.screen != Screen.LOADING) {
+                    if (targetState.screen == Screen.VAULT && initialState.screen == Screen.LOCK) {
+                        // The lock screen lifts off the library, which waits underneath. Both PINs alike.
+                        (EnterTransition.None togetherWith slideOutVertically(tween(MOTION_MS)) { -it })
+                            .apply { targetContentZIndex = -1f }
+                    } else if (targetState.screen == Screen.VAULT && initialState.screen != Screen.LOADING) {
                         (fadeIn(tween(TRANSITION_MS)) + scaleIn(tween(TRANSITION_MS), initialScale = UNLOCK_SCALE))
                             .togetherWith(fadeOut(tween(TRANSITION_MS)))
                     } else {
@@ -126,7 +137,9 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
                     Screen.ONBOARDING -> OnboardingNavHost()
                     Screen.LOCK -> UnlockScreen()
                     Screen.REPLACED -> ReplacedScreen()
-                    Screen.VAULT -> {
+                    // Asked of the live state too: a screen on its way out stays composed, and the
+                    // vault must be gone the moment it is locked.
+                    Screen.VAULT -> if (state.screen == Screen.VAULT) {
                         val decoy = (shown as RootState.Vault).decoy
                         // Each vault keeps its own place, so neither shows the other's screens.
                         vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
@@ -157,6 +170,7 @@ private val RootState.screen
     }
 
 private const val UNLOCK_SCALE = 0.96f
+private val VIEWER_BAR_HEIGHT = 150.dp
 
 @Composable
 private fun OnboardingNavHost() {
@@ -213,6 +227,7 @@ private fun VaultNavHost(decoy: Boolean) {
     // Hosted here so the floating bar and the empty gallery share one picker and progress dialog.
     val importPhotos = rememberImportLauncher(decoy)
     var creatingAlbum by rememberSaveable { mutableStateOf(false) }
+    val libraryToTop = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val onTab = topLevels.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
     // Selection mode puts its own actions where the tabs are.
     val showBottomBar = onTab && !selecting
@@ -221,10 +236,12 @@ private fun VaultNavHost(decoy: Boolean) {
     val systemBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var measuredBar by remember { mutableStateOf<Dp?>(null) }
     val barHeight = measuredBar ?: (76.dp + systemBar)
+    val undoHost = remember { SnackbarHostState() }
+    val offerUndo = rememberTrashUndo(undoHost)
 
     Box(Modifier.fillMaxSize()) {
         SharedTransitionLayout(Modifier) {
-            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this, LocalOfferUndo provides offerUndo) {
                 NavHost(
                     nav,
                     startDestination = GalleryRoute,
@@ -241,7 +258,8 @@ private fun VaultNavHost(decoy: Boolean) {
                                 onOpenItem = { id -> nav.navigate(ViewerRoute(id.value)) },
                                 onSelectionActive = { selecting = it },
                                 onImport = importPhotos,
-                                onOpenBackup = { nav.navigate(BackupRoute) }
+                                onOpenBackup = { nav.navigate(BackupRoute) },
+                                toTop = libraryToTop
                             )
                         }
                     }
@@ -262,6 +280,7 @@ private fun VaultNavHost(decoy: Boolean) {
                                 onOpenPerson = { id -> nav.navigate(PersonRoute(id)) },
                                 onOpenPeople = { nav.navigate(PeopleRoute) },
                                 creating = creatingAlbum,
+                                onCreate = { creatingAlbum = true },
                                 onCreatingDone = { creatingAlbum = false }
                             )
                         }
@@ -341,7 +360,13 @@ private fun VaultNavHost(decoy: Boolean) {
                     }
                     // Full bleed: the viewer handles system bars itself.
                     composable<ViewerRoute> {
-                        Destination(PaddingValues()) { ViewerScreen(onBack = nav::popBackStack) }
+                        Destination(PaddingValues()) {
+                            ViewerScreen(
+                                onBack = nav::popBackStack,
+                                onOpenPerson = { id -> nav.navigate(PersonRoute(id)) },
+                                onOpenAlbum = { id -> nav.navigate(AlbumDetailRoute(id.value)) }
+                            )
+                        }
                     }
                 }
             }
@@ -354,6 +379,10 @@ private fun VaultNavHost(decoy: Boolean) {
         ) {
             fun isOn(t: TopLevel) = destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true
             fun open(t: TopLevel) {
+                // A tap on Library while already there goes back to the start of it.
+                if (t.route == GalleryRoute && destination?.hasRoute(GalleryRoute::class) == true) {
+                    libraryToTop.tryEmit(Unit)
+                }
                 nav.navigate(t.route) {
                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
@@ -376,6 +405,17 @@ private fun VaultNavHost(decoy: Boolean) {
                 )
             }
         }
+        SnackbarHost(
+            undoHost,
+            Modifier.align(Alignment.BottomCenter).padding(
+                bottom = when {
+                    showBottomBar -> barHeight
+                    // Clear of the viewer's own actions.
+                    backStack?.isViewer() == true -> systemBar + VIEWER_BAR_HEIGHT
+                    else -> systemBar
+                }
+            )
+        )
     }
 }
 

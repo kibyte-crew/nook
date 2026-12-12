@@ -1,5 +1,8 @@
 package io.github.kibyte_crew.nook.ui.gallery
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,7 +18,9 @@ import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.repository.TrashRepository
+import io.github.kibyte_crew.nook.ui.designsystem.GONE_MS
 import io.github.kibyte_crew.nook.ui.designsystem.GridModel
+import io.github.kibyte_crew.nook.ui.designsystem.SHRINK_MS
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -112,8 +117,20 @@ class GalleryViewModel @Inject constructor(
         galleryView.choose(value)
     }
 
+    /** Items shrinking out of the grid on their way to Trash. */
+    var leaving by mutableStateOf(emptySet<ItemId>())
+        private set
+
     fun trash(ids: Set<ItemId>) {
-        viewModelScope.launch { trashRepository.trash(ids) }
+        val moved = ids.toSet()
+        leaving += moved
+        viewModelScope.launch {
+            delay(SHRINK_MS.toLong())
+            trashRepository.trash(moved)
+            // Kept small until the grid has dropped them, then forgotten, so Undo shows them again.
+            delay(GONE_MS)
+            leaving -= moved
+        }
     }
 
     fun addToAlbum(album: AlbumId, ids: Set<ItemId>, onAdded: (Int) -> Unit = {}) {

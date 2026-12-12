@@ -92,6 +92,8 @@ fun MediaGrid(
     scrollLabel: ((GridItem) -> String?)? = null,
     header: (@Composable () -> Unit)? = null,
     added: Set<ItemId> = emptySet(),
+    /** Items on their way to Trash, which shrink away. */
+    leaving: Set<ItemId> = emptySet(),
     /** Lets a long press be dragged on to choose a range. */
     dragSelect: SelectionState? = null
 ) {
@@ -152,6 +154,7 @@ fun MediaGrid(
                             compact = shownColumns > COMPACT_ABOVE,
                             added = item.id in added,
                             aspect = aspect,
+                            modifier = Modifier.shrinkAway(item.id in leaving),
                             onClick = { onClick(item) },
                             onLongClick = { onLongClick(item) },
                             // The grid handles the press itself when it can be dragged.
@@ -207,7 +210,8 @@ fun ThumbnailCell(
     compact: Boolean = false,
     added: Boolean = false,
     holds: Boolean = true,
-    aspect: Float = 1f
+    aspect: Float = 1f,
+    modifier: Modifier = Modifier
 ) {
     val kindLabel = stringResource(if (item.kind == ItemKind.VIDEO) R.string.cd_video else R.string.cd_photo)
     val context = LocalContext.current
@@ -215,6 +219,7 @@ fun ThumbnailCell(
     // one stays on screen while it loads.
     val censored = LocalCensored.current
     val cacheKey = if (censored) censoredCacheKey(item.id) else thumbnailCacheKey(item.id)
+    val placeholderKey = censorPlaceholderKey(item.id, censored)
     val request = remember(file, compact, censored) {
         ImageRequest.Builder(context)
             .data(file)
@@ -222,11 +227,11 @@ fun ThumbnailCell(
             .censor(censored)
             .crossfade(MOTION_MS)
             .memoryCacheKey(cacheKey)
-            .placeholderMemoryCacheKey(cacheKey)
+            .placeholderMemoryCacheKey(placeholderKey)
             .build()
     }
     Box(
-        Modifier
+        modifier
             .aspectRatio(aspect)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics {

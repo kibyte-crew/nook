@@ -3,8 +3,11 @@ package io.github.kibyte_crew.nook.ui.lock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +38,8 @@ import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
 import io.github.kibyte_crew.nook.ui.designsystem.LockPage
 import io.github.kibyte_crew.nook.ui.designsystem.PinBars
 import io.github.kibyte_crew.nook.ui.designsystem.PinPad
+import io.github.kibyte_crew.nook.ui.designsystem.Volt
+import io.github.kibyte_crew.nook.ui.onboarding.DotField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,52 +49,56 @@ fun PinScreen(onDone: () -> Unit, viewModel: PinViewModel = hiltViewModel()) {
     BackHandler(onBack = back)
     LaunchedEffect(state.done) { if (state.done) onDone() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+    Box(Modifier.fillMaxSize().background(Volt.Background)) {
+        DotField(Modifier.matchParentSize())
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                )
+            }
+        ) { padding ->
+            LockPage(
+                Modifier.padding(padding),
+                content = {
+                    AnimatedContent(
+                        state.stage,
+                        transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = true) },
+                        label = "pinStage"
+                    ) { stage ->
+                        Column(Modifier.fillMaxWidth()) {
+                            LockHeading(
+                                stringResource(stage.title(state.task)),
+                                stringResource(stage.body(state.task)),
+                                problem = message(state)
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(20.dp))
+                    PinBars(
+                        length = state.entered.length,
+                        isError = state.problem != PinProblem.NONE,
+                        modifier = Modifier.align(Alignment.Start)
+                    )
+                    Spacer(Modifier.height(16.dp))
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                bottom = {
+                    if (state.busy) {
+                        CircularProgressIndicator()
+                    } else {
+                        PinPad(onDigit = viewModel::onDigit, onBackspace = viewModel::onBackspace)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
             )
         }
-    ) { padding ->
-        LockPage(
-            Modifier.padding(padding),
-            content = {
-                AnimatedContent(
-                    state.stage,
-                    transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = true) },
-                    label = "pinStage"
-                ) { stage ->
-                    Column(Modifier.fillMaxWidth()) {
-                        LockHeading(
-                            stringResource(stage.title(state.task)),
-                            stringResource(stage.body(state.task)),
-                            problem = message(state)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                PinBars(
-                    length = state.entered.length,
-                    isError = state.problem != PinProblem.NONE,
-                    modifier = Modifier.align(Alignment.Start)
-                )
-                Spacer(Modifier.height(16.dp))
-            },
-            bottom = {
-                if (state.busy) {
-                    CircularProgressIndicator()
-                } else {
-                    PinPad(onDigit = viewModel::onDigit, onBackspace = viewModel::onBackspace)
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        )
     }
 }
 

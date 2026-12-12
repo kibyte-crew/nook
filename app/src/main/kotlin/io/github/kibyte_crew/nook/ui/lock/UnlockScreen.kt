@@ -10,15 +10,20 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
@@ -29,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +54,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.navigation.enterScreen
 import io.github.kibyte_crew.nook.navigation.exitScreen
 import io.github.kibyte_crew.nook.ui.designsystem.LockHeading
@@ -60,7 +67,11 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.WarningAmber
 import io.github.kibyte_crew.nook.ui.designsystem.headlineSize
+import io.github.kibyte_crew.nook.ui.designsystem.shakeOnReject
 import io.github.kibyte_crew.nook.ui.designsystem.tightLines
+import io.github.kibyte_crew.nook.ui.onboarding.DotField
+import io.github.kibyte_crew.nook.ui.onboarding.MarqueeBand
+import io.github.kibyte_crew.nook.ui.onboarding.PinDots
 import io.github.kibyte_crew.nook.ui.settings.label
 
 /** Full-screen, opaque unlock. */
@@ -104,10 +115,14 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
         if (activity?.isChangingConfigurations != true) viewModel.restart()
     }
 
+    // As on the lock screen's words: nothing moves behind a disguise.
+    val disguised = remember { activity != null && Disguise.current(activity) != Disguise.NOOK }
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.background(Volt.Background).safeDrawingPadding()) {
+        Box(Modifier.background(Volt.Background)) {
+            if (!disguised) DotField(Modifier.matchParentSize())
             AnimatedContent(
                 state.step,
+                Modifier.safeDrawingPadding(),
                 transitionSpec = { enterScreen(slide = true) togetherWith exitScreen(slide = false) },
                 label = "step"
             ) { step ->
@@ -145,9 +160,17 @@ private fun LockedLabel() {
 /** The word of the headline that takes the accent. */
 private const val ACCENT_LINE = 2
 private const val UNLOCK_HEADLINE_SP = 92f
+private const val BAND_SHARE = 0.4f
+private const val LOCK_DOTS = 6
 
 @Composable
 private fun DeviceAuthStep(state: UnlockState, onUnlock: () -> Unit) {
+    val context = LocalContext.current
+    // A disguised Nook keeps the still screen: words sliding past about privacy would give it away.
+    if (remember { Disguise.current(context) } == Disguise.NOOK) {
+        MarqueeLock(state, onUnlock)
+        return
+    }
     LockPage(
         content = {
             Row(
@@ -209,6 +232,58 @@ private fun DeviceAuthStep(state: UnlockState, onUnlock: () -> Unit) {
     )
 }
 
+/** The first run's moving words and filling dots, over the way in. Large text or a short screen scrolls. */
+@Composable
+private fun MarqueeLock(state: UnlockState, onUnlock: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val band = maxHeight * BAND_SHARE
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+                .padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.padding(horizontal = 24.dp)) { LockedLabel() }
+            MarqueeBand(stringArrayResource(R.array.onboarding_marquee), Modifier.fillMaxWidth().height(band))
+            Spacer(Modifier.weight(1f))
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PinDots(LOCK_DOTS)
+                // A failed attempt is said under the dots.
+                val failed = state.deviceAuthFailed
+                Text(
+                    stringResource(if (failed) R.string.unlock_not_verified else R.string.unlock_locked_body),
+                    color = if (failed) Volt.Destructive else Volt.TextDim,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                VoltButton(
+                    stringResource(R.string.unlock_action),
+                    onUnlock,
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.Outlined.Fingerprint,
+                    big = true
+                )
+                Spacer(Modifier.height(14.dp))
+                VoltLabel(
+                    stringResource(R.string.unlock_auto_lock, stringResource(state.autoLockDelay.label())),
+                    Modifier.fillMaxWidth(),
+                    align = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
     val locked = state.lockoutRemainingMs > 0
@@ -246,7 +321,7 @@ private fun PinStep(state: UnlockState, viewModel: UnlockViewModel) {
             PinBars(
                 length = state.entered.length,
                 isError = state.wrongAttempts > 0 && state.entered.isEmpty(),
-                modifier = Modifier.align(Alignment.Start)
+                modifier = Modifier.align(Alignment.Start).shakeOnReject(state.rejections)
             )
             Spacer(Modifier.height(16.dp))
         },

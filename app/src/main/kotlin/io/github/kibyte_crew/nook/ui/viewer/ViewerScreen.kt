@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,12 +31,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +72,7 @@ import coil3.size.Size
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.faces.PhotoFace
 import io.github.kibyte_crew.nook.data.faces.TapResult
+import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -87,7 +91,11 @@ import io.github.kibyte_crew.nook.ui.designsystem.aboveItemTransition
 import io.github.kibyte_crew.nook.ui.designsystem.censoredCacheKey
 import io.github.kibyte_crew.nook.ui.designsystem.isInTransition
 import io.github.kibyte_crew.nook.ui.designsystem.itemTransition
+import io.github.kibyte_crew.nook.ui.designsystem.pop
+import io.github.kibyte_crew.nook.ui.designsystem.shrinkAway
 import io.github.kibyte_crew.nook.ui.designsystem.thumbnailCacheKey
+import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
+import kotlinx.coroutines.launch
 import me.saket.telephoto.ExperimentalTelephotoApi
 import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
@@ -99,12 +107,22 @@ private const val ZOOMED_FRACTION = 0.01f
 
 /** Full-screen photo and video pager. Tap toggles the bars; swipe down closes. */
 @Composable
-fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel()) {
-    run { Viewer(onBack, viewModel) }
+fun ViewerScreen(
+    onBack: () -> Unit,
+    onOpenPerson: (String) -> Unit,
+    onOpenAlbum: (AlbumId) -> Unit,
+    viewModel: ViewerViewModel = hiltViewModel()
+) {
+    Viewer(onBack, onOpenPerson, onOpenAlbum, viewModel)
 }
 
 @Composable
-private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
+private fun Viewer(
+    onBack: () -> Unit,
+    onOpenPerson: (String) -> Unit,
+    onOpenAlbum: (AlbumId) -> Unit,
+    viewModel: ViewerViewModel
+) {
     val ids by viewModel.ids.collectAsStateWithLifecycle()
     // Everything in view was removed (e.g. the last item moved to Trash).
     if (ids?.isEmpty() == true) {
@@ -132,8 +150,13 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
     var barsVisible by rememberSaveable { mutableStateOf(true) }
     var videoPlayer by remember { mutableStateOf<Player?>(null) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    var editingDate by rememberSaveable { mutableStateOf(false) }
     var confirmTrash by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val offerUndo = LocalOfferUndo.current
+    // Moved only by a tap on the heart, never by arriving at a favourite.
+    val heart = remember { Animatable(1f) }
+    val heartScope = rememberCoroutineScope()
     var pickAlbum by rememberSaveable { mutableStateOf(false) }
     var newAlbum by rememberSaveable { mutableStateOf(false) }
     val albums by viewModel.albums.collectAsStateWithLifecycle()
@@ -261,8 +284,13 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                     },
                     BarAction(
                         if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        stringResource(if (favorite) R.string.viewer_favourited else R.string.viewer_favourite)
-                    ) { viewModel.setFavorite(shownId, !favorite) },
+                        stringResource(if (favorite) R.string.viewer_favourited else R.string.viewer_favourite),
+                        highlighted = favorite,
+                        iconScale = { heart.value }
+                    ) {
+                        if (!favorite) heartScope.launch { heart.pop() }
+                        viewModel.setFavorite(shownId, !favorite)
+                    },
                     BarAction(
                         Icons.Outlined.Delete,
                         stringResource(R.string.action_delete),
@@ -309,7 +337,18 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                     actions = {
                         val video = shownItem?.kind == ItemKind.VIDEO
                         // Sideways there is room for these.
-                        if (wide) actions.forEach { ViewerButton(it.icon, it.label, onClick = it.onClick) }
+                        if (wide) {
+                            val accent = MaterialTheme.colorScheme.primary
+                            actions.forEach {
+                                ViewerButton(
+                                    it.icon,
+                                    it.label,
+                                    tint = if (it.highlighted) accent else Color.White,
+                                    iconScale = it.iconScale,
+                                    onClick = it.onClick
+                                )
+                            }
+                        }
                         ViewerButton(Icons.Outlined.Info, stringResource(R.string.viewer_info)) { showInfo = true }
                         // Sideways, loop is already among the video controls.
                         ViewerMenu(menu, !video, videoPlayer.takeIf { video && !wide })
@@ -350,11 +389,44 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
             tagger.clearTap()
         }
     }
+    val peopleHere by remember(shownId) { tagger.observePeopleOn(shownId) }.collectAsStateWithLifecycle(emptyList())
     if (showInfo) {
         shownItem?.let { item ->
+            val links = InfoLinks(
+                // Tagging is for photos, and only while face recognition is on.
+                people = peopleHere.takeIf { canTag && item.kind == ItemKind.PHOTO },
+                albums = albums.filter { it.album.id in albumsWithItem },
+                thumbnailFor = viewModel::thumbnailFile,
+                onOpenPerson = {
+                    showInfo = false
+                    onOpenPerson(it)
+                },
+                onAddPerson = {
+                    showInfo = false
+                    facesFor = item.id.value
+                    barsVisible = true
+                },
+                onOpenAlbum = {
+                    showInfo = false
+                    onOpenAlbum(it)
+                },
+                onAddAlbum = {
+                    showInfo = false
+                    pickAlbum = true
+                }
+            )
             ItemInfoSheet(
                 item,
                 onDismiss = { showInfo = false },
+                links = links.takeUnless { viewModel.inTrash },
+                onEditDate = if (viewModel.inTrash) {
+                    null
+                } else {
+                    {
+                        showInfo = false
+                        editingDate = true
+                    }
+                },
                 onCompress = if (viewModel.inTrash) {
                     null
                 } else {
@@ -365,6 +437,17 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                 }
             )
         }
+    }
+    val dated = shownItem
+    if (editingDate && dated != null) {
+        EditDateSheet(
+            current = dated.displayTime,
+            onSave = {
+                editingDate = false
+                viewModel.setTakenAt(dated.id, it)
+            },
+            onDismiss = { editingDate = false }
+        )
     }
     if (pickAlbum) {
         AlbumPickerSheet(
@@ -415,6 +498,7 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
             onConfirm = {
                 confirmTrash = false
                 viewModel.trash(shownId)
+                offerUndo(listOf(shownId))
             },
             onDismiss = { confirmTrash = false }
         )
@@ -487,7 +571,7 @@ private fun ViewerPage(
     LaunchedEffect(unzoomFor) { if (unzoomFor != null) imageState.zoomableState.resetZoom() }
     val fullImageShown = !video && !transitioning && imageState.isImageDisplayed
 
-    Box(Modifier.fillMaxSize(), Alignment.Center) {
+    Box(Modifier.fillMaxSize().shrinkAway(viewModel.leaving == id), Alignment.Center) {
         // Shaped like the photo itself, so the grid's square crop opens out into the whole picture.
         // It stays underneath until the full image is up, and is what travels back to the grid.
         Thumbnail(

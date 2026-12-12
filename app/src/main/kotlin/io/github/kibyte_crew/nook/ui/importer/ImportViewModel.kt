@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,6 +39,9 @@ sealed interface ImportUiState {
     data class Done(val summary: ImportSummary) : ImportUiState
 
     data class Compressing(val summary: ImportSummary, val progress: CompressionProgress) : ImportUiState
+
+    /** Said once, after the first import that added something. */
+    data class OriginalsNote(val added: Int) : ImportUiState
 }
 
 @HiltViewModel
@@ -46,7 +50,7 @@ class ImportViewModel @Inject constructor(
     private val importRepository: ImportRepository,
     private val processingRepository: ProcessingRepository,
     private val savedState: SavedStateHandle,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val appLock: AppLock,
     private val dispatchers: AppDispatchers
 ) : ViewModel() {
@@ -54,6 +58,9 @@ class ImportViewModel @Inject constructor(
     val state: StateFlow<ImportUiState> = _state.asStateFlow()
 
     private var job: Job? = null
+
+    /** How many were added, while the note about the originals is waiting for the sheet to close. */
+    private var noteDue: Int? = null
 
     val defaultQuality = settings.settings.map { it.defaultQuality }
         .stateIn(viewModelScope, SharingStarted.Eagerly, MediaQuality.COMPRESSED)
@@ -82,6 +89,7 @@ class ImportViewModel @Inject constructor(
                 }
             }
             val summary = finished ?: return@launch
+            noteDue = summary.added.takeIf { it > 0 && !settings.settings.first().originalsNoteShown }
             if (summary.queuedIds.isEmpty()) {
                 _state.value = ImportUiState.Done(summary)
             } else {
@@ -102,10 +110,16 @@ class ImportViewModel @Inject constructor(
         _state.value = ImportUiState.Idle
     }
 
-    /** Closes the sheet. Compression carries on without it. */
+    /** Closes the sheet, or follows it with the note if one is due. Compression carries on without it. */
     fun dismiss() {
         job?.cancel()
+        _state.value = noteDue?.let(ImportUiState::OriginalsNote) ?: ImportUiState.Idle
+        noteDue = null
+    }
+
+    fun dismissNote() {
         _state.value = ImportUiState.Idle
+        viewModelScope.launch { settings.setOriginalsNoteShown() }
     }
 
     private companion object {

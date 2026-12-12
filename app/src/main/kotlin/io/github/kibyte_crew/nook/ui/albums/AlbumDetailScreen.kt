@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
@@ -203,7 +202,6 @@ fun AlbumDetailScreen(
             if (model?.count == 0) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
-                    icon = Icons.Outlined.PhotoAlbum,
                     message = stringResource(R.string.album_empty),
                     actionLabel = stringResource(R.string.album_add_items),
                     onAction = onAddItems

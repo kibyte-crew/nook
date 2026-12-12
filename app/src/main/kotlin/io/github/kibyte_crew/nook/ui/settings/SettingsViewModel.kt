@@ -114,8 +114,12 @@ class SettingsViewModel @Inject constructor(
     private val _freed = MutableStateFlow<FreeUpState>(FreeUpState.Idle)
     val freed = _freed.asStateFlow()
 
+    /** The freed amount has been counted up on screen, so it isn't done again. */
+    var freedCounted = false
+
     fun freeUpSpace() {
         if (_freed.value == FreeUpState.Working) return
+        freedCounted = false
         _freed.value = FreeUpState.Working
         viewModelScope.launch {
             _freed.value = when (val result = freeUp.run()) {

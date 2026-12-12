@@ -1,7 +1,9 @@
 package io.github.kibyte_crew.nook.ui.designsystem
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27,15 +29,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -107,7 +116,7 @@ fun VoltButton(
     }
 }
 
-/** A row of pill choices; the chosen one is filled with the accent. */
+/** A row of pill choices; an accent fill slides to the chosen one. */
 @Composable
 fun <T> VoltSegments(
     options: List<T>,
@@ -116,21 +125,34 @@ fun <T> VoltSegments(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Where each pill sits, so the fill knows where to go.
+    val places = remember { mutableStateMapOf<Int, Rect>() }
+    // Null for a choice this row doesn't show. Starts where it is, so nothing slides in on arrival.
+    val fill = places[options.indexOf(selected)]?.let { animateRectAsState(it, tween(MOTION_MS), label = "segment") }
+    val accent = MaterialTheme.colorScheme.primary
     Row(
-        modifier.clip(CircleShape).background(Volt.Surface).padding(4.dp).selectableGroup(),
+        modifier
+            .clip(CircleShape)
+            .background(Volt.Surface)
+            .padding(4.dp)
+            .drawBehind {
+                fill?.value?.let { drawRoundRect(accent, it.topLeft, it.size, CornerRadius(it.height / 2)) }
+            }
+            .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        options.forEach { option ->
+        options.forEachIndexed { index, option ->
             val chosen = option == selected
+            val content by animateColorAsState(if (chosen) Color.Black else Volt.Text, tween(MOTION_MS), label = "text")
             Box(
                 Modifier
+                    .onPlaced { places[index] = it.boundsInParent() }
                     .clip(CircleShape)
-                    .background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .selectable(chosen, role = Role.Tab) { onSelect(option) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 Alignment.Center
             ) {
-                VoltLabel(label(option), color = if (chosen) Color.Black else Volt.Text, size = 11.sp)
+                VoltLabel(label(option), color = content, size = 11.sp)
             }
         }
     }
@@ -169,6 +191,7 @@ fun VaultThumbnail(id: ItemId, file: File, modifier: Modifier = Modifier, label:
     val context = LocalContext.current
     val censored = LocalCensored.current
     val key = if (censored) censoredCacheKey(id) else thumbnailCacheKey(id)
+    val placeholderKey = censorPlaceholderKey(id, censored)
     val request = remember(file, censored) {
         ImageRequest.Builder(context)
             .data(file)
@@ -176,7 +199,7 @@ fun VaultThumbnail(id: ItemId, file: File, modifier: Modifier = Modifier, label:
             .censor(censored)
             .crossfade(MOTION_MS)
             .memoryCacheKey(key)
-            .placeholderMemoryCacheKey(key)
+            .placeholderMemoryCacheKey(placeholderKey)
             .build()
     }
     AsyncImage(

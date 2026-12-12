@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +28,7 @@ import io.github.kibyte_crew.nook.data.repository.ImportSummary
 import io.github.kibyte_crew.nook.ui.designsystem.AskNotificationPermission
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.CompressionStatus
+import io.github.kibyte_crew.nook.ui.designsystem.OrbitRing
 import io.github.kibyte_crew.nook.ui.designsystem.QualityPicker
 import io.github.kibyte_crew.nook.ui.designsystem.SheetActions
 import kotlinx.coroutines.delay
@@ -66,6 +69,7 @@ fun rememberImportLauncher(
         is ImportUiState.Running -> ImportProgressSheet(s, onCancel = viewModel::cancel)
         is ImportUiState.Done -> ImportSummarySheet(s.summary, onDismiss = viewModel::dismiss)
         is ImportUiState.Compressing -> CompressionSheet(s, onDismiss = viewModel::dismiss)
+        is ImportUiState.OriginalsNote -> OriginalsNoteSheet(s.added, onDismiss = viewModel::dismissNote)
     }
     return { choosing = true }
 }
@@ -105,10 +109,12 @@ private fun CompressionSheet(state: ImportUiState.Compressing, onDismiss: () -> 
 }
 
 private const val CLOSE_AFTER_RESULT_MS = 2_500L
+private val RING = 96.dp
 
 @Composable
 fun ImportProgressSheet(state: ImportUiState.Running, onCancel: () -> Unit) {
     BottomSheet(onDismiss = {}, title = stringResource(R.string.import_title), dismissible = false) { _ ->
+        OrbitRing(Modifier.align(Alignment.CenterHorizontally).size(RING))
         LinearProgressIndicator(
             progress = { if (state.total == 0) 0f else state.done.toFloat() / state.total },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
@@ -125,6 +131,14 @@ fun ImportProgressSheet(state: ImportUiState.Running, onCancel: () -> Unit) {
 fun ImportSummarySheet(summary: ImportSummary, onDismiss: () -> Unit) {
     BottomSheet(onDismiss, stringResource(R.string.import_complete_title)) { close ->
         Text(importSummaryText(summary), modifier = Modifier.padding(horizontal = 24.dp))
+        SheetActions(stringResource(R.string.action_ok), { close(onDismiss) })
+    }
+}
+
+@Composable
+private fun OriginalsNoteSheet(added: Int, onDismiss: () -> Unit) {
+    BottomSheet(onDismiss, pluralStringResource(R.plurals.import_added, added, added)) { close ->
+        Text(stringResource(R.string.import_originals_note), modifier = Modifier.padding(horizontal = 24.dp))
         SheetActions(stringResource(R.string.action_ok), { close(onDismiss) })
     }
 }

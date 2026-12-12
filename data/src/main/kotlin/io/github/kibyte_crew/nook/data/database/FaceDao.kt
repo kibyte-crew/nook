@@ -241,6 +241,25 @@ interface FaceDao {
     )
     fun observePeople(): Flow<List<PersonRow>>
 
+    /** Everyone on one photo, including an unnamed group too small to be listed. */
+    @Query(
+        """
+        SELECT p.id, p.name,
+          (SELECT COUNT(DISTINCT i.id) FROM faces af JOIN items i ON i.id = af.itemId
+              WHERE af.personId = p.id AND i.lifecycle = 'ACTIVE' AND i.decoy = 0) AS photos,
+          CASE WHEN EXISTS (SELECT 1 FROM faces cf JOIN items ci ON ci.id = cf.itemId
+              WHERE cf.id = p.coverFaceId AND ci.lifecycle = 'ACTIVE' AND ci.decoy = 0) THEN p.cover END AS cover,
+          f.itemId AS fallbackItem, p.hidden
+        FROM faces f
+        JOIN people p ON p.id = f.personId
+        JOIN items o ON o.id = f.itemId AND o.decoy = 0
+        WHERE f.itemId = :itemId
+        GROUP BY p.id
+        ORDER BY p.name = '', photos DESC
+        """
+    )
+    fun observePeopleOn(itemId: String): Flow<List<PersonRow>>
+
     @Query(
         """
         SELECT id, kind, durationMs, processingState, backupState, residency, mediaSizeBytes, trashedAt,

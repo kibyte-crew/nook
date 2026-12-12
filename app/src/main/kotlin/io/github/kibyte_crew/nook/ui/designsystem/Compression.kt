@@ -153,6 +153,7 @@ fun CompressionStatus(progress: CompressionProgress) {
             }
 
             else -> {
+                DrainingBars(Modifier.size(64.dp, 48.dp))
                 Headline(stringResource(R.string.compression_running))
                 val shown = gliding((progress.done + progress.currentFraction) / progress.total)
                 LinearProgressIndicator(

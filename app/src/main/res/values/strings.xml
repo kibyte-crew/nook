@@ -2,7 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Nook</string>
     <string name="publisher_name" translatable="false">KiByte Crew</string>
-    <string name="made_by">Made by KiByte Crew</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
     <string name="action_ok">OK</string>
@@ -26,8 +25,12 @@
     <string name="nav_photos">Library</string>
     <string name="nav_albums">Albums</string>
     <string name="nav_settings">Settings</string>
-    <string name="welcome_subhead">Private Photo Vault</string>
-    <string name="welcome_tagline">Your photos and videos, kept on this phone. Google Drive backup is coming.</string>
+    <string name="welcome_tagline">A private vault for your photos and videos.</string>
+    <string-array name="onboarding_marquee">
+        <item>Private · Yours ·</item>
+        <item>Hidden · Locked ·</item>
+        <item>Stays here ·</item>
+    </string-array>
     <string name="pin_set_title">Set your PIN</string>
     <string name="pin_set_body">Choose 6 digits. There is no way to recover them yet.</string>
     <string name="pin_confirm_title">Confirm your PIN</string>
@@ -106,6 +109,9 @@
     <string name="album_pin">Pin album</string>
     <string name="album_unpin">Unpin album</string>
     <string name="album_pinned">Pinned</string>
+    <string name="album_no_items">No items yet</string>
+    <string name="albums_empty_title">No albums yet</string>
+    <string name="albums_empty_body">Group photos your way.</string>
     <string name="sort_newest">Newest first</string>
     <string name="sort_oldest">Oldest first</string>
     <string name="sort_recently_added">Recently added</string>
@@ -369,15 +375,14 @@
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_start">Get started</string>
     <string name="onboarding_features_title">What Nook does</string>
-    <string name="onboarding_features_body">A place for the photos you want kept apart.</string>
-    <string name="feature_private_title">Separate and private</string>
-    <string name="feature_private_body">Kept inside Nook, out of your gallery, on this phone only. Uninstalling Nook deletes them.</string>
-    <string name="feature_space_title">Saves space</string>
-    <string name="feature_space_body">Compresses photos and videos, or keeps the originals if you prefer.</string>
-    <string name="feature_albums_title">Easy to organise</string>
-    <string name="feature_albums_body">Albums, sorting, filters and a Trash for second thoughts.</string>
+    <string name="feature_private_title">Private</string>
+    <string name="feature_private_body">Out of your gallery</string>
+    <string name="feature_space_title">Smaller</string>
+    <string name="feature_space_body">Saves space</string>
+    <string name="feature_albums_title">Sorted</string>
+    <string name="feature_albums_body">Albums and Trash</string>
     <string name="onboarding_preferences_title">Make it yours</string>
-    <string name="onboarding_preferences_body">You can change these any time in Settings.</string>
+    <string name="onboarding_preferences_body">How should photos and videos be stored? You can change this in Settings.</string>
     <string name="onboarding_privacy_title">Lock it, if you like</string>
     <string name="onboarding_privacy_body">Both are optional. Skip them and Nook opens straight away.</string>
     <string name="onboarding_pin_set">PIN is set</string>
@@ -470,8 +475,10 @@
     <string name="album_cover_set">Album cover updated</string>
     <string name="album_cover_reset">Use newest photos as cover</string>
     <string name="slideshow">Slideshow</string>
-    <string name="slideshow_pause">Pause</string>
-    <string name="slideshow_resume">Resume</string>
+    <string name="slideshow_next">Next</string>
+    <string name="slideshow_previous">Previous</string>
+    <string name="slideshow_position">Place in album</string>
+    <string name="slideshow_count">%1$d / %2$d</string>
     <string name="slideshow_close">Close slideshow</string>
     <string name="viewer_more">More options</string>
     <string name="viewer_loop">Loop video</string>
@@ -583,9 +590,36 @@
     <string name="download_gone">This is no longer in your Drive.</string>
     <string name="download_no_space">There isn\'t enough free space on this phone.</string>
     <string name="download_failed">The download didn\'t work.</string>
-    <plurals name="restore_done">
-        <item quantity="one">%d item restored.</item>
-        <item quantity="other">%d items restored.</item>
+    <string-array name="restore_marquee_start">
+        <item>Bring it back ·</item>
+        <item>From your Drive ·</item>
+        <item>Restore ·</item>
+    </string-array>
+    <string-array name="restore_marquee_looking">
+        <item>Looking · Looking ·</item>
+        <item>One moment ·</item>
+        <item>Your backup ·</item>
+    </string-array>
+    <string-array name="restore_marquee_found">
+        <item>Found it ·</item>
+        <item>Your library ·</item>
+        <item>Right here ·</item>
+    </string-array>
+    <string-array name="restore_marquee_working">
+        <item>Coming back ·</item>
+        <item>Hold on ·</item>
+        <item>Restoring ·</item>
+    </string-array>
+    <string-array name="restore_marquee_done">
+        <item>All back ·</item>
+        <item>Welcome home ·</item>
+        <item>Done ·</item>
+    </string-array>
+    <string name="restore_takeover_title">This phone takes over</string>
+    <string name="restore_percent">%1$d%%</string>
+    <plurals name="restore_done_label">
+        <item quantity="one">item restored. Your library is back on this phone.</item>
+        <item quantity="other">items restored. Your library is back on this phone.</item>
     </plurals>
     <plurals name="restore_missing">
         <item quantity="one">%d item wasn\'t in Drive and couldn\'t be restored.</item>
@@ -811,4 +845,13 @@
         <item quantity="one">%1$s · %2$d item</item>
         <item quantity="other">%1$s · %2$d items</item>
     </plurals>
+
+    <string name="trash_moved">Moved to Trash</string>
+    <string name="action_undo">Undo</string>
+    <string name="import_originals_note">The originals are still in your gallery. Delete them there to keep them private.</string>
+    <string name="export_percent">%1$d%%</string>
+    <string name="info_edit_date">Edit date</string>
+    <string name="info_add_person">Add a person</string>
+    <string name="info_add_album">Add to album</string>
+    <string name="action_next">Next</string>
 </resources>

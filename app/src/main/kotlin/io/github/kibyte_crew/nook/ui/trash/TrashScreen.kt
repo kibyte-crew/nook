@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -133,7 +132,7 @@ fun TrashScreen(
         val bottom = padding.calculateBottomPadding()
         Box(Modifier.fillMaxSize()) {
             if (model?.count == 0) {
-                EmptyState(Icons.Outlined.Delete, stringResource(R.string.trash_empty), Modifier.padding(top = top))
+                EmptyState(stringResource(R.string.trash_empty), Modifier.padding(top = top))
             } else {
                 MediaGrid(
                     model = model ?: GridModel.Empty,

@@ -11,11 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,7 +30,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -45,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.export.ExportState
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
+import io.github.kibyte_crew.nook.ui.designsystem.OrbitRing
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
 import io.github.kibyte_crew.nook.ui.designsystem.SuccessGreen
 import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
@@ -249,16 +249,22 @@ private fun Progress(state: ExportState.Running, onCancel: () -> Unit) {
     ) {
         VoltHeading(stringResource(R.string.export_working), size = 32.sp)
         if (state.total > 0) {
-            LinearProgressIndicator(
-                progress = { state.done.toFloat() / state.total },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
-            )
+            val fraction = state.done.toFloat() / state.total
+            OrbitRing(Modifier.progressSemantics(fraction)) {
+                // Held to the ring's size at large font settings.
+                val size = PERCENT_SP / LocalDensity.current.fontScale.coerceAtLeast(1f)
+                VoltHeading(
+                    stringResource(R.string.export_percent, (fraction * 100).toInt()),
+                    size = size.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 stringResource(R.string.export_progress, state.done, state.total),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
+            OrbitRing(Modifier.progressSemantics())
         }
         Text(
             stringResource(R.string.export_keep_open),
@@ -295,6 +301,8 @@ private fun Result(success: Boolean, title: String, body: String, onDone: () -> 
         VoltButton(stringResource(R.string.restore_continue), onDone, Modifier.fillMaxWidth())
     }
 }
+
+private const val PERCENT_SP = 56f
 
 /** `Download/Backups` from the picker's own folder id. */
 private fun folderName(tree: Uri): String =

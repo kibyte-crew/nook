@@ -34,7 +34,7 @@ class AlbumRepository @Inject constructor(
         .map { rows -> rows.map(::summary) }
 
     private fun summary(r: AlbumSummaryRow): AlbumSummary {
-        val recent = listOfNotNull(r.recent0, r.recent1, r.recent2, r.recent3)
+        val recent = listOfNotNull(r.recent0, r.recent1, r.recent2, r.recent3, r.recent4)
         val cover = r.chosenCover
         return AlbumSummary(
             album = Album(

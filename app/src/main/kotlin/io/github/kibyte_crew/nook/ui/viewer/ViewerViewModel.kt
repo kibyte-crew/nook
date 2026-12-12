@@ -1,7 +1,10 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,9 +29,12 @@ import io.github.kibyte_crew.nook.data.sync.BackupRepository
 import io.github.kibyte_crew.nook.data.sync.Fetched
 import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.ViewerRoute
+import io.github.kibyte_crew.nook.ui.designsystem.GONE_MS
+import io.github.kibyte_crew.nook.ui.designsystem.SHRINK_MS
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,6 +94,10 @@ class ViewerViewModel @Inject constructor(
 
     fun createAlbumWith(name: String, id: ItemId) {
         viewModelScope.launch { albumRepository.addItems(albumRepository.create(name), listOf(id)) }
+    }
+
+    fun setTakenAt(id: ItemId, takenAt: Long) {
+        viewModelScope.launch { itemRepository.setTakenAt(id, takenAt) }
     }
 
     fun observeItem(id: ItemId): Flow<Item?> = itemRepository.observeItem(id)
@@ -161,7 +171,17 @@ class ViewerViewModel @Inject constructor(
         viewModelScope.launch { trashRepository.deleteNow(listOf(id)) }
     }
 
+    /** The item shrinking away on its way to Trash. */
+    var leaving by mutableStateOf<ItemId?>(null)
+        private set
+
     fun trash(id: ItemId) {
-        viewModelScope.launch { trashRepository.trash(listOf(id)) }
+        leaving = id
+        viewModelScope.launch {
+            delay(SHRINK_MS.toLong())
+            trashRepository.trash(listOf(id))
+            delay(GONE_MS)
+            if (leaving == id) leaving = null
+        }
     }
 }

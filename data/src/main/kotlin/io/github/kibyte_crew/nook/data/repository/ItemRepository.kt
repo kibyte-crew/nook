@@ -78,6 +78,9 @@ class ItemRepository @Inject constructor(
 
     suspend fun setFavorite(id: ItemId, favorite: Boolean) = itemDao.setFavorite(id.value, favorite, clock.nowMillis())
 
+    /** Changes when an item says it was taken. It reaches the backup with the next database copy. */
+    suspend fun setTakenAt(id: ItemId, takenAt: Long) = itemDao.setCapturedAt(id.value, takenAt, clock.nowMillis())
+
     suspend fun countOnlyInDrive(ids: Collection<ItemId>): Int =
         ids.map { it.value }.chunked(QUERY_CHUNK).sumOf { itemDao.countOnlyInDrive(it) }
 

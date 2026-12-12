@@ -259,6 +259,9 @@ data class BarAction(
     val label: String,
     val enabled: Boolean = true,
     val destructive: Boolean = false,
+    /** Its icon takes the accent; only the viewer's bars draw this and [iconScale]. */
+    val highlighted: Boolean = false,
+    val iconScale: () -> Float = { 1f },
     val onClick: () -> Unit
 )
 

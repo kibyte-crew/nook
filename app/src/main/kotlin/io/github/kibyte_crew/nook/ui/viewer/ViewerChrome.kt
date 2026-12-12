@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -73,6 +75,7 @@ internal fun ViewerButton(
     tint: Color = Color.White,
     fill: Color = ViewerGlass,
     plain: Boolean = false,
+    iconScale: () -> Float = { 1f },
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -90,7 +93,10 @@ internal fun ViewerButton(
             icon,
             contentDescription = label,
             tint = tint,
-            modifier = Modifier.size(if (plain) PLAIN_ICON else (size / 2).dp)
+            modifier = Modifier.size(if (plain) PLAIN_ICON else (size / 2).dp).graphicsLayer {
+                scaleX = iconScale()
+                scaleY = iconScale()
+            }
         )
     }
 }
@@ -205,6 +211,7 @@ internal fun ViewerBottomBar(
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = BAR_GAP)) {
             actions.forEach { action ->
                 val tint = if (action.destructive) Volt.Destructive else Color.White
+                val iconTint = if (action.highlighted) MaterialTheme.colorScheme.primary else tint
                 Column(
                     Modifier
                         .weight(1f)
@@ -215,7 +222,15 @@ internal fun ViewerBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(action.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                    Icon(
+                        action.icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp).graphicsLayer {
+                            scaleX = action.iconScale()
+                            scaleY = action.iconScale()
+                        }
+                    )
                     VoltLabel(action.label, color = tint.copy(alpha = 0.85f), size = 11.sp, maxLines = 1)
                 }
             }

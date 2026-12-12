@@ -73,11 +73,13 @@ import io.github.kibyte_crew.nook.ui.backup.LocalGoogleServices
 import io.github.kibyte_crew.nook.ui.designsystem.AccentSwatches
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.ConfirmSheet
+import io.github.kibyte_crew.nook.ui.designsystem.DrainingBars
 import io.github.kibyte_crew.nook.ui.designsystem.Format
 import io.github.kibyte_crew.nook.ui.designsystem.LargeTitleBar
 import io.github.kibyte_crew.nook.ui.designsystem.LocalTabBarInset
 import io.github.kibyte_crew.nook.ui.designsystem.SheetRow
 import io.github.kibyte_crew.nook.ui.designsystem.StatusStrip
+import io.github.kibyte_crew.nook.ui.designsystem.countUp
 import io.github.kibyte_crew.nook.ui.gallery.label
 import io.github.kibyte_crew.nook.ui.lock.PinTask
 
@@ -253,12 +255,18 @@ fun SettingsScreen(
                     )
                     if (googleServices) {
                         val working = freed == FreeUpState.Working
+                        val shown = when (val now = freed) {
+                            is FreeUpState.Done -> FreeUpState.Done(
+                                countUp(now.bytes, viewModel.freedCounted) { viewModel.freedCounted = true }
+                            )
+                            else -> now
+                        }
                         SettingRow(
                             Icons.Outlined.CleaningServices,
                             stringResource(R.string.free_up_row),
-                            freeUpLabel(freeable, freed, connected = backupAccount != null),
+                            freeUpLabel(freeable, shown, connected = backupAccount != null),
                             trailing = if (working) {
-                                { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                                { DrainingBars() }
                             } else {
                                 null
                             },
