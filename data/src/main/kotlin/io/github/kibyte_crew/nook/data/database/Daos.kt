@@ -61,6 +61,10 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :id")
     fun observe(id: String): Flow<ItemEntity?>
 
+    /** How many of [ids] have no full copy on this phone. */
+    @Query("SELECT COUNT(*) FROM items WHERE id IN (:ids) AND residency = 'THUMB_ONLY'")
+    suspend fun countOnlyInDrive(ids: List<String>): Int
+
     @Query("SELECT * FROM items WHERE id IN (:ids)")
     suspend fun getAll(ids: List<String>): List<ItemEntity>
 
@@ -72,11 +76,18 @@ interface ItemDao {
         FROM items
         WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
           AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
+          AND (:unsorted = 0 OR NOT EXISTS (SELECT 1 FROM album_items ai WHERE ai.itemId = items.id))
         ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
           ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun observeActive(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): Flow<List<GridItemRow>>
+    fun observeActive(
+        sort: String,
+        kind: String?,
+        favorites: Boolean,
+        unsorted: Boolean,
+        decoy: Boolean
+    ): Flow<List<GridItemRow>>
 
     /** Ordered ids for the viewer pager; same order as [observeActive]. */
     @Query(
@@ -84,20 +95,28 @@ interface ItemDao {
         SELECT id FROM items
         WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
           AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
+          AND (:unsorted = 0 OR NOT EXISTS (SELECT 1 FROM album_items ai WHERE ai.itemId = items.id))
         ORDER BY CASE :sort WHEN 'SIZE' THEN mediaSizeBytes WHEN 'ADDED' THEN importedAt
           ELSE COALESCE(capturedAt, importedAt) END DESC, importedAt DESC
         """
     )
-    fun observeActiveIds(sort: String, kind: String?, favorites: Boolean, decoy: Boolean): Flow<List<String>>
+    fun observeActiveIds(
+        sort: String,
+        kind: String?,
+        favorites: Boolean,
+        unsorted: Boolean,
+        decoy: Boolean
+    ): Flow<List<String>>
 
     @Query(
         """
         SELECT COUNT(*) FROM items
         WHERE lifecycle = 'ACTIVE' AND decoy = :decoy AND (:kind IS NULL OR kind = :kind)
           AND (:favorites = 0 OR favorite = 1) AND $UNLOCKED_ONLY
+          AND (:unsorted = 0 OR NOT EXISTS (SELECT 1 FROM album_items ai WHERE ai.itemId = items.id))
         """
     )
-    fun observeActiveCountOfKind(kind: String?, favorites: Boolean, decoy: Boolean): Flow<Int>
+    fun observeActiveCountOfKind(kind: String?, favorites: Boolean, unsorted: Boolean, decoy: Boolean): Flow<Int>
 
     @Query(
         """
@@ -365,13 +384,16 @@ interface AlbumDao {
              ORDER BY ai.addedAt DESC, ai.itemId LIMIT 1 OFFSET 3) AS recent3
         FROM albums a
         WHERE a.decoy = :decoy
-        ORDER BY a.updatedAt DESC
+        ORDER BY a.sortOrder, a.updatedAt DESC
         """
     )
     fun observeSummaries(decoy: Boolean): Flow<List<AlbumSummaryRow>>
 
     @Query("UPDATE albums SET coverItemId = :itemId WHERE id = :id")
     suspend fun setCover(id: String, itemId: String?)
+
+    @Query("UPDATE albums SET sortOrder = :order WHERE id = :id")
+    suspend fun setSortOrder(id: String, order: Int)
 
     @Query("UPDATE albums SET locked = :locked WHERE id = :id")
     suspend fun setLocked(id: String, locked: Boolean)
@@ -391,10 +413,12 @@ interface AlbumDao {
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
         AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
             WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
-        ORDER BY COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
+        ORDER BY CASE :sort WHEN 'SIZE' THEN i.mediaSizeBytes WHEN 'ADDED' THEN ai.addedAt END DESC,
+          CASE :sort WHEN 'OLDEST' THEN COALESCE(i.capturedAt, i.importedAt) END ASC,
+          COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
         """
     )
-    fun observeAlbumItems(albumId: String): Flow<List<GridItemRow>>
+    fun observeAlbumItems(albumId: String, sort: String): Flow<List<GridItemRow>>
 
     @Query(
         """
@@ -402,10 +426,12 @@ interface AlbumDao {
         WHERE ai.albumId = :albumId AND i.lifecycle = 'ACTIVE'
         AND NOT EXISTS (SELECT 1 FROM album_items li JOIN albums la ON la.id = li.albumId
             WHERE li.itemId = i.id AND la.locked = 1 AND la.id != :albumId)
-        ORDER BY COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
+        ORDER BY CASE :sort WHEN 'SIZE' THEN i.mediaSizeBytes WHEN 'ADDED' THEN ai.addedAt END DESC,
+          CASE :sort WHEN 'OLDEST' THEN COALESCE(i.capturedAt, i.importedAt) END ASC,
+          COALESCE(i.capturedAt, i.importedAt) DESC, i.importedAt DESC
         """
     )
-    fun observeAlbumItemIds(albumId: String): Flow<List<String>>
+    fun observeAlbumItemIds(albumId: String, sort: String): Flow<List<String>>
 
     @Query("SELECT albumId FROM album_items WHERE itemId = :itemId")
     fun observeAlbumIdsContaining(itemId: String): Flow<List<String>>

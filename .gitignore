@@ -22,3 +22,5 @@ oauth.properties
 
 # Local planning notes (not published)
 plan/
+design/*.md
+docs/superpowers/

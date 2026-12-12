@@ -89,9 +89,10 @@ fun AlbumPickerSheet(
     onPick: (AlbumId) -> Unit,
     onNewAlbum: () -> Unit,
     onDismiss: () -> Unit,
-    containing: Set<AlbumId> = emptySet()
+    containing: Set<AlbumId> = emptySet(),
+    title: String = stringResource(R.string.action_add_to_album)
 ) {
-    BottomSheet(onDismiss, stringResource(R.string.action_add_to_album)) { close ->
+    BottomSheet(onDismiss, title) { close ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(PICKER_COLUMNS),
             modifier = Modifier.heightIn(max = 420.dp),

@@ -49,7 +49,10 @@ data class Album(
     val updatedAt: Long,
     val sortOrder: Int,
     val locked: Boolean = false
-)
+) {
+    /** Pinned albums sort above the rest. */
+    val pinned: Boolean get() = sortOrder < 0
+}
 
 /** Album list row: album plus derived count and cover (the most recently added item). */
 data class AlbumSummary(

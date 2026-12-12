@@ -52,19 +52,34 @@ class ItemRepository @Inject constructor(
     private fun <T> inSpace(query: (Boolean) -> Flow<T>): Flow<T> = space.decoy.flatMapLatest(query)
 
     fun observeActive(view: GalleryView = GalleryView()): Flow<List<GridItem>> = inSpace { decoy ->
-        itemDao.observeActive(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
+        itemDao.observeActive(
+            view.sort.name,
+            view.filter.kind?.name,
+            view.filter.favorites,
+            view.filter.unsorted,
+            decoy
+        )
     }.map { rows -> rows.map { it.toModel() } }
 
     fun observeActiveIds(view: GalleryView = GalleryView()): Flow<List<ItemId>> = inSpace { decoy ->
-        itemDao.observeActiveIds(view.sort.name, view.filter.kind?.name, view.filter.favorites, decoy)
+        itemDao.observeActiveIds(
+            view.sort.name,
+            view.filter.kind?.name,
+            view.filter.favorites,
+            view.filter.unsorted,
+            decoy
+        )
     }.map { ids -> ids.map(::ItemId) }
 
     fun observeActiveCount(filter: GalleryFilter): Flow<Int> =
-        inSpace { itemDao.observeActiveCountOfKind(filter.kind?.name, filter.favorites, it) }
+        inSpace { itemDao.observeActiveCountOfKind(filter.kind?.name, filter.favorites, filter.unsorted, it) }
 
     fun observeActiveCount(): Flow<Int> = inSpace { itemDao.observeActiveCount(it) }
 
     suspend fun setFavorite(id: ItemId, favorite: Boolean) = itemDao.setFavorite(id.value, favorite, clock.nowMillis())
+
+    suspend fun countOnlyInDrive(ids: Collection<ItemId>): Int =
+        ids.map { it.value }.chunked(QUERY_CHUNK).sumOf { itemDao.countOnlyInDrive(it) }
 
     /** In the order asked for; ids that no longer exist are left out. */
     suspend fun getItems(ids: Collection<ItemId>): List<Item> {

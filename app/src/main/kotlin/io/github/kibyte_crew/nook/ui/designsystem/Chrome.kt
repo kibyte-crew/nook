@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -291,22 +292,45 @@ fun ActionBar(actions: List<BarAction>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActionRow(actions: List<BarAction>, modifier: Modifier) {
+private fun ActionRow(actions: List<BarAction>, modifier: Modifier, more: List<BarAction> = emptyList()) {
     Row(modifier.padding(6.dp)) {
-        actions.forEach { action ->
-            val tint = if (action.destructive) Volt.Destructive else Volt.Text
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(ACTION_RADIUS))
-                    .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
-                    .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(action.icon, contentDescription = null, tint = tint)
-                VoltLabel(action.label, color = tint, size = 11.sp)
+        actions.forEach { ActionTile(it, Modifier.weight(1f)) }
+        if (more.isNotEmpty()) MoreTile(more, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ActionTile(action: BarAction, modifier: Modifier) {
+    val tint = if (action.destructive) Volt.Destructive else Volt.Text
+    Column(
+        modifier
+            .clip(RoundedCornerShape(ACTION_RADIUS))
+            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
+            .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(action.icon, contentDescription = null, tint = tint)
+        VoltLabel(action.label, color = tint, size = 11.sp)
+    }
+}
+
+/** The actions there isn't room for, in a menu above their button. */
+@Composable
+private fun MoreTile(actions: List<BarAction>, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        val more = BarAction(Icons.Outlined.MoreHoriz, stringResource(R.string.action_more)) { open = true }
+        ActionTile(more, Modifier.fillMaxWidth())
+        if (open) {
+            MenuPanel(onDismiss = { open = false }, themedMenuColors(), upward = true) {
+                actions.forEach { action ->
+                    MenuRow(action.icon, action.label, destructive = action.destructive) {
+                        open = false
+                        action.onClick()
+                    }
+                }
             }
         }
     }
@@ -321,7 +345,8 @@ fun SelectionTray(
     ids: List<ItemId>,
     thumbnailFor: (ItemId) -> File,
     actions: List<BarAction>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    more: List<BarAction> = emptyList()
 ) {
     Column(
         modifier
@@ -340,7 +365,7 @@ fun SelectionTray(
             }
             VoltHeading(ids.size.toString(), size = 40.sp, color = MaterialTheme.colorScheme.primary)
         }
-        ActionRow(actions, Modifier.fillMaxWidth())
+        ActionRow(actions, Modifier.fillMaxWidth(), more)
     }
 }
 

@@ -36,7 +36,31 @@ class AlbumOrderTest {
             )
         )
 
-        assertEquals(listOf("b", "c", "a"), db.albumDao().observeAlbumItems("album").first().map { it.id })
-        assertEquals(listOf("b", "c", "a"), db.albumDao().observeAlbumItemIds("album").first())
+        assertEquals(listOf("b", "c", "a"), db.albumDao().observeAlbumItems("album", "NEWEST").first().map { it.id })
+        assertEquals(listOf("b", "c", "a"), db.albumDao().observeAlbumItemIds("album", "NEWEST").first())
+    }
+
+    @Test fun `album items follow the chosen order`() = runTest {
+        db.itemDao().insert(itemEntity("a", capturedAt = null, importedAt = 500).copy(mediaSizeBytes = 30))
+        db.itemDao().insert(itemEntity("b", capturedAt = 9_000, importedAt = 100).copy(mediaSizeBytes = 10))
+        db.itemDao().insert(itemEntity("c", capturedAt = 2_000, importedAt = 200).copy(mediaSizeBytes = 20))
+        db.albumDao().insert(AlbumEntity("album", "Trip", null, 1, 1, 0))
+        db.albumDao().addItems(
+            listOf(
+                AlbumItemEntity("album", "a", 10),
+                AlbumItemEntity("album", "b", 20),
+                AlbumItemEntity("album", "c", 30)
+            )
+        )
+
+        val expected = mapOf(
+            "OLDEST" to listOf("a", "c", "b"),
+            "ADDED" to listOf("c", "b", "a"),
+            "SIZE" to listOf("a", "c", "b")
+        )
+        for ((sort, ids) in expected) {
+            assertEquals(ids, db.albumDao().observeAlbumItems("album", sort).first().map { it.id }, sort)
+            assertEquals(ids, db.albumDao().observeAlbumItemIds("album", sort).first(), sort)
+        }
     }
 }

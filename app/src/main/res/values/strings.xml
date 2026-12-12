@@ -100,6 +100,19 @@
     <string name="drive_sign_in_open">Sign in</string>
     <string name="backup_none">Not backed up</string>
     <string name="album_already_added">Already added</string>
+    <string name="action_more">More</string>
+    <string name="action_move">Move</string>
+    <string name="album_move_title">Move to album</string>
+    <string name="album_pin">Pin album</string>
+    <string name="album_unpin">Unpin album</string>
+    <string name="album_pinned">Pinned</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_recently_added">Recently added</string>
+    <string name="sort_largest">Largest</string>
+    <string name="filter_unsorted">No album</string>
+    <string name="filter_no_unsorted">Everything is in an album</string>
+    <string name="album_save_all">Save all to phone</string>
     <string name="album_new">New album</string>
     <string name="album_name">Album name</string>
     <string name="album_rename">Rename album</string>
@@ -439,6 +452,10 @@
         <item quantity="other">Save %1$d items to the phone?</item>
     </plurals>
     <string name="save_out_body">Copies appear in your phone\'s gallery, where other apps can see them. The items stay in Nook.</string>
+    <plurals name="save_out_download">
+        <item quantity="one">%d item is only in Drive and is downloaded first, which can use mobile data.</item>
+        <item quantity="other">%d items are only in Drive and are downloaded first, which can use mobile data.</item>
+    </plurals>
     <plurals name="saved_count">
         <item quantity="one">Saved %1$d item to the phone</item>
         <item quantity="other">Saved %1$d items to the phone</item>
@@ -626,6 +643,10 @@
     <plurals name="import_unsupported">
         <item quantity="one">%d isn\'t a photo or video.</item>
         <item quantity="other">%d aren\'t photos or videos.</item>
+    </plurals>
+    <plurals name="album_items_moved">
+        <item quantity="one">%d item moved.</item>
+        <item quantity="other">%d items moved.</item>
     </plurals>
     <plurals name="album_items_added">
         <item quantity="one">%d item added to the album.</item>

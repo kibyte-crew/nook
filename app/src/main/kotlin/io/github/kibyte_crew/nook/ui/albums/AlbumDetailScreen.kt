@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Slideshow
@@ -37,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,9 +63,10 @@ import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.designsystem.themedMenuColors
+import io.github.kibyte_crew.nook.ui.gallery.SortButton
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 
-private enum class AlbumDialog { NONE, RENAME, DELETE, REMOVE }
+private enum class AlbumDialog { NONE, RENAME, DELETE, REMOVE, MOVE, MOVE_NEW }
 
 /** One album. Removing or deleting here never deletes photos. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,12 +89,19 @@ fun AlbumDetailScreen(
     val context = LocalContext.current
     val coverSet = stringResource(R.string.album_cover_set)
     // Left Nook and came back: what was chosen is hidden again.
-    LaunchedEffect(shut) { if (shut) selection.clear() }
     var dialog by rememberSaveable { mutableStateOf(AlbumDialog.NONE) }
+    LaunchedEffect(shut) {
+        if (shut) {
+            selection.clear()
+            dialog = AlbumDialog.NONE
+        }
+    }
 
     BackHandler(enabled = selection.active) { selection.clear() }
 
     val grid = rememberLazyGridState()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    var sorting by rememberSaveable { mutableStateOf(false) }
 
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
@@ -143,10 +154,13 @@ fun AlbumDetailScreen(
                     },
                     actions = {
                         if (!selection.active && !shut) {
+                            if (count > 0) SortButton(stringResource(sort.label()), { sorting = true })
                             AlbumMenu(
                                 locked = album?.locked == true,
                                 canLock = viewModel.canLock,
                                 hasCover = album?.coverItemId != null,
+                                pinned = album?.pinned == true,
+                                onPin = { viewModel.setPinned(album?.pinned != true) },
                                 onRename = { dialog = AlbumDialog.RENAME },
                                 onLock = {
                                     val lock = album?.locked != true
@@ -154,6 +168,7 @@ fun AlbumDetailScreen(
                                     unlock(viewModel.id) { viewModel.setLocked(lock) }
                                 },
                                 onResetCover = { viewModel.setCover(null) },
+                                onSaveAll = { viewModel.selectAll { send.save(it.toSet()) } }.takeIf { count > 0 },
                                 onDelete = { dialog = AlbumDialog.DELETE }
                             )
                         }
@@ -167,13 +182,24 @@ fun AlbumDetailScreen(
                     SelectionTray(
                         selection.ids.toList(),
                         viewModel::thumbnailFile,
-                        listOfNotNull(
+                        listOf(
                             BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
                                 send.share(selection.ids)
                             },
                             BarAction(Icons.Outlined.FileDownload, stringResource(R.string.viewer_save)) {
                                 send.save(selection.ids)
                             },
+                            BarAction(
+                                Icons.AutoMirrored.Outlined.DriveFileMove,
+                                stringResource(R.string.action_move)
+                            ) {
+                                dialog = AlbumDialog.MOVE
+                            },
+                            BarAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.action_remove)) {
+                                dialog = AlbumDialog.REMOVE
+                            }
+                        ),
+                        more = listOfNotNull(
                             // A cover is one photo.
                             BarAction(Icons.Outlined.Wallpaper, stringResource(R.string.album_cover)) {
                                 viewModel.setCover(selection.ids.single())
@@ -183,9 +209,6 @@ fun AlbumDetailScreen(
                             BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
                                 compress.ask(selection.ids.toList())
                                 selection.clear()
-                            },
-                            BarAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.action_remove)) {
-                                dialog = AlbumDialog.REMOVE
                             }
                         )
                     )
@@ -229,7 +252,14 @@ fun AlbumDetailScreen(
         }
     }
 
+    if (sorting && !shut) AlbumSortScreen(sort, viewModel::setSort, onDismiss = { sorting = false })
+
     val close = { dialog = AlbumDialog.NONE }
+    val resources = LocalResources.current
+    val tellMoved = { moved: Int ->
+        val message = resources.getQuantityString(R.plurals.album_items_moved, moved, moved)
+        Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+    }
     when (dialog) {
         AlbumDialog.NONE -> Unit
         AlbumDialog.RENAME -> AlbumNameSheet(
@@ -264,6 +294,31 @@ fun AlbumDetailScreen(
             },
             onDismiss = close
         )
+        AlbumDialog.MOVE -> {
+            val albums by viewModel.albums.collectAsStateWithLifecycle()
+            AlbumPickerSheet(
+                albums = albums.filter { it.album.id != viewModel.id },
+                thumbnailFile = viewModel::thumbnailFile,
+                onPick = {
+                    close()
+                    viewModel.move(it, selection.ids, tellMoved)
+                    selection.clear()
+                },
+                onNewAlbum = { dialog = AlbumDialog.MOVE_NEW },
+                onDismiss = close,
+                title = stringResource(R.string.album_move_title)
+            )
+        }
+        AlbumDialog.MOVE_NEW -> AlbumNameSheet(
+            title = stringResource(R.string.album_new),
+            confirmLabel = stringResource(R.string.action_create),
+            onConfirm = {
+                close()
+                viewModel.createAndMove(it, selection.ids, tellMoved)
+                selection.clear()
+            },
+            onDismiss = close
+        )
     }
 }
 
@@ -272,9 +327,12 @@ private fun AlbumMenu(
     locked: Boolean,
     canLock: Boolean,
     hasCover: Boolean,
+    pinned: Boolean,
+    onPin: () -> Unit,
     onRename: () -> Unit,
     onLock: () -> Unit,
     onResetCover: () -> Unit,
+    onSaveAll: (() -> Unit)?,
     onDelete: () -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
@@ -288,7 +346,19 @@ private fun AlbumMenu(
                     open = false
                     action()
                 }
+                MenuRow(
+                    Icons.Outlined.PushPin,
+                    stringResource(if (pinned) R.string.album_unpin else R.string.album_pin),
+                    onClick = then(onPin)
+                )
                 MenuRow(Icons.Outlined.Edit, stringResource(R.string.album_rename), onClick = then(onRename))
+                if (onSaveAll != null) {
+                    MenuRow(
+                        Icons.Outlined.FileDownload,
+                        stringResource(R.string.album_save_all),
+                        onClick = then(onSaveAll)
+                    )
+                }
                 if (canLock) {
                     MenuRow(
                         if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,

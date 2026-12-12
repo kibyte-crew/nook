@@ -158,7 +158,13 @@ fun GalleryScreen(
                         if (!picking && !selection.active) {
                             CensorButton(LocalCensored.current, viewModel::setCensored)
                             Spacer(Modifier.width(8.dp))
-                            SortButton(view.sort) { sorting = true }
+                            SortButton(
+                                order = stringResource(view.sort.label()),
+                                onClick = { sorting = true },
+                                hiddenFilter = view.filter.takeIf {
+                                    it !in BAR_FILTERS
+                                }?.let { stringResource(it.label()) }
+                            )
                             Spacer(Modifier.width(8.dp))
                         }
                     },
@@ -205,16 +211,18 @@ fun GalleryScreen(
                                 BarAction(Icons.Outlined.FileDownload, stringResource(R.string.viewer_save)) {
                                     send.save(selection.ids)
                                 },
-                                BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
-                                    compress.ask(selection.ids.toList())
-                                    selection.clear()
-                                },
                                 BarAction(
                                     Icons.Outlined.Delete,
                                     stringResource(R.string.action_delete),
                                     destructive = true
                                 ) {
                                     dialog = GalleryDialog.CONFIRM_TRASH
+                                }
+                            ),
+                            more = listOf(
+                                BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
+                                    compress.ask(selection.ids.toList())
+                                    selection.clear()
                                 }
                             )
                         )
@@ -261,6 +269,7 @@ fun GalleryScreen(
                                 when (shown.filter) {
                                     GalleryFilter.VIDEOS -> R.string.filter_no_videos
                                     GalleryFilter.FAVOURITES -> R.string.filter_no_favourites
+                                    GalleryFilter.UNSORTED -> R.string.filter_no_unsorted
                                     else -> R.string.filter_no_photos
                                 }
                             ),

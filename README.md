@@ -54,7 +54,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Look** | A near-black design with six accent colours to choose from, lime by default. No themes to manage. |
 | **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
 | **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
-| **Albums** | Albums with covers, favourites, a slideshow, per-album lock, and a Trash you can recover from. |
+| **Albums** | Albums with covers, pinning, moving between albums, their own sort order and saving a whole album to the phone; favourites, a slideshow, per-album lock, and a Trash you can recover from. |
 | **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone. |
 | **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
 | **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |

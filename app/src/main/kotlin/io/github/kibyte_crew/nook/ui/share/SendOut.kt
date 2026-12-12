@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ class SendViewModel @Inject constructor(
     val result = _result.asStateFlow()
 
     private var job: Job? = null
+
+    suspend fun countOnlyInDrive(ids: List<ItemId>): Int = items.countOnlyInDrive(ids)
 
     fun share(ids: List<ItemId>) = run(ids.size) { step ->
         val files = items.getItems(ids).mapNotNull { export.copyForSharing(it).also { step() } }
@@ -157,9 +160,11 @@ fun rememberSendOut(onStarted: () -> Unit, viewModel: SendViewModel = hiltViewMo
         )
     }
     saving?.let { ids ->
+        val away by produceState(0, ids) { value = viewModel.countOnlyInDrive(ids) }
+        val download = pluralStringResource(R.plurals.save_out_download, away, away)
         ConfirmSheet(
             title = pluralStringResource(R.plurals.save_out_many, ids.size, ids.size),
-            text = stringResource(R.string.save_out_body),
+            text = stringResource(R.string.save_out_body) + if (away > 0) "\n\n$download" else "",
             confirmLabel = stringResource(R.string.action_save),
             onConfirm = {
                 saving = null

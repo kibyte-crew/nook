@@ -38,6 +38,8 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltSegments
 import io.github.kibyte_crew.nook.ui.designsystem.accentBrush
 import io.github.kibyte_crew.nook.ui.designsystem.panel
 
+internal val BAR_FILTERS = listOf(GalleryFilter.ALL, GalleryFilter.PHOTOS, GalleryFilter.VIDEOS)
+
 /** Under the title: what is shown, one tap each, and the order, with a sheet to change it. */
 @Composable
 fun ViewControls(
@@ -52,7 +54,8 @@ fun ViewControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         VoltSegments(
-            GalleryFilter.entries,
+            // Favourites and No album are chosen on the sort screen only.
+            BAR_FILTERS,
             view.filter,
             label = { stringResource(it.label()) },
             onSelect = { onChange(view.copy(filter = it)) }
@@ -63,8 +66,10 @@ fun ViewControls(
 
 /** Opens the full-screen choice of what to show and how to order it. */
 @Composable
-internal fun SortButton(sort: GallerySort, onClick: () -> Unit) {
-    val order = stringResource(sort.label())
+internal fun SortButton(order: String, onClick: () -> Unit, hiddenFilter: String? = null) {
+    // A dot says something is filtered that the bar below doesn't show.
+    val state = listOfNotNull(hiddenFilter, order).joinToString()
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier
             .minimumInteractiveComponentSize()
@@ -72,10 +77,13 @@ internal fun SortButton(sort: GallerySort, onClick: () -> Unit) {
             .pill()
             .clickable(role = Role.Button, onClick = onClick)
             // The icon alone doesn't say which order is on.
-            .semantics { stateDescription = order },
+            .semantics { stateDescription = state },
         Alignment.Center
     ) {
         Icon(Icons.Outlined.SwapVert, stringResource(R.string.sort_by), Modifier.size(20.dp))
+        if (hiddenFilter != null) {
+            Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp).background(accent, CircleShape))
+        }
     }
 }
 
@@ -115,4 +123,5 @@ internal fun GalleryFilter.label() = when (this) {
     GalleryFilter.PHOTOS -> R.string.filter_photos
     GalleryFilter.VIDEOS -> R.string.filter_videos
     GalleryFilter.FAVOURITES -> R.string.filter_favourites
+    GalleryFilter.UNSORTED -> R.string.filter_unsorted
 }

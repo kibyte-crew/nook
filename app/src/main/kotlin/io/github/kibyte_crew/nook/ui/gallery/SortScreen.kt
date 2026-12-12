@@ -59,7 +59,7 @@ fun SortScreen(view: GalleryView, onChange: (GalleryView) -> Unit, onDismiss: ()
 }
 
 @Composable
-private fun <T> Choices(
+internal fun <T> Choices(
     options: List<T>,
     selected: T,
     size: TextUnit,

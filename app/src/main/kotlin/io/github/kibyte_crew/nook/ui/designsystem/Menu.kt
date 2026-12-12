@@ -51,19 +51,24 @@ fun themedMenuColors() = MenuColors(fill = Volt.Surface, edge = Volt.Outline, co
 
 /**
  * A small panel hanging under the button that opened it, as wide as its longest row. Put it in a
- * box with that button.
+ * box with that button. [upward] sits it above instead, for a button at the foot of the screen.
  */
 @Composable
-fun MenuPanel(onDismiss: () -> Unit, colors: MenuColors, rows: @Composable ColumnScope.() -> Unit) {
-    val below = with(LocalDensity.current) { MENU_DROP.roundToPx() }
+fun MenuPanel(
+    onDismiss: () -> Unit,
+    colors: MenuColors,
+    upward: Boolean = false,
+    rows: @Composable ColumnScope.() -> Unit
+) {
+    val drop = with(LocalDensity.current) { if (upward) -MENU_RISE.roundToPx() else MENU_DROP.roundToPx() }
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     Popup(
-        alignment = Alignment.TopEnd,
-        offset = IntOffset(0, below),
+        alignment = if (upward) Alignment.BottomEnd else Alignment.TopEnd,
+        offset = IntOffset(0, drop),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        val corner = TransformOrigin(1f, 0f)
+        val corner = TransformOrigin(1f, if (upward) 1f else 0f)
         AnimatedVisibility(
             shown,
             enter = fadeIn(tween(MENU_MS)) + scaleIn(tween(MENU_MS), initialScale = 0.85f, transformOrigin = corner)
@@ -121,4 +126,7 @@ fun MenuRow(
 
 /** The button's height and a small gap. */
 private val MENU_DROP = 52.dp
+
+/** The height of an action in a bottom bar and a small gap. */
+private val MENU_RISE = 72.dp
 private const val MENU_MS = 120

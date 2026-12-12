@@ -32,14 +32,20 @@ enum class MediaQuality {
 /** Order of the photo library, newest or largest first. */
 enum class GallerySort { TAKEN, ADDED, SIZE }
 
-enum class GalleryFilter(val kind: ItemKind?, val favorites: Boolean = false) {
+enum class GalleryFilter(val kind: ItemKind?, val favorites: Boolean = false, val unsorted: Boolean = false) {
     ALL(null),
     PHOTOS(ItemKind.PHOTO),
     VIDEOS(ItemKind.VIDEO),
-    FAVOURITES(null, favorites = true)
+    FAVOURITES(null, favorites = true),
+
+    /** Items that are in no album. */
+    UNSORTED(null, unsorted = true)
 }
 
 data class GalleryView(val sort: GallerySort = GallerySort.TAKEN, val filter: GalleryFilter = GalleryFilter.ALL)
+
+/** The order inside one album; chosen per album. */
+enum class AlbumSort { NEWEST, OLDEST, ADDED, SIZE }
 
 /** How long Nook can be out of sight before it locks. [millis] null means it doesn't. */
 enum class AutoLockDelay(val millis: Long?) {
@@ -129,6 +135,10 @@ interface SettingsRepository {
     suspend fun setNotifiedUpdate(version: String)
 
     suspend fun setGridColumns(value: Int)
+
+    fun albumSort(albumId: String): Flow<AlbumSort>
+
+    suspend fun setAlbumSort(albumId: String, sort: AlbumSort)
 
     suspend fun setDefaultSort(value: GallerySort)
 
@@ -289,6 +299,14 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
 
     override suspend fun setGridColumns(value: Int) =
         set(Keys.GRID_COLUMNS, value.coerceIn(NookSettings.GRID_COLUMN_RANGE))
+
+    override fun albumSort(albumId: String): Flow<AlbumSort> = store.data
+        .map { p -> AlbumSort.entries.firstOrNull { it.name == p[albumSortKey(albumId)] } ?: AlbumSort.NEWEST }
+        .distinctUntilChanged()
+
+    override suspend fun setAlbumSort(albumId: String, sort: AlbumSort) = set(albumSortKey(albumId), sort.name)
+
+    private fun albumSortKey(albumId: String) = stringPreferencesKey("album_sort_$albumId")
 
     override suspend fun setAllowScreenshots(value: Boolean) = set(Keys.ALLOW_SCREENSHOTS, value)
 

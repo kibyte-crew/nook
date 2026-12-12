@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,6 +86,7 @@ fun AlbumsScreen(
                         name = summary.album.name,
                         count = summary.itemCount,
                         locked = summary.album.locked,
+                        pinned = summary.album.pinned,
                         previews = summary.previewIds,
                         chosenCover = summary.chosenCover,
                         thumbnailFor = viewModel::thumbnailFile,
@@ -137,17 +139,20 @@ private fun AlbumBlock(
     chosenCover: Boolean,
     thumbnailFor: (ItemId) -> File,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pinned: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val items = pluralStringResource(R.plurals.item_count, count, count)
+    val description = listOfNotNull(name, items, stringResource(R.string.album_pinned).takeIf { pinned })
+        .joinToString()
     Column(
         modifier
             .pressDown(interaction)
             .clip(RoundedCornerShape(22.dp))
             .background(Volt.Surface)
             .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "$name, $items" }
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -157,6 +162,7 @@ private fun AlbumBlock(
                 VoltHeading(name, size = 24.sp, maxLines = 2)
                 VoltLabel(items)
             }
+            if (pinned) Icon(Icons.Outlined.PushPin, contentDescription = null, tint = Volt.TextDim)
             if (locked) Icon(Icons.Outlined.Lock, contentDescription = null, tint = Volt.TextDim)
         }
         // A locked album shows no pictures, and neither does an empty one.

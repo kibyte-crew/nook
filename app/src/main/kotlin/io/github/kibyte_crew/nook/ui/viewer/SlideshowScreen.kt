@@ -51,15 +51,18 @@ import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.model.ItemKind
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
+import io.github.kibyte_crew.nook.data.repository.AlbumSortRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
 import io.github.kibyte_crew.nook.data.sync.Fetched
 import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.SlideshowRoute
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
@@ -67,10 +70,15 @@ class SlideshowViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val items: ItemRepository,
     private val remote: RemoteMedia,
-    albums: AlbumRepository
+    albums: AlbumRepository,
+    sorts: AlbumSortRepository
 ) : ViewModel() {
+    private val albumId = AlbumId(savedState.toRoute<SlideshowRoute>().albumId)
+
     /** Null while loading; empty if there is nothing, or the album has been shut again. */
-    val ids = albums.observeItemIds(AlbumId(savedState.toRoute<SlideshowRoute>().albumId))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val ids = sorts.observe(albumId)
+        .flatMapLatest { albums.observeItemIds(albumId, it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun observeItem(id: ItemId): Flow<Item?> = items.observeItem(id)

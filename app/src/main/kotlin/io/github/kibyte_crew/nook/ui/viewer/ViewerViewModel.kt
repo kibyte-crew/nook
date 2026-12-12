@@ -14,6 +14,7 @@ import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
+import io.github.kibyte_crew.nook.data.repository.AlbumSortRepository
 import io.github.kibyte_crew.nook.data.repository.ExportRepository
 import io.github.kibyte_crew.nook.data.repository.GalleryViewRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
@@ -41,6 +42,7 @@ class ViewerViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val itemRepository: ItemRepository,
     private val albumRepository: AlbumRepository,
+    albumSorts: AlbumSortRepository,
     private val trashRepository: TrashRepository,
     galleryView: GalleryViewRepository,
     private val exportRepository: ExportRepository,
@@ -63,7 +65,8 @@ class ViewerViewModel @Inject constructor(
         // The same order as the Trash grid, which counts down from the oldest when items expire.
         route.trashed -> settings.settings.map { it.trashDays > 0 }.distinctUntilChanged()
             .flatMapLatest { trashRepository.observeTrashedIds(oldestFirst = it) }
-        route.albumId != null -> albumRepository.observeItemIds(AlbumId(route.albumId))
+        route.albumId != null -> albumSorts.observe(AlbumId(route.albumId))
+            .flatMapLatest { albumRepository.observeItemIds(AlbumId(route.albumId), it) }
         // The same order and filter as the grid it was opened from.
         else ->
             galleryView.view
