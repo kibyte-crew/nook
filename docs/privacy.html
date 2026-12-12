@@ -26,7 +26,7 @@
     <a class="btn btn--sm btn--primary" href="./#download">Download</a>
         <details class="menu">
       <summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-      <div class="menu__panel"><a href="./">Home</a><a href="privacy">Privacy Policy</a><a href="terms">Terms</a><a href="./#download">Download</a></div>
+      <div class="menu__panel"><a href="./">Home</a><a href="privacy">Privacy Policy</a><a href="terms">Terms</a><a href="restore">Download backup</a><a href="./#download">Download</a></div>
     </details>
   </div>
 </header>
@@ -36,7 +36,7 @@
   <div class="legal__head">
     <p class="eyebrow">Legal</p>
     <h1>Privacy Policy</h1>
-    <p class="legal__meta"><span>Effective: December 9, 2026</span><span>Publisher: KiByte Crew</span><span>App: Nook</span></p>
+    <p class="legal__meta"><span>Effective: December 12, 2026</span><span>Publisher: KiByte Crew</span><span>App: Nook</span></p>
   </div>
 
   <aside class="legal__summary" aria-label="Summary">
@@ -58,7 +58,7 @@
     <p>Nook has no backend. Everything the app does happens on your phone, or directly between your phone and Google. We do not operate any server that receives your photos, videos, account details or usage data, so we hold none of it. You are in control of your data. Google, when you choose to back up, handles it under its own terms.</p>
 
     <h2 id="s2">2. Google user data we access</h2>
-    <p>Signing in with Google is optional and is needed only for cloud backup and restore. When you choose it, Nook requests:</p>
+    <p>Signing in with Google is optional and is needed only for cloud backup and restore, in the app or on the <a href="restore">Download backup</a> page. When you choose it, Nook requests the following (the web page requests only the Drive access, not your email address):</p>
     <ul>
       <li><strong>Your Google account identity (email address).</strong> Used only to show which account is signed in and to manage your backup session.</li>
       <li><strong>Google Drive, <code>https://www.googleapis.com/auth/drive.appdata</code>.</strong> A non-sensitive scope that lets Nook read and write files only inside its own hidden app data folder (<code>appDataFolder</code>) in your Drive. Nook cannot see, list or change any other file or folder in your Drive, and other apps cannot see Nook's folder.</li>
@@ -87,10 +87,11 @@
       <li><strong>Cloud backup.</strong> If you enable it, your media files, thumbnails and the vault database are uploaded directly from your phone to your personal Google Drive <code>appDataFolder</code>. Backup can run instantly, hourly or daily.</li>
       <li><strong>Checking for updates.</strong> When you tap <em>Check for updates</em> in Settings, Nook asks GitHub for the latest release of Nook. If you turn on <em>Tell me about new versions</em>, which is off until you do, Nook asks once a day in the background and shows a notification when a newer release exists. The request contains no information about you, your photos or your phone beyond what any web request includes, such as your IP address. Nothing is sent otherwise, and Nook never downloads or installs an update itself.</li>
       <li><strong>Notifications and background work.</strong> Nook shows notifications for progress on long backups, compression and exports, and runs them as foreground services.</li>
+      <li><strong>Download backup on the web.</strong> On the <a href="restore">Download backup</a> page you can sign in with the same Google account and download your backup as password-protected ZIP files. Your browser reads the files straight from Google Drive and builds the ZIP files on your own device. The page only reads; it never changes your backup. To keep you signed in when you refresh, the access token is stored in your browser for that tab only, until the tab is closed, you press Sign out or the token expires (about an hour). The ZIP password stays in the page's memory, and temporary files are kept in the browser's private storage until the next part is made, you change the options or you open the page again. Nothing is sent to us. The page is hosted on GitHub Pages, which, like any web host, receives your IP address.</li>
     </ul>
 
     <h2 id="s5">5. Sharing and third parties</h2>
-    <p>We do not sell, rent or share your data, and we never receive it. Nook contains no advertising, analytics, crash-reporting or other third-party tracking code. The only network connections Nook makes are to Google, for sign-in and Drive backup, and to GitHub, for the update check you start yourself or turn on. Both happen only when you use those features. Google's handling of data in your Drive is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+    <p>We do not sell, rent or share your data, and we never receive it. Nook contains no advertising, analytics, crash-reporting or other third-party tracking code. The only network connections Nook makes are to Google, for sign-in and Drive backup, and to GitHub, for the update check you start yourself or turn on. The Download backup page connects to Google, and to GitHub Pages, which serves the page. Both happen only when you use those features. Google's handling of data in your Drive is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
     <p>If a later version of Nook adds any other network connection, this policy will be updated and the change will be stated in the release notes before it ships.</p>
 
     <h2 id="s6">6. Permissions</h2>
@@ -115,7 +116,7 @@
     </ul>
 
     <h2 id="s8">8. Security</h2>
-    <p>Nook keeps media in app-private storage, requires your screen lock or biometrics and a 6-digit PIN, delays repeated wrong guesses, locks when you leave the app, and blocks screenshots and recent-apps previews unless you allow them. <strong>Nook does not itself encrypt your files at rest</strong>; they rely on Android's app sandbox and device encryption, so a rooted or compromised phone is outside what Nook can protect. Backups are protected by Google's own security and your Google account. Please read our <a href="https://github.com/kibyte-crew/nook/blob/main/SECURITY.md">security policy</a> to report a vulnerability privately.</p>
+    <p>Nook keeps media in app-private storage, requires your screen lock or biometrics and a 6-digit PIN, delays repeated wrong guesses, locks when you leave the app, and blocks screenshots and recent-apps previews unless you allow them. <strong>Nook does not itself encrypt your files at rest</strong>; they rely on Android's app sandbox and device encryption, so a rooted or compromised phone is outside what Nook can protect. Backups are protected by Google's own security and your Google account. Anyone who can sign in to your Google account can download your backup from the Download backup page, without your Nook PIN, so protect that account with a strong password and two-step verification. Please read our <a href="https://github.com/kibyte-crew/nook/blob/main/SECURITY.md">security policy</a> to report a vulnerability privately.</p>
 
     <h2 id="s9">9. Children</h2>
     <p>Nook is a general-purpose tool and is not directed at children. We do not knowingly collect personal information from anyone, since we collect none at all.</p>
@@ -139,6 +140,7 @@
       <a href="privacy">Privacy Policy</a>
       <a href="terms">Terms</a>
       <a href="https://github.com/kibyte-crew/nook">GitHub</a>
+      <a href="restore">Download backup</a>
     </nav>
     <p class="footer__fine">Nook is an independent open-source project, released under the <a href="https://github.com/kibyte-crew/nook/blob/main/LICENSE">MIT licence</a>. Google and Google Drive are trademarks of Google LLC. Nook is not affiliated with or endorsed by Google.</p>
   </div>

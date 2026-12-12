@@ -49,7 +49,7 @@
         <a href="#download">Download</a>
         <a href="#faq">FAQ</a>
         <a href="privacy">Privacy Policy</a>
-        <a href="terms">Terms</a>
+        <a href="terms">Terms</a><a href="restore">Download backup</a>
       </div>
     </details>
   </div>
@@ -213,6 +213,7 @@
         <ul class="list">
           <li><b>Narrow access.</b> Nook asks only for the non-sensitive <code>drive.appdata</code> scope, so it can't see any other file in your Drive.</li>
           <li><b>Restore anywhere.</b> Sign in on a new phone and your albums and thumbnails come back at once. Full files download when you open them.</li>
+          <li><b>No app needed.</b> <a href="restore">Download your backup</a> in any browser as password-protected ZIP files, with the same Google account.</li>
         </ul>
       </div>
       <figure class="panel" aria-label="How backup works" style="margin:0">
@@ -293,6 +294,7 @@
     <details><summary>Are my photos encrypted?</summary><p>Not by Nook itself. Files sit in Android's private app storage, which other apps can't read, and Android's own device encryption protects them while the phone is locked. Exports are AES-256 encrypted with a password you choose. </p></details>
     <details><summary>I forgot my PIN. What now?</summary><p>There is deliberately no "Forgot PIN" button, because it would let anyone holding your phone wipe or reset the vault. Reinstall Nook, sign in with Google and restore. Anything that was not yet backed up is lost, so keep backup on.</p></details>
     <details><summary>I have a new phone, or reinstalled Nook. How do I get my photos back?</summary><p>A Drive backup belongs to one install of Nook at a time. On the new phone, install Nook and choose Restore on the first screen, then sign in with the same Google account. If you already set Nook up as new and then connect Drive, it will say the Drive holds another install's backup. With an empty vault you can restore it from there. If the vault already has photos, you can start a new backup, which deletes the old one after you confirm. To keep both, export this vault first, restore the old backup on a fresh install, and import the export. Photos that are already there are skipped.</p></details>
+    <details><summary>Can I get my photos without installing Nook?</summary><p>Yes. Open <a href="restore">kibyte-crew.github.io/nook/restore</a> in any browser and sign in with the Google account Nook backs up to. Your photos and videos download as password-protected ZIP files, built on your own device. It includes what had finished backing up when Nook last saved its library copy.</p></details>
     <details><summary>What happens if I uninstall Nook?</summary><p>The local vault is deleted. Your Drive backup stays until you remove it. You can erase it from Google Drive on the web under Settings → Manage apps → Nook → Delete hidden app data.</p></details>
     <details><summary>Is it safe to install an APK from GitHub?</summary><p>It is as safe as the source you get it from. Download only from the <a href="https://github.com/kibyte-crew/nook/releases">official releases page</a>, and compare the file\'s SHA-256 (<code>sha256sum nook-v*.apk</code>) with <code>checksums.txt</code> from the same release. Nook is open source, so you can also read the code or build the APK yourself.</p></details>
     <details><summary>How do I update Nook?</summary><p>Nook never installs updates itself. <b>Settings → About → Check for updates</b> tells you when a newer release exists and opens its download page, and you can switch on <b>Tell me about new versions</b> for a daily check (off by default). Install the newer APK over the old one; your vault is kept.</p></details>
@@ -308,6 +310,7 @@
       <a href="privacy">Privacy Policy</a>
       <a href="terms">Terms</a>
       <a href="https://github.com/kibyte-crew/nook">GitHub</a>
+      <a href="restore">Download backup</a>
     </nav>
     <p class="footer__fine">Nook is an independent open-source project, released under the <a href="https://github.com/kibyte-crew/nook/blob/main/LICENSE">MIT licence</a>. Google and Google Drive are trademarks of Google LLC. Nook is not affiliated with or endorsed by Google.</p>
   </div>

@@ -25,14 +25,16 @@ unlocked phone.
   growing delays after wrong guesses.
 - Screenshots and recent-apps previews, unless you allow them.
 - Android's own cloud backup and device-to-device transfer, which are turned off for Nook.
-- Other apps reading your Drive backup: it sits in a hidden app-data folder that Nook alone can open.
+- Other apps reading your Drive backup: it sits in a hidden app-data folder that only Nook, meaning the app and
+  its website's Download backup page, can open.
 
 **Does not protect against**
 - A rooted or compromised phone, or someone with ADB or forensic access.
 - Files being readable if the phone's own storage is: Nook does **not** encrypt files itself, and relies on
   Android's app sandbox and device encryption. File encryption is planned.
 - Google, which holds your backup in your Drive account under its own terms.
-- Someone who can sign in to your Google account elsewhere and restore your backup.
+- Someone who can sign in to your Google account elsewhere and restore your backup, or download it from the
+  Download backup page without your PIN.
 
 ## Verifying a release
 

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -208,6 +210,7 @@ private fun DriveBackupScreen(
                     ) { disconnecting = true }
                 }
             }
+            WebDownloadGroup()
             Column(
                 Modifier.fillMaxWidth().padding(top = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -298,6 +301,20 @@ private fun DriveBackupScreen(
             },
             onDismiss = { disconnecting = false }
         )
+    }
+}
+
+/** The backup can also be fetched from any browser, with no Nook installed. */
+@Composable
+private fun WebDownloadGroup() {
+    val uriHandler = LocalUriHandler.current
+    val address = stringResource(R.string.backup_web_address)
+    Group(R.string.backup_web_group) {
+        SettingRow(
+            Icons.Outlined.Language,
+            stringResource(R.string.backup_web),
+            stringResource(R.string.backup_web_body, address)
+        ) { uriHandler.openUri("https://$address") }
     }
 }
 

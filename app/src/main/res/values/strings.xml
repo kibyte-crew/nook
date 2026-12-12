@@ -516,6 +516,10 @@
     <string name="backup_error_code">" (code %1$d)"</string>
     <string name="backup_scope">Copies of your photos and videos, with their thumbnails and details (names, dates, places and albums), go to a hidden folder in your own Drive. A new install can restore them from its first screen.</string>
     <string name="backup_uploads">Back up</string>
+    <string name="backup_web_group">Without the app</string>
+    <string name="backup_web">Download your backup on the web</string>
+    <string name="backup_web_body">Open %1$s in any browser and sign in with the same Google account</string>
+    <string name="backup_web_address" translatable="false">kibyte-crew.github.io/nook/restore</string>
     <string name="backup_enable">Back up photos and videos</string>
     <string name="backup_enable_title">Start backing up?</string>
     <string name="backup_enable_body">Everything in your vault, including locked albums, is uploaded to your Drive, along with file names, dates, places and albums. Nook doesn\'t encrypt the copies. The decoy vault is never uploaded. What you delete permanently is deleted from Drive too.</string>
