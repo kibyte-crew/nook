@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import io.github.kibyte_crew.nook.data.stats.StatsRow
 import kotlinx.coroutines.flow.Flow
 
 /** Thin row used by grids: only what a thumbnail cell needs (no SELECT * in hot paths). */
@@ -305,6 +306,19 @@ interface ItemDao {
 
     @Query("SELECT id FROM items WHERE processingState IN ('PENDING', 'PROCESSING') AND lifecycle = 'ACTIVE'")
     fun observeUnprocessedIds(): Flow<List<String>>
+
+    /** One row per item of the real vault for the Stats page; the decoy is never read. */
+    @Query(
+        """
+        SELECT id, kind, mediaExt, width, height, durationMs,
+          (latitude IS NOT NULL AND longitude IS NOT NULL) AS hasLocation, capturedAt, importedAt,
+          mediaSizeBytes, originalSizeBytes, hasKeptOriginal, processingState, backupState, residency,
+          lifecycle, favorite,
+          EXISTS (SELECT 1 FROM album_items ai WHERE ai.itemId = items.id) AS inAlbum
+        FROM items WHERE decoy = 0 AND lifecycle IN ('ACTIVE', 'TRASHED')
+        """
+    )
+    fun observeStatsRows(): Flow<List<StatsRow>>
 
     /** Sizes before and after, over everything that was compressed and whose original wasn't kept. */
     @Query(

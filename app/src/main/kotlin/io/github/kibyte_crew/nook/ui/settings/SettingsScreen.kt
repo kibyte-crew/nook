@@ -90,6 +90,7 @@ fun SettingsScreen(
     onPin: (PinTask) -> Unit,
     onBackup: () -> Unit,
     onExport: () -> Unit,
+    onStats: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val photos by viewModel.photoCount.collectAsStateWithLifecycle()
@@ -168,7 +169,8 @@ fun SettingsScreen(
             Box(Modifier.offset(x = -PAGE_PADDING)) {
                 LargeTitleBar(stringResource(R.string.nav_settings), painted = false)
             }
-            VaultCard(photos, videos, bytes, savings)
+            // The decoy keeps the card, so its Settings look like any other, but has no Stats page behind it.
+            VaultCard(photos, videos, bytes, savings, onStats.takeUnless { decoy })
             // The home screen icon follows once Nook is left; changing it now would restart the app.
             AccentSwatches(accent, viewModel::setAccent, Modifier.padding(horizontal = 6.dp, vertical = 18.dp))
             val tabs = settingsTabs(decoy)

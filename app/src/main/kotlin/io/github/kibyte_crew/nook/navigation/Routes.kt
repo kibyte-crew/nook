@@ -17,6 +17,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object TrashRoute
 
+@Serializable data object StatsRoute
+
 @Serializable data class AlbumDetailRoute(val albumId: String)
 
 /** Gallery in "pick items for this album" mode. */

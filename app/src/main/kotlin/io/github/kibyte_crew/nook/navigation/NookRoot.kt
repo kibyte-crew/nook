@@ -84,6 +84,7 @@ import io.github.kibyte_crew.nook.ui.replaced.ReplacedScreen
 import io.github.kibyte_crew.nook.ui.restore.RestoreScreen
 import io.github.kibyte_crew.nook.ui.settings.FaceRestoreSheet
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
+import io.github.kibyte_crew.nook.ui.stats.StatsScreen
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
 import io.github.kibyte_crew.nook.ui.viewer.SlideshowScreen
 import io.github.kibyte_crew.nook.ui.viewer.ViewerScreen
@@ -305,12 +306,21 @@ private fun VaultNavHost(decoy: Boolean) {
                             )
                         }
                     }
+                    composable<StatsRoute> {
+                        Destination {
+                            StatsScreen(
+                                onBack = nav::popBackStack,
+                                onOpenItem = { nav.navigate(ViewerRoute(it.value)) }
+                            )
+                        }
+                    }
                     composable<SettingsRoute> {
                         TabDestination(barHeight) {
                             SettingsScreen(
                                 onPin = { nav.navigate(PinRoute(it.name)) },
                                 onBackup = { nav.navigate(BackupRoute) },
-                                onExport = { nav.navigate(ExportRoute) }
+                                onExport = { nav.navigate(ExportRoute) },
+                                onStats = { nav.navigate(StatsRoute) }
                             )
                         }
                     }

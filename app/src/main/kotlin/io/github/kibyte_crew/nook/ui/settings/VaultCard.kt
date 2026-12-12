@@ -1,6 +1,7 @@
 package io.github.kibyte_crew.nook.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,7 +32,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 
 /** How much is in the vault and what compression has saved, on the accent colour. */
 @Composable
-internal fun VaultCard(photos: Int, videos: Int, bytes: Long, savings: Savings) {
+internal fun VaultCard(photos: Int, videos: Int, bytes: Long, savings: Savings, onMore: (() -> Unit)?) {
     val onAccent = Color.Black
     Column(
         Modifier
@@ -37,12 +40,32 @@ internal fun VaultCard(photos: Int, videos: Int, bytes: Long, savings: Savings) 
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.primary)
+            .then(
+                if (onMore == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.stats_title),
+                        onClick = onMore
+                    )
+                }
+            )
             .padding(20.dp)
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column {
-            VoltLabel(stringResource(R.string.settings_vault), color = onAccent.copy(alpha = 0.7f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                VoltLabel(stringResource(R.string.settings_vault), Modifier.weight(1f), onAccent.copy(alpha = 0.7f))
+                if (onMore != null) {
+                    VoltLabel(
+                        stringResource(R.string.settings_more),
+                        Modifier.clip(CircleShape).background(onAccent).padding(horizontal = 12.dp, vertical = 7.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             VoltHeading(Format.bytes(bytes), size = 56.sp, color = onAccent)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
