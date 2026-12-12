@@ -30,8 +30,7 @@
   <a class="nav__brand" href="#top"><img src="logo.svg" alt="" width="30" height="30"><span>Nook</span></a>
   <nav class="nav__links" aria-label="Sections">
     <a href="#features">Features</a>
-    <a href="#screenshots">Screenshots</a>
-    <a href="#security">Security</a>
+        <a href="#security">Security</a>
     <a href="#faq">FAQ</a>
   </nav>
   <div class="nav__actions">
@@ -44,8 +43,7 @@
       <summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
       <div class="menu__panel">
         <a href="#features">Features</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#security">Security</a>
+                <a href="#security">Security</a>
         <a href="#download">Download</a>
         <a href="#faq">FAQ</a>
         <a href="privacy">Privacy Policy</a>
@@ -58,175 +56,109 @@
 <main id="main">
 
 <!-- ================= hero ================= -->
+<canvas class="dots-bg" id="dots" aria-hidden="true"></canvas>
 <section class="hero">
-  <div class="hero__inner">
-    <div class="hero__copy">
-      <a class="chip" href="https://github.com/kibyte-crew/nook/releases/latest">
-        <span class="chip__dot"></span><span>Early release</span><span class="chip__more">Get it on GitHub →</span>
-      </a>
-      <h1 class="hero__title"><span class="l">Your</span><span class="l">photos</span><span class="l grad">stay</span><span class="l">here.</span></h1>
-      <p class="hero__sub">A private photo and video vault for Android. Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.</p>
-      <div class="hero__cta">
-        <a class="btn btn--primary btn--lg" href="#download">Download for Android</a>
-        <a class="btn btn--ghost btn--lg" href="https://github.com/kibyte-crew/nook">View source</a>
-      </div>
-    </div>
-    <div class="stage" aria-hidden="true">
-      <div class="phone">
-        <div class="phone__screen">
-          <div class="phone__day"><b>09</b><span>Dec · Wednesday<br>44 items</span></div>
-          <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
-    </div>
+  <a class="chip" href="https://github.com/kibyte-crew/nook/releases/latest">
+    <span class="chip__dot"></span><span>Early release</span><span class="chip__more">Get it on GitHub →</span>
+  </a>
+  <h1 class="hero__title">Your photos <span class="grad">stay here.</span></h1>
+  <p class="hero__sub">A private photo and video vault for Android. Hidden from your gallery and every other app, locked behind a PIN, and backed up to a folder in your own Google Drive that only Nook can open.</p>
+  <div class="hero__cta">
+    <a class="btn btn--primary btn--lg" href="#download">Download for Android</a>
+    <a class="btn btn--ghost btn--lg" href="https://github.com/kibyte-crew/nook">View source</a>
+  </div>
+  <div class="accents" id="accents" role="group" aria-label="Try an accent colour"></div>
+</section>
+
+<!-- ================= story ================= -->
+<section class="story" id="features">
+  <div class="story__pin">
+    <i class="ring" aria-hidden="true"></i><i class="ring ring--two" aria-hidden="true"></i>
+    <div class="device"><div class="screen on"><b>Lock screen</b><div class="mock__pin"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="mock__keys"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Second PIN</b><div class="mock__pin"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="mock__keys"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Disguise</b><div class="mock__rows"><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Add photos</b><div class="mock__grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Backup</b><div class="mock__rows"><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Storage</b><div class="mock__rows"><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Export</b><div class="mock__rows"><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Faces</b><div class="mock__people"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Albums</b><div class="mock__rows"><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div><div class="screen"><b>Viewer</b><div class="mock__big"></div><small>Screenshot coming soon</small></div></div>
+  </div>
+  <div class="story__steps">
+      <article class="step" data-shot="0">
+        <p class="eyebrow">Hide it</p>
+        <h2>Locked, always</h2>
+        <p>Media lives in Nook&rsquo;s own storage, so galleries and file managers never see it. Open it with a 6-digit PIN and, if you like, your fingerprint, face or screen lock.</p>
+        <ul class="tags"><li>Auto-lock</li><li>Longer waits after wrong guesses</li><li>Tells you about failed unlocks</li><li>Screenshots blocked</li><li>Censor mode blurs thumbnails</li></ul>
+        <div aria-hidden="true"><div class="demo demo--pin"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </article>
+      <article class="step" data-shot="1">
+        <p class="eyebrow">Hide it</p>
+        <h2>A decoy vault</h2>
+        <p>Set a second PIN that opens a separate vault with its own photos and albums. Whoever you hand the phone to sees a normal-looking vault.</p>
+        <ul class="tags"><li>Never backed up</li><li>Separate albums</li></ul>
+        <div aria-hidden="true"><div class="demo"><div class="flip"><div><span>Real vault</span><span>Decoy vault</span></div></div></div></div>
+      </article>
+      <article class="step" data-shot="2">
+        <p class="eyebrow">Hide it</p>
+        <h2>In disguise</h2>
+        <p>Show Nook as Calculator, Notes, Clock, Compass, File Manager, Device Health or System Tools on your launcher and in other apps&rsquo; share lists. Android&rsquo;s own Settings still lists it as Nook.</p>
+        <ul class="tags"><li>7 disguises</li><li>Icon follows your accent</li></ul>
+        <div aria-hidden="true"><div class="demo demo--dg"><b class="dg-i">N</b><small class="dg-n">Nook</small></div></div>
+      </article>
+      <article class="step" data-shot="3">
+        <p class="eyebrow">Add it</p>
+        <h2>Bring things in</h2>
+        <p>Pick photos and videos, or share them to Nook from another app. Keep them exactly as they are, or compress them: WebP photos at full resolution, and 1080p video only when that saves real space.</p>
+        <ul class="tags"><li>Skips duplicates</li><li>High or Medium quality</li><li>Compress later</li><li>Waits for battery and heat</li></ul>
+        <div aria-hidden="true"><div class="demo demo--in"><i></i><i></i><i></i><b>+</b></div></div>
+      </article>
+      <article class="step" data-shot="4">
+        <p class="eyebrow">Keep it</p>
+        <h2>Your Drive. Not ours.</h2>
+        <p>There is no Nook account and no Nook cloud. Backups go straight to a hidden folder in your Google Drive. Nook asks only for the <code>drive.appdata</code> scope, so it can&rsquo;t see any other file there.</p>
+        <ul class="tags"><li>Resumable</li><li>Automatically, hourly or daily</li><li>Wi-Fi or mobile data</li><li>Restore on a new phone</li></ul>
+        <div aria-hidden="true"><div class="demo demo--up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19Z"/><path d="m9 13 3-3 3 3m-3-3v7"/></svg><p><i></i></p></div></div>
+      </article>
+      <article class="step" data-shot="5">
+        <p class="eyebrow">Keep it</p>
+        <h2>Free up space</h2>
+        <p>Once Drive holds a verified copy, clear the full files from your phone and keep the thumbnails. Opening an item downloads it again.</p>
+        <ul class="tags"><li>Checked before deleting</li><li>You set the cache size</li></ul>
+        <div aria-hidden="true"><div class="demo demo--sp"><i></i><i></i><i></i><i></i><i></i></div></div>
+      </article>
+      <article class="step" data-shot="6">
+        <p class="eyebrow">Keep it</p>
+        <h2>Take it with you</h2>
+        <p>Export everything, or just some albums, as AES-256 ZIP files. Or <a href="restore">download your Drive backup</a> in any browser, without Nook.</p>
+        <ul class="tags"><li>Password never stored</li><li>Large exports split</li><li>Save to phone</li><li>Share out</li></ul>
+        <div aria-hidden="true"><div class="demo demo--zip"><i></i><i></i><i></i><b>.zip</b></div></div>
+      </article>
+      <article class="step" data-shot="7">
+        <p class="eyebrow">Enjoy it</p>
+        <h2>Find people</h2>
+        <p>Groups photos by person on the phone itself, and sends none of them anywhere to do it. Off until you turn it on, with a one-time download of about 20&nbsp;MB. Nook does not encrypt face data, and Drive backup includes it.</p>
+        <ul class="tags"><li>Tap a face it missed</li><li>Confirm doubtful matches</li><li>Merge or hide people</li><li>Reset erases it all</li></ul>
+        <div aria-hidden="true"><div class="demo demo--faces"><i></i><i></i><i></i></div></div>
+      </article>
+      <article class="step" data-shot="8">
+        <p class="eyebrow">Enjoy it</p>
+        <h2>Keep it in order</h2>
+        <p>A day-by-day library with albums you can pin and give covers to, and a Trash for second thoughts.</p>
+        <ul class="tags"><li>Favourites</li><li>Sort and filter</li><li>Drag to select</li><li>Trash empties on your schedule</li></ul>
+        <div aria-hidden="true"><div class="demo demo--al"><i></i><i></i><i></i></div></div>
+      </article>
+      <article class="step" data-shot="9">
+        <p class="eyebrow">Enjoy it</p>
+        <h2>Look closer</h2>
+        <p>A full-screen viewer for photos and videos, with a slideshow and the details of every file.</p>
+        <ul class="tags"><li>Zoom</li><li>Loop, skip and mute video</li><li>Rotate</li><li>Date, size and location</li></ul>
+        <div aria-hidden="true"><div class="demo demo--view"><i></i></div></div>
+      </article>
   </div>
 </section>
 
-<!-- ================= features ================= -->
-<section class="section" id="features">
+<section class="section also">
   <div class="section__head">
-    <p class="eyebrow">Features</p>
-    <h2>Everything a private gallery needs.</h2>
-    <p class="lede">Import, organise, back up and take your photos with you, without them ever showing up in someone else's gallery.</p>
+    <p class="eyebrow">And also</p>
+    <h2>The small things.</h2>
   </div>
-  <div class="cards">
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 8.5 3.5 10 6-.6 1-1.5 2.2-2.8 3.3M6.6 6.7C4.4 8 2.9 10 2 12c1.5 2.5 5 6 10 6 1.5 0 2.9-.3 4.1-.8"/></svg></div>
-      <h3>Hidden from other apps</h3>
-      <p>Media lives in Nook's private storage, not in Pictures or DCIM, so galleries and file managers never see it.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-      <h3>PIN, fingerprint or face</h3>
-      <p>Unlock with your screen lock or biometrics and a 6-digit Nook PIN. Wrong guesses are met with longer and longer waits.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19Z"/><path d="m9 13 3-3 3 3m-3-3v8"/></svg></div>
-      <h3>Google Drive backup</h3>
-      <p>Resumable uploads into a hidden app folder in your own Drive. Run it instantly, hourly or daily.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3m18 0v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8m18 0H3m6 5h6"/></svg></div>
-      <h3>Smart compression</h3>
-      <p>Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when it saves real space. Choose High or Medium.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16"/></svg></div>
-      <h3>Password-protected export</h3>
-      <p>Take everything, or just chosen albums, as AES-256 ZIP files saved to a folder you pick. Large vaults split into several files.</p>
-    </article>
-    <article class="card">
-      <div class="card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
-      <h3>Albums, favourites, trash</h3>
-      <p>Organise with albums and covers, pin and sort them, move items between them or save a whole album to your phone. Star favourites, play a slideshow, and recover deleted items from Trash before they are purged.</p>
-    </article>
-  </div>
+  <ul class="also__list"><li><b>No ads or trackers</b><span>No analytics, no crash reporters and no third-party SDKs.</span></li><li><b>Six accent colours</b><span>Lime, cyan, orange, pink, violet or white. Try them at the top of this page.</span></li><li><b>Videos too</b><span>Imported, compressed, backed up and played alongside your photos.</span></li><li><b>Update checks</b><span>When you tap, or once a day if you ask. Nook never installs anything itself.</span></li><li><b>Stats for nerds</b><span>See how much compression saved, and why a file was left alone.</span></li><li><b>Open source</b><span>MIT licensed. Read the code, build it yourself and verify each release.</span></li></ul>
 </section>
 
-<!-- ================= screenshots ================= -->
-<section class="section" id="screenshots" style="padding-top:0">
-  <div class="section__head">
-    <p class="eyebrow">Take a look</p>
-    <h2>See Nook in action.</h2>
-  </div>
-  <div class="shots-wrap">
-  <div class="shots" tabindex="0" aria-label="App screenshots, scroll sideways">
-    <div class="shots__track">
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Library</b><div class="ph__grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/library.jpg" alt="Nook library screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Library</b><span>Browse everything in one grid</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Viewer</b><div class="ph__big"></div><small>Screenshot coming soon</small></div>
-          <img src="img/viewer.jpg" alt="Nook viewer screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Viewer</b><span>Zoom, play video, see details</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Albums</b><div class="ph__rows"><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/albums.jpg" alt="Nook albums screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Albums</b><span>Organise, favourite, find people</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Export</b><div class="ph__rows"><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/export.png" alt="Nook export screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Export</b><span>Password-protected ZIP files</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Settings</b><div class="ph__rows"><i></i><i></i><i></i><i></i></div><small>Screenshot coming soon</small></div>
-          <img src="img/settings.png" alt="Nook settings screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Settings</b><span>Accent colours, disguise and privacy</span></figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="shot__frame">
-          <div class="ph" aria-hidden="true"><b>Lock screen</b><div class="ph__pin"><span><i></i><i></i><i></i><i></i><i></i><i></i></span></div><small>Screenshot coming soon</small></div>
-          <img src="img/lock.png" alt="Nook lock screen" loading="lazy" onerror="this.remove()">
-        </div>
-        <figcaption><b>Lock screen</b><span>Screen lock plus 6-digit PIN</span></figcaption>
-      </figure>
-    </div>
-  </div>
-  </div>
-</section>
-
-<!-- ================= privacy rows ================= -->
-<section class="section" id="privacy" style="padding-top:0">
-  <div class="section__head">
-    <p class="eyebrow">Privacy by design</p>
-    <h2>Built for people who share a phone, not their photos.</h2>
-  </div>
-  <div class="rows">
-    <div class="row">
-      <div class="row__copy">
-        <p class="eyebrow">Two PINs</p>
-        <h3>A decoy vault, just in case.</h3>
-        <p>Set a second PIN that opens a separate, harmless vault. Whoever you hand the phone to sees a normal-looking vault.</p>
-        <ul class="list">
-          <li><b>Disguise the icon</b> as Calculator or Notes on your launcher.</li>
-          <li><b>Face recognition stays on the phone.</b> It is off until you turn it on, and groups photos by person without sending them anywhere.</li>
-          <li><b>Screenshots and recent-apps previews</b> are blocked unless you allow them.</li>
-        </ul>
-      </div>
-      <figure class="panel" aria-label="Two PINs open two different vaults" style="margin:0">
-        <div class="pins">
-          <div class="pinbox"><small>Your PIN</small><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Real vault</b><span>Everything you've saved</span></div>
-          <div class="pinbox"><small>Decoy PIN</small><div class="dots alt"><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Decoy vault</b><span>Separate, and left out of backups</span></div>
-        </div>
-      </figure>
-    </div>
-
-    <div class="row row--flip" id="backup">
-      <div class="row__copy">
-        <p class="eyebrow">Backup &amp; restore</p>
-        <h3>Back up to your Drive. Not ours.</h3>
-        <p>There is no Nook account and no Nook cloud. Backups go from your phone straight to a hidden folder in your Google Drive that no other app, and not even you in the Drive app, can browse.</p>
-        <ul class="list">
-          <li><b>Narrow access.</b> Nook asks only for the non-sensitive <code>drive.appdata</code> scope, so it can't see any other file in your Drive.</li>
-          <li><b>Restore anywhere.</b> Sign in on a new phone and your albums and thumbnails come back at once. Full files download when you open them.</li>
-          <li><b>No app needed.</b> <a href="restore">Download your backup</a> in any browser as password-protected ZIP files, with the same Google account.</li>
-        </ul>
-      </div>
-      <figure class="panel" aria-label="How backup works" style="margin:0">
-        <div class="flow">
-          <div class="flow__step"><span class="flow__n">1</span><div><b>Add photos</b><span>Pick them, or share them in from any app</span></div></div>
-          <div class="flow__step"><span class="flow__n">2</span><div><b>Nook compresses them</b><span>WebP photos, 1080p videos when worthwhile</span></div></div>
-          <div class="flow__step"><span class="flow__n">3</span><div><b>Backed up to Drive</b><span>Resumable, on your schedule</span></div></div>
-          <div class="flow__step"><span class="flow__n">4</span><div><b>Free up space</b><span>Remove full files, keep thumbnails</span></div></div>
-        </div>
-      </figure>
-    </div>
-  </div>
-</section>
+<div class="marquee" aria-hidden="true"><div><span>No ads <em>✦</em> No trackers <em>✦</em> No Nook server <em>✦</em> Open source <em>✦</em> No ads <em>✦</em> No trackers <em>✦</em> No Nook server <em>✦</em> Open source <em>✦</em> </span><span>No ads <em>✦</em> No trackers <em>✦</em> No Nook server <em>✦</em> Open source <em>✦</em> No ads <em>✦</em> No trackers <em>✦</em> No Nook server <em>✦</em> Open source <em>✦</em> </span></div></div>
 
 <!-- ================= security model ================= -->
 <section class="section" id="security" style="padding-top:20px">

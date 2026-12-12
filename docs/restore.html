@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="canonical" href="https://kibyte-crew.github.io/nook/restore">
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="restore-app/restore.css?v=4">
+<link rel="stylesheet" href="restore-app/restore.css?v=12">
 </head>
 <body class="restore-page">
 <a class="skip" href="#main">Skip to content</a>
@@ -21,37 +21,50 @@
   <div class="nav__actions">
     <a class="pill-link" href="https://github.com/kibyte-crew/nook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg><span>GitHub</span></a>
     <a class="btn btn--sm btn--primary" href="./#download">Download</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+      <div class="menu__panel">
+        <a href="./#download">Download</a>
+        <a href="privacy">Privacy Policy</a>
+        <a href="terms">Terms</a><a href="restore">Download backup</a>
+      </div>
+    </details>
   </div>
 </header>
 
 <main id="main" class="restore">
-  <div class="restore__about">
-  <div class="restore__title">
-    <h1>Download backup</h1>
-    <button type="button" class="btn btn--sm btn--ghost" id="signout" hidden>Sign out</button>
-  </div>
-  <p class="intro">Download your photos and videos from your Google Drive backup as ZIP files. Everything happens in this browser; nothing is sent to us.</p>
-  <section id="stats" aria-label="Your backup" hidden>
-    <dl>
-      <div><dt>Photos</dt><dd id="stat-photos"></dd></div>
-      <div><dt>Videos</dt><dd id="stat-videos"></dd></div>
-      <div><dt>Size</dt><dd id="stat-size"></dd></div>
-      <div><dt>Last backup</dt><dd id="stat-saved"></dd></div>
-    </dl>
-    <p class="hint" id="stat-more"></p>
+  <section class="hero-block">
+    <div class="hero-block__top">
+      <p class="label">Download backup</p>
+      <button type="button" id="signout" hidden>Sign out</button>
+    </div>
+    <p class="step-number" aria-hidden="true"></p>
+    <div>
+      <h1><span data-step="1">Your photos, back.</span><span data-step="2">Lock the files.</span><span data-step="3">Take them home.</span></h1>
+      <p class="intro">Download your photos and videos from your Google Drive backup as ZIP files. Everything happens in this browser; nothing is sent to us.</p>
+      <div class="strip" aria-hidden="true"><span>Built in your browser ✦ Nothing sent to us ✦ Built in your browser ✦ Nothing sent to us ✦ </span><span>Built in your browser ✦ Nothing sent to us ✦ Built in your browser ✦ Nothing sent to us ✦ </span></div>
+    </div>
+    <section id="stats" aria-label="Your backup" hidden>
+      <dl>
+        <div><dt>Photos</dt><dd id="stat-photos"></dd></div>
+        <div><dt>Videos</dt><dd id="stat-videos"></dd></div>
+        <div><dt>Size</dt><dd id="stat-size"></dd></div>
+        <div><dt>Last backup</dt><dd id="stat-saved"></dd></div>
+      </dl>
+      <p class="hint" id="stat-more"></p>
+    </section>
   </section>
 
-  </div>
+  <div class="tool">
+    <ol class="rail" aria-hidden="true"><li data-step="1">Sign in</li><li data-step="2">Protect</li><li data-step="3">Download</li></ol>
+    <p class="message" id="message" role="status" hidden></p>
 
-  <div class="restore__action">
-  <p class="message" id="message" role="status" hidden></p>
+    <section id="signin">
+      <button type="button" class="btn btn--primary wide" id="signin-button">Sign in with Google</button>
+      <p class="hint">Use the account Nook backs up to. The page can only read Nook's own folder.</p>
+    </section>
 
-  <section id="signin">
-    <button type="button" class="btn btn--primary wide" id="signin-button">Sign in with Google</button>
-    <p class="hint">Use the account Nook backs up to. The page can only read Nook's own folder.</p>
-  </section>
-
-  <form id="form" hidden>
+    <form id="form" hidden>
     <fieldset class="group"><legend><b>1</b>Options</legend>
       <label class="field">Largest ZIP file
         <select id="split"><option value="1">1 GB</option><option value="2">2 GB</option><option value="4">4 GB</option><option value="8">8 GB</option></select>
@@ -63,13 +76,13 @@
     <button type="submit" class="btn btn--primary wide" id="start" disabled>Make ZIP parts</button>
   </form>
 
-  <section id="parts" hidden>
+    <section id="parts" hidden>
     <h2 id="summary"></h2>
     <ol id="list"></ol>
     <p class="hint">Keep this page open while a part is being made. Open the ZIP files with a program that supports AES encryption, such as 7-Zip, and use your password.</p>
     <button type="button" class="btn btn--ghost wide" id="back">Change options</button>
   </section>
-  <noscript><p class="message">This page needs JavaScript.</p></noscript>
+    <noscript><p class="message">This page needs JavaScript.</p></noscript>
   </div>
 </main>
 

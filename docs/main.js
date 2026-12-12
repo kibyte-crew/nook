@@ -95,3 +95,75 @@
     });
   });
 })();
+
+/* The dot field and accent dots (home and download pages), and the home page's scroll story. */
+(function () {
+  var canvas = document.getElementById("dots");
+  if (!canvas) return;
+  var root = document.documentElement;
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  /* the phone shows the screen that goes with the step being read */
+  var steps = all(".step"), shots = all(".device .screen");
+  function show(step) {
+    steps.forEach(function (s) { s.classList.toggle("now", s === step); });
+    shots.forEach(function (screen, i) { screen.classList.toggle("on", i === +step.dataset.shot); });
+  }
+  if ("IntersectionObserver" in window) {
+    root.classList.add("js");
+    // On a narrow screen the phone covers the top half, so the reading line sits lower.
+    var line = matchMedia("(max-width: 900px)").matches ? "-70% 0px -29% 0px" : "-50% 0px -49% 0px";
+    var so = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) show(e.target); });
+    }, { rootMargin: line });
+    steps.forEach(function (s) { so.observe(s); });
+  }
+
+  /* accent dots, the app's six */
+  var box = document.getElementById("accents");
+  [["Lime", "#d4ff3f"], ["Cyan", "#3fe8ff"], ["Orange", "#ff9f2e"], ["Pink", "#ff6fd0"], ["Violet", "#b99cff"], ["White", "#f4f4ee"]].forEach(function (c, i) {
+    var b = document.createElement("button");
+    b.type = "button"; b.style.background = c[1];
+    b.setAttribute("aria-label", c[0] + " accent"); b.setAttribute("aria-pressed", i === 0);
+    b.addEventListener("click", function () {
+      root.style.setProperty("--accent", c[1]);
+      all("#accents button").forEach(function (o) { o.setAttribute("aria-pressed", o === b); });
+      if (reduce) draw(0);
+    });
+    box.appendChild(b);
+  });
+
+  /* disguise demo */
+  var names = [["N", "Nook"], ["÷", "Calculator"], ["≡", "Notes"], ["◷", "Clock"], ["➤", "Compass"]], n = 0;
+  if (!reduce) setInterval(function () {
+    n = (n + 1) % names.length;
+    all(".dg-i").forEach(function (e) { e.textContent = names[n][0]; e.style.transform = "rotate(" + n * 360 + "deg)"; });
+    all(".dg-n").forEach(function (e) { e.textContent = names[n][1]; });
+  }, 1600);
+
+  /* dot field that drifts and moves away from the pointer */
+  var g = canvas.getContext("2d"), w, h, mx = -999, my = -999;
+  function draw(t) {
+    g.clearRect(0, 0, w, h);
+    var accent = getComputedStyle(root).getPropertyValue("--accent");
+    for (var x = 18; x < w; x += 34) {
+      for (var y = 18; y < h; y += 34) {
+        var d = Math.hypot(x - mx, y - my), p = Math.max(0, 1 - d / 170);
+        var wave = (Math.sin(x / 130 + y / 170 + t / 900 - scrollY / 160) + 1) / 2;
+        g.globalAlpha = 0.07 + wave * 0.14 + p * 0.8;
+        g.fillStyle = p > 0.05 || wave > 0.93 ? accent : "#777";
+        g.beginPath();
+        g.arc(x + (x - mx) / (d || 1) * p * 14, y + (y - my) / (d || 1) * p * 14, 1.1 + wave + p * 3, 0, 7);
+        g.fill();
+      }
+    }
+  }
+  function size() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; if (reduce) draw(0); }
+  size();
+  addEventListener("resize", size);
+  if (!reduce) {
+    addEventListener("pointermove", function (e) { mx = e.clientX; my = e.clientY; });
+    (function loop(t) { draw(t || 0); requestAnimationFrame(loop); })();
+  }
+})();
