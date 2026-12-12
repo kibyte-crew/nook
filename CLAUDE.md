@@ -115,8 +115,8 @@ strings go in `strings.xml`, short and plain.
 
 - Never log file names, paths, locations, tokens, account details or item metadata. `Logger.w/e` deliberately logs only
   the exception class.
-- No analytics, ads, crash reporters or new network destinations without an issue, and the privacy policy changes in the
-  same release. Don't add permissions Nook doesn't clearly need.
+- No analytics, ads or crash reporters. A new network destination needs the privacy policy changed in the same
+  release. Don't add permissions Nook doesn't clearly need.
 - A Room schema change needs a migration **and** the new schema JSON committed under `data/schemas`.
 - Never commit keystores, `oauth.properties`, `google-services.json` or secrets. Never delete the Google Cloud project
   behind a release.
