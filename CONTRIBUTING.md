@@ -49,8 +49,8 @@ These are not up for debate in a pull request, because breaking them would hurt 
 - Media stays in app-internal storage. Never write it to shared storage or MediaStore without an explicit
   user action.
 - Never log file names, paths, locations, tokens, account details or item metadata.
-- No analytics, ads, crash reporters or third-party telemetry. A new network destination needs an issue
-  first, and the privacy policy changes in the same release.
+- No analytics, ads, crash reporters or third-party telemetry. A new network destination needs the privacy
+  policy changed in the same release.
 - Never ask for a permission Nook doesn't clearly need.
 - Never delete the Google Cloud project behind a release: users' backups live inside it.
 - Never commit keystores, `oauth.properties`, `google-services.json` or any secret. If you commit one by
