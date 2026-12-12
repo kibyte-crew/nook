@@ -469,11 +469,6 @@
     <string name="album_cover">Cover</string>
     <string name="album_cover_set">Album cover updated</string>
     <string name="album_cover_reset">Use newest photos as cover</string>
-    <string name="album_lock">Lock album</string>
-    <string name="album_unlock_remove">Remove lock</string>
-    <string name="album_locked">This album is locked</string>
-    <string name="album_unlock">Unlock</string>
-    <string name="album_lock_needs_screen_lock">Set a screen lock on your phone to use locked albums</string>
     <string name="slideshow">Slideshow</string>
     <string name="slideshow_pause">Pause</string>
     <string name="slideshow_resume">Resume</string>
@@ -482,8 +477,8 @@
     <string name="viewer_loop">Loop video</string>
     <string name="viewer_favourite">Favourite</string>
     <string name="viewer_favourited">Favourited</string>
-    <string name="settings_font_licences">Font licences</string>
-    <string name="settings_font_licences_name">SIL Open Font License 1.1</string>
+    <string name="settings_font_licences">Open source licences</string>
+    <string name="settings_font_licences_name">Fonts and face recognition</string>
     <string name="backup_title">Backup</string>
     <string name="backup_hero_title">Safe in Drive</string>
     <string name="backup_hero_of">of %1$d items</string>
@@ -522,7 +517,7 @@
     <string name="backup_web_address" translatable="false">kibyte-crew.github.io/nook/restore</string>
     <string name="backup_enable">Back up photos and videos</string>
     <string name="backup_enable_title">Start backing up?</string>
-    <string name="backup_enable_body">Everything in your vault, including locked albums, is uploaded to your Drive, along with file names, dates, places and albums. Nook doesn\'t encrypt the copies. The decoy vault is never uploaded. What you delete permanently is deleted from Drive too.</string>
+    <string name="backup_enable_body">Everything in your vault is uploaded to your Drive, along with file names, dates, places and albums. Nook doesn\'t encrypt the copies. The decoy vault is never uploaded. What you delete permanently is deleted from Drive too.</string>
     <string name="backup_enable_confirm">Start backup</string>
     <string name="backup_mobile">Use mobile data too</string>
     <string name="backup_progress">%1$d of %2$d backed up</string>
@@ -680,4 +675,67 @@
         <item quantity="one">%d file couldn\'t be read.</item>
         <item quantity="other">%d files couldn\'t be read.</item>
     </plurals>
+
+    <string name="settings_ai">AI</string>
+    <string name="faces_setting">Face recognition</string>
+    <string name="faces_setting_body">Group photos by person, on this phone</string>
+    <string name="faces_status">Status</string>
+    <string name="faces_download_title">Download face models?</string>
+    <string name="faces_download_body">%s from GitHub. Your photos are scanned on this phone and never sent anywhere to be recognised. If backup is on, names and face data are backed up to your Drive too.</string>
+    <string name="faces_download_mobile">You\'re on mobile data.</string>
+    <string name="faces_download_confirm">Download</string>
+    <string name="faces_downloading">Downloading models · %d%%</string>
+    <string name="faces_download_failed">Download failed · Tap to retry</string>
+    <string name="faces_scanning">Scanning photos · %1$d of %2$d</string>
+    <string name="faces_paused">Paused (battery or heat)</string>
+    <plurals name="faces_waiting">
+        <item quantity="one">Waiting for Wi-Fi · %d photo left</item>
+        <item quantity="other">Waiting for Wi-Fi · %d photos left</item>
+    </plurals>
+    <plurals name="faces_ready">
+        <item quantity="one">Ready · %d photo scanned</item>
+        <item quantity="other">Ready · %d photos scanned</item>
+    </plurals>
+    <string name="faces_reset_title">Turn off face recognition?</string>
+    <string name="faces_reset_body">This removes the face models and every face, person and name Nook has saved. Your Drive backup is cleared of them at the next backup. Your photos stay.</string>
+    <string name="faces_reset_confirm">Reset</string>
+    <string name="faces_restore_title">Recognize faces?</string>
+    <string name="faces_restore_body">Your backup has faces and names in it. To use them on this phone, Nook downloads the face models (%s). If you don\'t, they are removed.</string>
+    <string name="faces_restore_allow">Allow</string>
+    <string name="faces_restore_decline">Don\'t recognize</string>
+    <string name="faces_title">Faces</string>
+    <string name="faces_review">Improve face recognition</string>
+    <string name="faces_review_question">Is this %s?</string>
+    <string name="faces_review_progress">%1$d of %2$d</string>
+    <string name="faces_review_yes">Yes</string>
+    <string name="faces_review_no">No</string>
+    <string name="faces_review_unknown">Don\'t know</string>
+    <string name="faces_name_taken">That name is already used.</string>
+    <string name="faces_hide">Hide</string>
+    <string name="faces_unhide">Unhide</string>
+    <string name="faces_filter_named">Named</string>
+    <string name="faces_filter_hidden">Hidden</string>
+    <string name="faces_none_here">No one here</string>
+    <string name="faces_who">Who is this?</string>
+    <string name="faces_tap">Tap a face to add it. Pinch to zoom.</string>
+    <string name="faces_looking">Looking…</string>
+    <string name="faces_unread">Nook couldn\'t read this face, so it won\'t help find them in other photos.</string>
+    <string name="faces_unreadable">Couldn\'t read this photo</string>
+    <string name="faces_new_name">New name</string>
+    <string name="faces_unnamed">Unnamed</string>
+    <string name="faces_add_name">Add name</string>
+    <string name="faces_add_person">Add person</string>
+    <string name="faces_remove">Remove %s</string>
+    <string name="faces_not_person">Not this person</string>
+    <string name="faces_not_face">Not a face</string>
+    <string name="faces_see_all">See all</string>
+    <string name="faces_name">Name</string>
+    <string name="faces_merge">Merge</string>
+    <string name="faces_merge_title">Merge with</string>
+    <string name="faces_merge_confirm_title">Merge into one person?</string>
+    <string name="faces_merge_body">Their photos are grouped together under %s.</string>
+    <string name="faces_cover_set">Picture changed</string>
+    <string name="faces_cover_none">No face was found there to use</string>
+    <string name="faces_empty">No one yet. People appear as your photos are scanned.</string>
+    <string name="faces_rename">Rename</string>
 </resources>

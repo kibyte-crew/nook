@@ -76,7 +76,7 @@ before processing is terminal.
 
 Everything is in `filesDir/vault/{media,originals,thumbs,staging}` (documented in `VaultFiles`), plus
 `cacheDir/{remote-cache,share}`. Nothing goes to shared storage or MediaStore except an explicit user save.
-Room DB `nook.db` is at version 2 (auto-migration 1→2); schemas are exported to `data/schemas/` and committed.
+Room DB `nook.db` is at version 3 (auto-migrations 1→2→3); schemas are exported to `data/schemas/` and committed.
 
 ### Security and lock model
 
@@ -87,9 +87,13 @@ Room DB `nook.db` is at version 2 (auto-migration 1→2); schemas are exported t
   Nook will lock it. Exemptions expire after 5 minutes.
 - `PinManager` / `PinHasher` (HMAC via Android Keystore `KeystoreMacProvider`) / `LockoutPolicy` (growing delays).
   A second PIN opens a **decoy vault**; `VaultSpace` holds in-memory which vault is open. The decoy is excluded from
-  backups and nothing persistent may reveal that one exists. Locked albums re-prompt when Nook is left.
+  backups and nothing persistent may reveal that one exists.
 - `FLAG_SECURE` is applied via `applySecureWindow` unless the user allows screenshots (debug builds expose a switch).
 - Files are not encrypted by Nook itself; this is documented in `SECURITY.md`. Don't claim otherwise in UI or docs.
+- **Face recognition** (off by default, real vault only): `data/faces` holds grouping, the model store and
+  `FaceScanner`; `AndroidFaceEngine` in `:media` runs YuNet and SFace on LiteRT (arm64-v8a only). Models are not
+  bundled: they come from the `nook-faces-v1` release of `kibyte-crew/kibyte-models`, pinned by SHA-256 in `ModelManifest`. Photos are
+  scanned from full-size files, never thumbnails. Face data is unencrypted and is in the Drive snapshot.
 - **Disguise**: the launcher entry is one of several `activity-alias` entries in the manifest; Android's enabled-state
   is the only storage (`disguise/Disguise.kt`). The icon follows the accent colour via per-accent aliases and is only
   swapped once Nook is backgrounded, because changing it restarts the app. `launcherMissing`/`repairLauncher` guard

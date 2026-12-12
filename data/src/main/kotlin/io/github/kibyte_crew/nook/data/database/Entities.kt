@@ -107,8 +107,6 @@ data class AlbumEntity(
     val createdAt: Long,
     val updatedAt: Long,
     @ColumnInfo(defaultValue = "0") val sortOrder: Int,
-    /** Asks for the phone's lock to open; its items stay out of Pictures. */
-    @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
     @ColumnInfo(defaultValue = "0") val decoy: Boolean = false
 )
 

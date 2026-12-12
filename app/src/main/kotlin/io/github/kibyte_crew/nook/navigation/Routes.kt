@@ -22,8 +22,21 @@ import kotlinx.serialization.Serializable
 /** Gallery in "pick items for this album" mode. */
 @Serializable data class AddToAlbumRoute(val albumId: String)
 
-/** [albumId] null = all items; otherwise swipe within that album. [trashed] swipes within Trash. */
-@Serializable data class ViewerRoute(val itemId: String, val albumId: String? = null, val trashed: Boolean = false)
+/** Everyone Nook knows. */
+@Serializable data object PeopleRoute
+
+/** Yes or no, face by face. */
+@Serializable data object FaceReviewRoute
+
+@Serializable data class PersonRoute(val personId: String)
+
+/** Swipes within [albumId], [personId] or Trash ([trashed]); with none of those, within all items. */
+@Serializable data class ViewerRoute(
+    val itemId: String,
+    val albumId: String? = null,
+    val trashed: Boolean = false,
+    val personId: String? = null
+)
 
 @Serializable data class SlideshowRoute(val albumId: String)
 

@@ -17,8 +17,6 @@ import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PushPin
@@ -31,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,19 +80,10 @@ fun AlbumDetailScreen(
     val count = model?.count ?: 0
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
-    val shut by viewModel.shut.collectAsStateWithLifecycle()
-    val unlock = rememberAlbumPrompt()
     val send = rememberSendOut(onStarted = selection::clear)
     val context = LocalContext.current
     val coverSet = stringResource(R.string.album_cover_set)
-    // Left Nook and came back: what was chosen is hidden again.
     var dialog by rememberSaveable { mutableStateOf(AlbumDialog.NONE) }
-    LaunchedEffect(shut) {
-        if (shut) {
-            selection.clear()
-            dialog = AlbumDialog.NONE
-        }
-    }
 
     BackHandler(enabled = selection.active) { selection.clear() }
 
@@ -134,7 +122,7 @@ fun AlbumDetailScreen(
                         }
                     },
                     // An empty album asks for items in its own message, so the header has nothing to add.
-                    controls = if (selection.active || shut || count == 0) {
+                    controls = if (selection.active || count == 0) {
                         null
                     } else {
                         {
@@ -153,20 +141,13 @@ fun AlbumDetailScreen(
                         }
                     },
                     actions = {
-                        if (!selection.active && !shut) {
+                        if (!selection.active) {
                             if (count > 0) SortButton(stringResource(sort.label()), { sorting = true })
                             AlbumMenu(
-                                locked = album?.locked == true,
-                                canLock = viewModel.canLock,
                                 hasCover = album?.coverItemId != null,
                                 pinned = album?.pinned == true,
                                 onPin = { viewModel.setPinned(album?.pinned != true) },
                                 onRename = { dialog = AlbumDialog.RENAME },
-                                onLock = {
-                                    val lock = album?.locked != true
-                                    // Asked either way: to prove it works, and to guard taking it off.
-                                    unlock(viewModel.id) { viewModel.setLocked(lock) }
-                                },
                                 onResetCover = { viewModel.setCover(null) },
                                 onSaveAll = { viewModel.selectAll { send.save(it.toSet()) } }.takeIf { count > 0 },
                                 onDelete = { dialog = AlbumDialog.DELETE }
@@ -219,15 +200,7 @@ fun AlbumDetailScreen(
         val top = padding.calculateTopPadding()
         val bottom = padding.calculateBottomPadding()
         Box(Modifier.fillMaxSize()) {
-            if (shut) {
-                EmptyState(
-                    modifier = Modifier.padding(top = top),
-                    icon = Icons.Outlined.Lock,
-                    message = stringResource(R.string.album_locked),
-                    actionLabel = stringResource(R.string.album_unlock),
-                    onAction = { unlock(viewModel.id) {} }
-                )
-            } else if (model?.count == 0) {
+            if (model?.count == 0) {
                 EmptyState(
                     modifier = Modifier.padding(top = top),
                     icon = Icons.Outlined.PhotoAlbum,
@@ -252,7 +225,7 @@ fun AlbumDetailScreen(
         }
     }
 
-    if (sorting && !shut) AlbumSortScreen(sort, viewModel::setSort, onDismiss = { sorting = false })
+    if (sorting) AlbumSortScreen(sort, viewModel::setSort, onDismiss = { sorting = false })
 
     val close = { dialog = AlbumDialog.NONE }
     val resources = LocalResources.current
@@ -324,13 +297,10 @@ fun AlbumDetailScreen(
 
 @Composable
 private fun AlbumMenu(
-    locked: Boolean,
-    canLock: Boolean,
     hasCover: Boolean,
     pinned: Boolean,
     onPin: () -> Unit,
     onRename: () -> Unit,
-    onLock: () -> Unit,
     onResetCover: () -> Unit,
     onSaveAll: (() -> Unit)?,
     onDelete: () -> Unit
@@ -357,13 +327,6 @@ private fun AlbumMenu(
                         Icons.Outlined.FileDownload,
                         stringResource(R.string.album_save_all),
                         onClick = then(onSaveAll)
-                    )
-                }
-                if (canLock) {
-                    MenuRow(
-                        if (locked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
-                        stringResource(if (locked) R.string.album_unlock_remove else R.string.album_lock),
-                        onClick = then(onLock)
                     )
                 }
                 if (hasCover) {

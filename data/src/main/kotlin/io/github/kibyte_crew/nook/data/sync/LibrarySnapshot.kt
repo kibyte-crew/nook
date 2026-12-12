@@ -6,8 +6,8 @@ import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.common.Logger
 import io.github.kibyte_crew.nook.data.database.NookDatabase
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
-import io.github.kibyte_crew.nook.data.drive.DriveFiles
 import io.github.kibyte_crew.nook.data.drive.DriveLayout
+import io.github.kibyte_crew.nook.data.drive.SnapshotDrive
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import java.io.File
 import java.util.zip.GZIPOutputStream
@@ -22,18 +22,20 @@ import kotlinx.coroutines.withContext
 @Singleton
 class LibrarySnapshot @Inject constructor(
     private val db: NookDatabase,
-    private val drive: DriveFiles,
+    private val drive: SnapshotDrive,
     private val settings: SettingsRepository,
     private val files: VaultFiles,
     private val clock: Clock,
     private val dispatchers: AppDispatchers,
     private val logger: Logger
 ) {
-    /** Does nothing if Drive already has the library as it is now. */
+    /** Does not upload again if Drive already has the library as it is now. */
     suspend fun sync(token: String) {
         val dir = File(files.shareDir.parentFile, "snapshot")
         val copy = File(dir, "library.db")
         val packed = File(dir, "library.db.gz")
+        // Before the copy is taken: only a reset the copy already reflects is finished by it.
+        val purge = settings.facePurgeRequests()
         try {
             val fingerprint = withContext(dispatchers.io) {
                 dir.deleteRecursively()
@@ -43,6 +45,7 @@ class LibrarySnapshot @Inject constructor(
             }
             if (fingerprint == settings.libraryCopy()) {
                 logger.i(TAG, "Database unchanged")
+                trim(token, purge)
                 return
             }
             val md5 = withContext(dispatchers.io) {
@@ -58,10 +61,18 @@ class LibrarySnapshot @Inject constructor(
             drive.upload(token, DriveLayout.snapshotName(now), "application/gzip", packed, md5, props)
             settings.setLibraryCopy(fingerprint, now)
             logger.i(TAG, "Database copied, ${packed.length()} bytes")
-            drive.snapshots(token).drop(DriveLayout.SNAPSHOTS_TO_KEEP).forEach { drive.delete(token, it.id) }
+            trim(token, purge)
         } finally {
             withContext(dispatchers.io) { dir.deleteRecursively() }
         }
+    }
+
+    /** Only once the newest copy is the library as it is now. */
+    private suspend fun trim(token: String, purge: Int) {
+        // After face recognition was reset, the older copies still hold faces and names.
+        val keep = if (purge > 0) 1 else DriveLayout.SNAPSHOTS_TO_KEEP
+        drive.snapshots(token).drop(keep).forEach { drive.delete(token, it.id) }
+        if (purge > 0) settings.finishFacePurge(purge)
     }
 
     private fun takeCopy(target: File) {
@@ -75,8 +86,8 @@ class LibrarySnapshot @Inject constructor(
         }
     }
 
-    private companion object {
-        const val TAG = "NookDrive"
+    internal companion object {
+        private const val TAG = "NookDrive"
 
         private const val DECOY_ITEMS = "(SELECT id FROM items WHERE decoy = 1)"
         private const val DECOY_ALBUMS = "(SELECT id FROM albums WHERE decoy = 1)"
@@ -85,6 +96,11 @@ class LibrarySnapshot @Inject constructor(
         val STRIP = listOf(
             "DELETE FROM album_items WHERE itemId IN $DECOY_ITEMS OR albumId IN $DECOY_ALBUMS",
             "DELETE FROM thumb_pack_entries WHERE itemId IN $DECOY_ITEMS",
+            "DELETE FROM face_rejections WHERE faceId IN (SELECT id FROM faces WHERE itemId IN $DECOY_ITEMS)",
+            "DELETE FROM faces WHERE itemId IN $DECOY_ITEMS",
+            "DELETE FROM face_scans WHERE itemId IN $DECOY_ITEMS",
+            "DELETE FROM people WHERE id NOT IN (SELECT personId FROM faces WHERE personId IS NOT NULL)",
+            "DELETE FROM face_rejections WHERE personId NOT IN (SELECT id FROM people)",
             "UPDATE albums SET coverItemId = NULL WHERE coverItemId IN $DECOY_ITEMS",
             "DELETE FROM albums WHERE decoy = 1",
             "DELETE FROM items WHERE decoy = 1",

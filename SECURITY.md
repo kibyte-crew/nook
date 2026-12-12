@@ -32,6 +32,8 @@ unlocked phone.
 - A rooted or compromised phone, or someone with ADB or forensic access.
 - Files being readable if the phone's own storage is: Nook does **not** encrypt files itself, and relies on
   Android's app sandbox and device encryption. File encryption is planned.
+- Anyone who gets the database or your Drive backup reading face data: with face recognition on, names, face
+  pictures and face patterns are stored unencrypted.
 - Google, which holds your backup in your Drive account under its own terms.
 - Someone who can sign in to your Google account elsewhere and restore your backup, or download it from the
   Download backup page without your PIN.

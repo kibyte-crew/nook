@@ -31,6 +31,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.media3.transformer)
+    implementation(libs.litert) {
+        // Model delivery through Google Play, which Nook doesn't use: its own models come from GitHub.
+        exclude(group = "com.google.android.play")
+    }
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

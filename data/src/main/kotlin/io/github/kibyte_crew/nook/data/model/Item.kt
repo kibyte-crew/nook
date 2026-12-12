@@ -47,8 +47,7 @@ data class Album(
     val coverItemId: ItemId?,
     val createdAt: Long,
     val updatedAt: Long,
-    val sortOrder: Int,
-    val locked: Boolean = false
+    val sortOrder: Int
 ) {
     /** Pinned albums sort above the rest. */
     val pinned: Boolean get() = sortOrder < 0

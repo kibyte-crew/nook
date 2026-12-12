@@ -13,7 +13,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -32,19 +31,15 @@ class TrashRepository @Inject constructor(
     private val space: VaultSpace
 ) {
     fun observeTrashedIds(oldestFirst: Boolean): Flow<List<ItemId>> =
-        visible { decoy, open -> itemDao.observeTrashedIds(decoy, open, oldestFirst) }.map { ids -> ids.map(::ItemId) }
+        inOpenVault { itemDao.observeTrashedIds(it, oldestFirst) }.map { ids -> ids.map(::ItemId) }
 
-    fun observeTrashed(oldestFirst: Boolean): Flow<List<GridItem>> = visible { decoy, open ->
-        itemDao.observeTrashed(decoy, open, oldestFirst)
-    }.map { rows -> rows.map { it.toModel() } }
+    fun observeTrashed(oldestFirst: Boolean): Flow<List<GridItem>> =
+        inOpenVault { itemDao.observeTrashed(it, oldestFirst) }.map { rows -> rows.map { it.toModel() } }
 
-    fun observeTrashedCount(): Flow<Int> = visible { decoy, open -> itemDao.observeTrashedCount(decoy, open) }
+    fun observeTrashedCount(): Flow<Int> = inOpenVault { itemDao.observeTrashedCount(it) }
 
-    /** The open vault's Trash, without what is in locked albums that haven't been opened. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> visible(query: (Boolean, List<String>) -> Flow<T>): Flow<T> =
-        combine(space.decoy, space.openAlbums) { decoy, open -> decoy to open.toList() }
-            .flatMapLatest { (decoy, open) -> query(decoy, open) }
+    private fun <T> inOpenVault(query: (Boolean) -> Flow<T>): Flow<T> = space.decoy.flatMapLatest(query)
 
     suspend fun trash(ids: Collection<ItemId>): Int {
         val now = clock.nowMillis()
@@ -64,7 +59,10 @@ class TrashRepository @Inject constructor(
         // that points at deleted files.
         val now = clock.nowMillis()
         val count = db.withTransaction {
-            rows.map { it.id }.chunked(QUERY_CHUNK).sumOf { itemDao.markPurged(it, now) }
+            rows.map { it.id }.chunked(QUERY_CHUNK).sumOf { chunk ->
+                db.faceDao().deleteForItems(chunk)
+                itemDao.markPurged(chunk, now)
+            }.also { db.faceDao().deleteEmptyPeople() }
         }
         rows.forEach { vaultFiles.deleteItemFiles(ItemId(it.id), it.mediaExt, it.originalExt) }
         count

@@ -29,6 +29,12 @@ sealed interface Fetched {
     enum class Why { OFFLINE, NOT_CONNECTED, GONE, NO_SPACE, OTHER }
 }
 
+/** Fetches a file for one use, without keeping it. */
+interface RemoteFetch {
+    /** The item's kept original or stored file, written to [target] and checked against its checksum. */
+    suspend fun fetchTemp(id: ItemId, original: Boolean, target: File): Fetched
+}
+
 /** Brings back from Drive a file that isn't on this phone, and keeps it for a while. */
 @Singleton
 class RemoteMedia @Inject constructor(
@@ -39,7 +45,7 @@ class RemoteMedia @Inject constructor(
     private val settings: SettingsRepository,
     private val dispatchers: AppDispatchers,
     private val logger: Logger
-) {
+) : RemoteFetch {
     /** One download of an item at a time; others wait for it. */
     private val locks = ConcurrentHashMap<String, Mutex>()
 
@@ -69,13 +75,31 @@ class RemoteMedia @Inject constructor(
             }
         }
 
+    override suspend fun fetchTemp(id: ItemId, original: Boolean, target: File): Fetched {
+        val item = items.getAll(listOf(id.value)).firstOrNull()
+        val driveId = if (original) item?.driveOriginalFileId else item?.driveMediaFileId
+        val md5 = if (original) item?.originalMd5 else item?.mediaMd5
+        val size = if (original) item?.originalSizeBytes else item?.mediaSizeBytes
+        val email = settings.settings.first().backupAccount
+        return when {
+            driveId == null || md5 == null || size == null -> Fetched.Failed(Fetched.Why.GONE)
+            email == null -> Fetched.Failed(Fetched.Why.NOT_CONNECTED)
+            else -> when (val grant = auth.authorize(email)) {
+                is DriveGrant.NeedsConsent -> Fetched.Failed(Fetched.Why.NOT_CONNECTED)
+                is DriveGrant.Failed -> Fetched.Failed(if (grant.offline) Fetched.Why.OFFLINE else Fetched.Why.OTHER)
+                is DriveGrant.Granted -> download(grant.token, driveId, target, md5, size, {}, cached = false)
+            }
+        }
+    }
+
     private suspend fun download(
         token: String,
         driveId: String,
         target: File,
         md5: String,
         size: Long,
-        onProgress: (Float) -> Unit
+        onProgress: (Float) -> Unit,
+        cached: Boolean = true
     ): Fetched {
         val part = File(target.parentFile, "${target.name}.part")
         return try {
@@ -86,7 +110,7 @@ class RemoteMedia @Inject constructor(
             drive.download(token, driveId, part) { onProgress((it.toFloat() / size).coerceIn(0f, 1f)) }
             withContext(dispatchers.io) {
                 if (files.computeMd5(part).equals(md5, ignoreCase = true) && part.renameTo(target)) {
-                    files.trimCache(settings.settings.first().remoteCacheMaxBytes, target)
+                    if (cached) files.trimCache(settings.settings.first().remoteCacheMaxBytes, target)
                     Fetched.Ready(target)
                 } else {
                     logger.w(TAG, "A download didn't match its checksum")

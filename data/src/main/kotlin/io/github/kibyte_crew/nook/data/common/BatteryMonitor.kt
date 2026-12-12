@@ -15,12 +15,12 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** The phone's battery charge in percent. */
-class BatteryMonitor @Inject constructor(@ApplicationContext private val context: Context) {
-    fun current(): Int = context.getSystemService(BatteryManager::class.java)
+class BatteryMonitor @Inject constructor(@ApplicationContext private val context: Context) : PowerState {
+    override fun current(): Int = context.getSystemService(BatteryManager::class.java)
         .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
     /** Hot enough that heavy work should wait. */
-    fun isOverheating(): Boolean =
+    override fun isOverheating(): Boolean =
         context.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
     fun observe(): Flow<Int> = callbackFlow {

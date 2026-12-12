@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,6 +50,9 @@ import io.github.kibyte_crew.nook.ui.designsystem.Volt
 import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
+import io.github.kibyte_crew.nook.ui.faces.FacesRow
+import io.github.kibyte_crew.nook.ui.faces.PeopleFilter
+import io.github.kibyte_crew.nook.ui.faces.matching
 import java.io.File
 
 /**
@@ -62,13 +64,15 @@ import java.io.File
 fun AlbumsScreen(
     onOpenAlbum: (AlbumId) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenPerson: (String) -> Unit,
+    onOpenPeople: () -> Unit,
     creating: Boolean,
     onCreatingDone: () -> Unit,
     viewModel: AlbumsViewModel = hiltViewModel()
 ) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val trashedCount by viewModel.trashedCount.collectAsStateWithLifecycle()
-    val unlock = rememberAlbumPrompt()
+    val people by viewModel.people.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { StatusStrip() }
     ) { padding ->
@@ -80,20 +84,19 @@ fun AlbumsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item(key = "title") { LargeTitleBar(stringResource(R.string.nav_albums), painted = false) }
+                if (people.isNotEmpty()) {
+                    item(key = "faces") { FacesRow(people.matching(PeopleFilter.ALL), onOpenPerson, onOpenPeople) }
+                }
                 items(list, key = { it.album.id.value }) { summary ->
                     AlbumBlock(
                         modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         name = summary.album.name,
                         count = summary.itemCount,
-                        locked = summary.album.locked,
                         pinned = summary.album.pinned,
                         previews = summary.previewIds,
                         chosenCover = summary.chosenCover,
                         thumbnailFor = viewModel::thumbnailFile,
-                        onClick = {
-                            val id = summary.album.id
-                            if (summary.album.locked) unlock(id) { onOpenAlbum(id) } else onOpenAlbum(id)
-                        }
+                        onClick = { onOpenAlbum(summary.album.id) }
                     )
                 }
                 // Always there, and never previews what was thrown away.
@@ -102,7 +105,6 @@ fun AlbumsScreen(
                         modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         name = stringResource(R.string.trash_title),
                         count = trashedCount,
-                        locked = false,
                         previews = emptyList(),
                         chosenCover = false,
                         thumbnailFor = viewModel::thumbnailFile,
@@ -134,7 +136,6 @@ private const val COVER_ASPECT = 2.4f
 private fun AlbumBlock(
     name: String,
     count: Int,
-    locked: Boolean,
     previews: List<ItemId>,
     chosenCover: Boolean,
     thumbnailFor: (ItemId) -> File,
@@ -163,10 +164,9 @@ private fun AlbumBlock(
                 VoltLabel(items)
             }
             if (pinned) Icon(Icons.Outlined.PushPin, contentDescription = null, tint = Volt.TextDim)
-            if (locked) Icon(Icons.Outlined.Lock, contentDescription = null, tint = Volt.TextDim)
         }
-        // A locked album shows no pictures, and neither does an empty one.
-        if (!locked && previews.isNotEmpty()) {
+        // An empty album shows no pictures.
+        if (previews.isNotEmpty()) {
             if (chosenCover) {
                 VaultThumbnail(
                     previews.first(),

@@ -2,6 +2,7 @@ package io.github.kibyte_crew.nook.ui.viewer
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
@@ -34,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -50,6 +54,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.toSize
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -62,6 +67,8 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.size.Size
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.faces.PhotoFace
+import io.github.kibyte_crew.nook.data.faces.TapResult
 import io.github.kibyte_crew.nook.data.model.BackupState
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -81,8 +88,11 @@ import io.github.kibyte_crew.nook.ui.designsystem.censoredCacheKey
 import io.github.kibyte_crew.nook.ui.designsystem.isInTransition
 import io.github.kibyte_crew.nook.ui.designsystem.itemTransition
 import io.github.kibyte_crew.nook.ui.designsystem.thumbnailCacheKey
+import me.saket.telephoto.ExperimentalTelephotoApi
+import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 
 private const val FRAMES_BEFORE_FULL_IMAGE = 2
 private const val ZOOMED_FRACTION = 0.01f
@@ -110,12 +120,14 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
     // Key tracking only finds items within ~130 of the first page, so a photo deeper in the list
     // would be left behind at page 0. Jump to it explicitly once, when the full list arrives.
     var positioned by remember { mutableStateOf(false) }
+    var placed by remember { mutableStateOf(false) }
     LaunchedEffect(ids) {
         val all = ids ?: return@LaunchedEffect
         if (positioned) return@LaunchedEffect
         positioned = true
         val target = all.indexOf(ItemId(currentId))
         if (target >= 0 && target != pager.currentPage) pager.scrollToPage(target)
+        placed = true
     }
     var barsVisible by rememberSaveable { mutableStateOf(true) }
     var videoPlayer by remember { mutableStateOf<Player?>(null) }
@@ -153,6 +165,37 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
     val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var zoomed by remember { mutableStateOf(false) }
 
+    val tagger: FaceTagViewModel = hiltViewModel()
+    val canTag by tagger.available.collectAsStateWithLifecycle()
+    val people by tagger.people.collectAsStateWithLifecycle()
+    val faces by remember(shownId) { tagger.observeFaces(shownId) }.collectAsStateWithLifecycle(emptyList())
+    // The photo whose faces are being shown, if any.
+    var facesFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var tappedFace by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingPerson by rememberSaveable { mutableStateOf(false) }
+    val tapped by tagger.tapped.collectAsStateWithLifecycle()
+    val searching by tagger.searching.collectAsStateWithLifecycle()
+    val showFaces = canTag && facesFor == shownId.value
+    // Boxes belong to one page. Zooming stays in the face view, to get at a small face.
+    LaunchedEffect(shownId) { if (facesFor != shownId.value) facesFor = null }
+    LaunchedEffect(showFaces) { if (!showFaces) tagger.clearTap() }
+    BackHandler(enabled = showFaces) { facesFor = null }
+    val unreadable = stringResource(R.string.faces_unreadable)
+    LaunchedEffect(tapped) {
+        when (val result = tapped) {
+            is TapResult.Existing -> {
+                tappedFace = result.faceId
+                tagger.clearTap()
+            }
+            is TapResult.Unreadable -> {
+                Toast.makeText(context.applicationContext, unreadable, Toast.LENGTH_SHORT).show()
+                tagger.clearTap()
+            }
+            else -> Unit
+        }
+    }
+    val newFace = (tapped as? TapResult.New)?.takeIf { it.item == shownId }
+
     SystemBars(visible = barsVisible)
     RestoreOrientationOnLeave()
 
@@ -173,8 +216,15 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                     linked = index == pager.currentPage,
                     active = index == page,
                     transitioning = transitioning,
+                    // Out again on entering, and to show the box of a face just pointed at.
+                    unzoomFor = if (showFaces && index == page) newFace ?: Unit else null,
                     viewModel = viewModel,
                     onTap = { barsVisible = !barsVisible },
+                    onMark = if (showFaces && index == page) {
+                        { tap -> tagger.tap(id, tap, item?.let { it.width.toFloat() / it.height } ?: 1f) }
+                    } else {
+                        null
+                    },
                     onZoomChanged = { zoomed = it },
                     onAttachPlayer = { videoPlayer = it },
                     onDetachPlayer = { if (videoPlayer === it) videoPlayer = null }
@@ -182,6 +232,14 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
             }
         }
         Box(Modifier.fillMaxSize().aboveItemTransition()) {
+            if (showFaces && !transitioning) {
+                val aspect = rememberAspectRatio(shownId, shownItem)
+                // The box being named is shown before it is saved.
+                val pending = newFace?.let { PhotoFace("", it.box, null, "") }
+                // Boxes are placed over the whole photo, so there are none while zoomed.
+                val shown = if (zoomed) emptyList() else faces
+                FaceBoxes(shown + listOfNotNull(pending), aspect) { if (it.id.isNotEmpty()) tappedFace = it.id }
+            }
             val favorite = shownItem?.favorite == true
             val actions = if (viewModel.inTrash) {
                 listOf(
@@ -215,10 +273,15 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
                 )
             }
             // Taking a copy out of Nook is a step further away.
+            val tagFaces = BarAction(Icons.Outlined.Face, stringResource(R.string.faces_title)) {
+                facesFor = shownId.value
+                barsVisible = true
+            }
             val menu = if (viewModel.inTrash) {
                 emptyList()
             } else {
-                listOf(
+                listOfNotNull(
+                    tagFaces.takeIf { canTag && shownItem?.kind == ItemKind.PHOTO },
                     BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
                         shownItem?.let(share)
                     },
@@ -261,19 +324,32 @@ private fun Viewer(onBack: () -> Unit, viewModel: ViewerViewModel) {
             ) {
                 val video = shownItem?.kind == ItemKind.VIDEO
                 ViewerBottomBar(
-                    actions.takeUnless { wide },
-                    strip = if (stripShown(wide, list.size)) {
+                    // The face view has its own controls here.
+                    actions.takeUnless { wide || showFaces },
+                    strip = if (stripShown(wide, list.size, placed) && !showFaces) {
                         {
                             ThumbnailStrip(list, page, viewModel::thumbnailFile)
                         }
                     } else {
                         null
                     }
-                ) { videoPlayer?.let { VideoControls(it, wide) } }
+                ) {
+                    videoPlayer?.let { VideoControls(it, wide) }
+                    if (showFaces) {
+                        FaceControls(faces, searching, { facesFor = null }, tagger::remove) { addingPerson = true }
+                    }
+                }
             }
         }
     }
 
+    if (showFaces) {
+        FaceSheets(shownId, faces.firstOrNull { it.id == tappedFace }, addingPerson, newFace, tagger, people) {
+            tappedFace = null
+            addingPerson = false
+            tagger.clearTap()
+        }
+    }
     if (showInfo) {
         shownItem?.let { item ->
             ItemInfoSheet(
@@ -361,6 +437,7 @@ internal fun SystemBars(visible: Boolean) {
     }
 }
 
+@OptIn(ExperimentalTelephotoApi::class)
 @Composable
 private fun ViewerPage(
     id: ItemId,
@@ -368,8 +445,11 @@ private fun ViewerPage(
     linked: Boolean,
     active: Boolean,
     transitioning: Boolean,
+    unzoomFor: Any?,
     viewModel: ViewerViewModel,
     onTap: () -> Unit,
+    /** While set, a tap on the photo points at a face. */
+    onMark: ((FaceTap) -> Unit)?,
     onZoomChanged: (Boolean) -> Unit,
     onAttachPlayer: (Player) -> Unit,
     onDetachPlayer: (Player) -> Unit
@@ -385,6 +465,9 @@ private fun ViewerPage(
     }
     val video = item?.kind == ItemKind.VIDEO && file != null
     val imageState = rememberZoomableImageState()
+    val mark by rememberUpdatedState(onMark)
+    val tapped by rememberUpdatedState(onTap)
+    var viewport by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
     // The full-resolution viewer is costly to set up. Leaving it out of the first frames lets the
     // opening animation start the moment the photo is tapped.
     var settingUp by remember { mutableStateOf(true) }
@@ -401,6 +484,7 @@ private fun ViewerPage(
                 .collect { onZoomChanged(it) }
         }
     }
+    LaunchedEffect(unzoomFor) { if (unzoomFor != null) imageState.zoomableState.resetZoom() }
     val fullImageShown = !video && !transitioning && imageState.isImageDisplayed
 
     Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -418,7 +502,15 @@ private fun ViewerPage(
         if (video) {
             // A video surface can't animate, so the player only exists once things are still.
             if (active && !transitioning) {
-                VideoPlayer(file!!, onAttachPlayer, onDetachPlayer, onTap, Modifier.fillMaxSize())
+                VideoPlayer(
+                    file!!,
+                    onAttachPlayer,
+                    onDetachPlayer,
+                    onTap,
+                    Modifier.fillMaxSize(),
+                    aspect = rememberAspectRatio(id, item),
+                    cover = { Thumbnail(viewModel, id, Modifier.aspectRatio(rememberAspectRatio(id, item))) }
+                )
             }
         } else if (!settingUp) {
             ZoomableAsyncImage(
@@ -427,8 +519,20 @@ private fun ViewerPage(
                     if (item.kind == ItemKind.VIDEO) R.string.cd_video else R.string.cd_photo
                 ),
                 state = imageState,
-                modifier = Modifier.fillMaxSize().alpha(if (transitioning) 0f else 1f),
-                onClick = { onTap() }
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { viewport = it.toSize() }
+                    .alpha(if (transitioning) 0f else 1f),
+                onClick = { at ->
+                    val marking = mark
+                    if (marking == null) {
+                        tapped()
+                    } else {
+                        val space = imageState.zoomableState.coordinateSystem
+                        val shown = with(space) { contentBounds(false).rectIn(CoordinateSpace.Viewport) }
+                        photoPoint(at, shown)?.let { marking(FaceTap(it.x, it.y, zoomOf(shown, viewport))) }
+                    }
+                }
             )
         }
         if (item?.backupState == BackupState.FAILED && active && LocalBackupBadges.current) {

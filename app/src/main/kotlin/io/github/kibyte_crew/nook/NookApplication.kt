@@ -17,14 +17,15 @@ import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.datastore.BackupFrequency
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.faces.FaceScanner
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
-import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import io.github.kibyte_crew.nook.data.sync.BackupRepository
 import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.disguise.shouldSwapIcon
+import io.github.kibyte_crew.nook.processing.FaceScanWorker
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
@@ -50,8 +53,6 @@ class NookApplication :
 
     @Inject lateinit var appLock: AppLock
 
-    @Inject lateinit var vaultSpace: VaultSpace
-
     @Inject lateinit var settings: SettingsRepository
 
     @Inject lateinit var lockSetup: LockSetupRepository
@@ -61,6 +62,8 @@ class NookApplication :
     @Inject lateinit var clock: Clock
 
     @Inject lateinit var dispatchers: AppDispatchers
+
+    @Inject lateinit var faces: FaceScanner
 
     private val appScope by lazy { CoroutineScope(SupervisorJob() + dispatchers.io) }
 
@@ -92,6 +95,17 @@ class NookApplication :
                 .filter { it }
                 .collect { ProcessingWorker.enqueue(this@NookApplication) }
         }
+        // New photos to look at for faces, or people still without a picture.
+        appScope.launch {
+            val on = settings.settings.map { it.faceRecognition }.distinctUntilChanged()
+            combine(on, faces.observeWork(), processing.observeBatteryAllows()) { enabled, work, allowed ->
+                work.takeIf { enabled && allowed && it.any }
+            }
+                // Again whenever new photos or people turn up, not for each one scanned.
+                .distinctUntilChangedBy { it?.photos to it?.coverless }
+                .filterNotNull()
+                .collect { FaceScanWorker.enqueue(this@NookApplication) }
+        }
         // Brings Drive up to date shortly after anything it holds changes, or keeps the schedule.
         appScope.launch {
             val setup = settings.settings.distinctUntilChangedBy {
@@ -118,14 +132,14 @@ class NookApplication :
                         appLock.onAppForegrounded()
                         // Videos can only start compressing while Nook is in front.
                         ProcessingWorker.enqueue(this@NookApplication)
+                        // Carries on a download or a scan that was waiting.
+                        FaceScanWorker.enqueue(this@NookApplication)
                     }
                 }
 
                 override fun onActivityStopped(activity: Activity) {
                     // A rotation stops and restarts the activity without the user leaving.
                     if (--started == 0 && !activity.isChangingConfigurations) {
-                        // A locked album is asked for again, unless Nook opened what is now in front.
-                        if (!appLock.inExternalFlow) vaultSpace.closeAlbums()
                         appLock.onAppBackgrounded()
                         // The icon follows the accent, but changing it restarts the app, so it waits for this.
                         if (shouldSwapIcon(started, appLock.inExternalFlow)) {
@@ -157,7 +171,6 @@ class NookApplication :
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                        vaultSpace.closeAlbums()
                         appLock.onScreenOff()
                     }
                 }

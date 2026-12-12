@@ -1,7 +1,6 @@
 package io.github.kibyte_crew.nook.data.sync
 
 import android.content.ContentValues
-import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import io.github.kibyte_crew.nook.data.auth.DriveAuth
@@ -34,14 +33,13 @@ class RestoreFailure(val why: Why) : Exception(why.name) {
     enum class Why { OFFLINE, SIGN_IN, NOTHING_FOUND, NEWER_APP, DAMAGED, NOT_EMPTY, OTHER }
 }
 
-private typealias Rows = List<ContentValues>
-
 private data class Library(
     val items: Rows,
     val albums: Rows,
     val albumItems: Rows,
     val packs: Rows,
     val packEntries: Rows,
+    val faces: RestoredFaces,
     val missing: Int
 )
 
@@ -89,6 +87,8 @@ class RestoreRepository @Inject constructor(
             settings.setBackedUpAccount(email)
             settings.setOwnsBackup(true)
             settings.forgetLibraryCopy()
+            // Names and faces came back; whether to carry on recognising is the user's to say again.
+            settings.setFaceRestorePrompt(library.faces.hasPeople)
             settings.setBackupEnabled(true)
             logger.i(TAG, "Restored ${library.items.size} records, ${library.missing} missing")
             RestoreReport(library.items.count { it.getAsString("lifecycle") != "PURGED" }, library.missing)
@@ -199,6 +199,7 @@ class RestoreRepository @Inject constructor(
             rows(source, "thumb_pack_entries").filter {
                 it.getAsString("packId") in packIds && it.getAsString("itemId") in itemIds
             },
+            readFaces(source, itemIds),
             missing
         )
     }
@@ -216,26 +217,6 @@ class RestoreRepository @Inject constructor(
         // Nothing here is left to compress without the file.
         if (item.getAsString("processingState") !in setOf("DONE", "KEPT_AS_IS")) {
             item.put("processingState", "KEPT_AS_IS")
-        }
-    }
-
-    private fun rows(source: SQLiteDatabase, table: String): Rows =
-        source.rawQuery("SELECT * FROM $table", null).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(valuesOf(cursor))
-            }
-        }
-
-    private fun valuesOf(cursor: Cursor): ContentValues = ContentValues().apply {
-        for (column in 0 until cursor.columnCount) {
-            val name = cursor.getColumnName(column)
-            when (cursor.getType(column)) {
-                Cursor.FIELD_TYPE_NULL -> putNull(name)
-                Cursor.FIELD_TYPE_INTEGER -> put(name, cursor.getLong(column))
-                Cursor.FIELD_TYPE_FLOAT -> put(name, cursor.getDouble(column))
-                Cursor.FIELD_TYPE_BLOB -> put(name, cursor.getBlob(column))
-                else -> put(name, cursor.getString(column))
-            }
         }
     }
 
@@ -271,26 +252,14 @@ class RestoreRepository @Inject constructor(
 
     private fun write(library: Library) {
         db.runInTransaction {
+            val live = db.openHelper.writableDatabase
             // Items first: the others refer to them.
-            insert("items", library.items)
-            insert("albums", library.albums)
-            insert("album_items", library.albumItems)
-            insert("thumb_packs", library.packs)
-            insert("thumb_pack_entries", library.packEntries)
-        }
-    }
-
-    private fun insert(table: String, rows: Rows) {
-        val live = db.openHelper.writableDatabase
-        // A copy made by an older Nook has fewer columns; the rest take their defaults.
-        val columns = live.query("PRAGMA table_info(`$table`)").use { cursor ->
-            buildSet {
-                while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name")))
-            }
-        }
-        rows.forEach { row ->
-            row.keySet().filter { it !in columns }.forEach(row::remove)
-            live.insert(table, SQLiteDatabase.CONFLICT_ABORT, row)
+            insert(live, "items", library.items)
+            insert(live, "albums", library.albums)
+            insert(live, "album_items", library.albumItems)
+            insert(live, "thumb_packs", library.packs)
+            insert(live, "thumb_pack_entries", library.packEntries)
+            library.faces.write(live)
         }
     }
 

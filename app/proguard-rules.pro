@@ -16,3 +16,9 @@
 # Credential Manager finds its Google Play services provider by reflection.
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
+
+# LiteRT is called from its native library by name.
+-keep class org.tensorflow.lite.** { *; }
+-keep class com.google.ai.edge.litert.** { *; }
+# LiteRT's Google Play model delivery, which is excluded: Nook fetches its own models.
+-dontwarn com.google.android.play.core.**

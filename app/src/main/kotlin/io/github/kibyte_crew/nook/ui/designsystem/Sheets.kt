@@ -129,7 +129,8 @@ fun SheetActions(
     onCancel: (() -> Unit)? = null,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    confirmIcon: ImageVector? = null
+    confirmIcon: ImageVector? = null,
+    cancelLabel: String = stringResource(R.string.action_cancel)
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -145,7 +146,7 @@ fun SheetActions(
                     .border(1.dp, Volt.Outline, CircleShape)
                     .clickable(role = Role.Button, onClick = onCancel),
                 Alignment.Center
-            ) { VoltLabel(stringResource(R.string.action_cancel), color = Volt.Text, size = 12.sp) }
+            ) { VoltLabel(cancelLabel, color = Volt.Text, size = 12.sp) }
         }
         if (confirmLabel != null) {
             VoltButton(

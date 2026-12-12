@@ -312,6 +312,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+                SettingsTab.AI -> AiSection()
                 SettingsTab.ABOUT -> Group(R.string.settings_about) {
                     SettingRow(
                         Icons.Outlined.Info,

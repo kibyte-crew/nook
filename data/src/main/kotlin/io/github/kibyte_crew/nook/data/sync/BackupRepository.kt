@@ -81,7 +81,9 @@ class BackupRepository @Inject constructor(
     fun observeNewestBackedUp(): Flow<List<ItemId>> = dao.observeNewestBackedUp().map { ids -> ids.map(::ItemId) }
 
     /** Emits now and after every change to what a backup holds. */
-    fun observeChanges(): Flow<Unit> = db.invalidationTracker.createFlow("items", "albums", "album_items").map {}
+    fun observeChanges(): Flow<Unit> = db.invalidationTracker
+        .createFlow("items", "albums", "album_items", "people", "faces", "face_rejections", "face_scans")
+        .map {}
 
     suspend fun hasRemovals(): Boolean = dao.removals().isNotEmpty()
 

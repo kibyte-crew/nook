@@ -108,7 +108,13 @@ data class NookSettings(
     val onboarded: Boolean = false,
     /** Ask for the fingerprint or screen lock to open Nook. The PIN is separate. */
     val deviceAuthLock: Boolean = false,
-    val accent: AccentColor = AccentColor.LIME
+    val accent: AccentColor = AccentColor.LIME,
+    /** Faces are only looked for after the user turns this on. */
+    val faceRecognition: Boolean = false,
+    /** A restore brought face data and the user hasn't said yet whether to use it. */
+    val faceRestorePrompt: Boolean = false,
+    /** Face data was deleted here; older copies in Drive that hold it still have to go. */
+    val facePurgePending: Boolean = false
 ) {
     companion object {
         const val DEFAULT_REMOTE_CACHE_BYTES = 2_000_000_000L
@@ -131,6 +137,18 @@ interface SettingsRepository {
     suspend fun setCompressOnlyWhileCharging(value: Boolean)
 
     suspend fun setUpdateCheckEnabled(value: Boolean)
+
+    suspend fun setFaceRecognition(value: Boolean)
+
+    suspend fun setFaceRestorePrompt(value: Boolean)
+
+    suspend fun setFacePurgePending(value: Boolean)
+
+    /** Read before the database is copied, and handed to [finishFacePurge] once that copy is up. */
+    suspend fun facePurgeRequests(): Int
+
+    /** Does nothing if face data was deleted again in the meantime. */
+    suspend fun finishFacePurge(requests: Int)
 
     suspend fun setNotifiedUpdate(version: String)
 
@@ -214,6 +232,11 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val NOTIFIED_UPDATE = stringPreferencesKey("notified_update")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val FACE_RECOGNITION = booleanPreferencesKey("face_recognition")
+        val FACE_RESTORE_PROMPT = booleanPreferencesKey("face_restore_prompt")
+
+        /** How many times face data was deleted since Drive was last cleared of it. */
+        val FACE_PURGE_REQUESTS = intPreferencesKey("face_purge_requests")
         val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
         val CENSOR_THUMBNAILS = booleanPreferencesKey("censor_thumbnails")
         val FAILED_UNLOCKS = intPreferencesKey("failed_unlocks")
@@ -283,7 +306,10 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
                 .coerceIn(NookSettings.GRID_COLUMN_RANGE),
             onboarded = p[Keys.ONBOARDED] ?: false,
             deviceAuthLock = p[Keys.DEVICE_AUTH_LOCK] ?: false,
-            accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.LIME
+            accent = AccentColor.entries.firstOrNull { it.name == p[Keys.ACCENT] } ?: AccentColor.LIME,
+            faceRecognition = p[Keys.FACE_RECOGNITION] ?: false,
+            faceRestorePrompt = p[Keys.FACE_RESTORE_PROMPT] ?: false,
+            facePurgePending = (p[Keys.FACE_PURGE_REQUESTS] ?: 0) > 0
         )
     }.distinctUntilChanged()
 
@@ -294,6 +320,20 @@ internal class PreferencesSettingsRepository(private val store: DataStore<Prefer
     override suspend fun setCompressOnlyWhileCharging(value: Boolean) = set(Keys.COMPRESS_ON_CHARGING, value)
 
     override suspend fun setUpdateCheckEnabled(value: Boolean) = set(Keys.UPDATE_CHECK_ENABLED, value)
+
+    override suspend fun setFaceRecognition(value: Boolean) = set(Keys.FACE_RECOGNITION, value)
+
+    override suspend fun setFaceRestorePrompt(value: Boolean) = set(Keys.FACE_RESTORE_PROMPT, value)
+
+    override suspend fun setFacePurgePending(value: Boolean) {
+        store.edit { it[Keys.FACE_PURGE_REQUESTS] = if (value) (it[Keys.FACE_PURGE_REQUESTS] ?: 0) + 1 else 0 }
+    }
+
+    override suspend fun facePurgeRequests(): Int = store.data.first()[Keys.FACE_PURGE_REQUESTS] ?: 0
+
+    override suspend fun finishFacePurge(requests: Int) {
+        store.edit { if (it[Keys.FACE_PURGE_REQUESTS] == requests) it[Keys.FACE_PURGE_REQUESTS] = 0 }
+    }
 
     override suspend fun setNotifiedUpdate(version: String) = set(Keys.NOTIFIED_UPDATE, version)
 

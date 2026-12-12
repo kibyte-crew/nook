@@ -44,7 +44,7 @@ class DriveRefusal(val reason: Reason, val code: Int) : Exception("Drive answere
 
 /** Finding, uploading and deleting files, with resumable uploads. Session addresses are never logged. */
 @Singleton
-class DriveFiles @Inject constructor(private val dispatchers: AppDispatchers) {
+class DriveFiles @Inject constructor(private val dispatchers: AppDispatchers) : SnapshotDrive {
     private val http = OkHttpClient.Builder()
         // 308 means "send more" here, not "look elsewhere".
         .followRedirects(false)
@@ -74,7 +74,7 @@ class DriveFiles @Inject constructor(private val dispatchers: AppDispatchers) {
      * start of any word, which a random id can satisfy. The name is checked as well, because what
      * this returns may be deleted.
      */
-    suspend fun snapshots(token: String): List<DriveFile> {
+    override suspend fun snapshots(token: String): List<DriveFile> {
         val tag = "key='${DriveLayout.Props.ROLE}' and value='${DriveLayout.ROLE_SNAPSHOT}'"
         val url = FILES.toHttpUrl().newBuilder()
             .addQueryParameter("spaces", DriveLayout.SPACE)
@@ -141,13 +141,13 @@ class DriveFiles @Inject constructor(private val dispatchers: AppDispatchers) {
      * Uploads a small file in one go, starting over if interrupted, and checks it against [md5].
      * Returns its id.
      */
-    suspend fun upload(
+    override suspend fun upload(
         token: String,
         name: String,
         mime: String,
         file: File,
         md5: String,
-        props: Map<String, String> = emptyMap()
+        props: Map<String, String>
     ): String {
         val total = file.length()
         val session = startUpload(token, name, mime, total, props)
@@ -210,7 +210,7 @@ class DriveFiles @Inject constructor(private val dispatchers: AppDispatchers) {
         return call(token, request, resumable = true, read = ::progressOf)
     }
 
-    suspend fun delete(token: String, id: String) {
+    override suspend fun delete(token: String, id: String) {
         val url: HttpUrl = FILES.toHttpUrl().newBuilder().addPathSegment(id).build()
         call(token, Request.Builder().url(url).delete(), gone = true) {}
     }

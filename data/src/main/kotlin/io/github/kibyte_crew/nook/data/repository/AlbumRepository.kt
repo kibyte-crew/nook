@@ -19,10 +19,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -46,12 +43,10 @@ class AlbumRepository @Inject constructor(
                 r.coverItemId?.let(::ItemId),
                 r.createdAt,
                 r.updatedAt,
-                r.sortOrder,
-                r.locked
+                r.sortOrder
             ),
             itemCount = r.itemCount,
-            // A locked album shows nothing of what is in it.
-            previewIds = if (r.locked) emptyList() else (cover?.let(::listOf) ?: recent).map(::ItemId),
+            previewIds = (cover?.let(::listOf) ?: recent).map(::ItemId),
             chosenCover = cover != null
         )
     }
@@ -59,30 +54,15 @@ class AlbumRepository @Inject constructor(
     fun observeAlbum(id: AlbumId): Flow<Album?> = albumDao.observe(id.value).map { it?.toModel() }
 
     fun observeItems(id: AlbumId, sort: AlbumSort = AlbumSort.NEWEST): Flow<List<GridItem>> =
-        whenOpen(id, emptyList()) {
-            albumDao.observeAlbumItems(id.value, sort.name).map { rows -> rows.map { it.toModel() } }
-        }
+        albumDao.observeAlbumItems(id.value, sort.name).map { rows -> rows.map { it.toModel() } }
 
     fun observeItemIds(id: AlbumId, sort: AlbumSort = AlbumSort.NEWEST): Flow<List<ItemId>> =
-        whenOpen(id, emptyList()) {
-            albumDao.observeAlbumItemIds(id.value, sort.name).map { ids -> ids.map(::ItemId) }
-        }
-
-    /** [closed] instead of the contents while the album is locked and hasn't been opened. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> whenOpen(id: AlbumId, closed: T, contents: () -> Flow<T>): Flow<T> =
-        combine(albumDao.observe(id.value), space.openAlbums) { album, open ->
-            album?.locked == true && id.value !in open
-        }
-            .distinctUntilChanged()
-            .flatMapLatest { shut -> if (shut) flowOf(closed) else contents() }
+        albumDao.observeAlbumItemIds(id.value, sort.name).map { ids -> ids.map(::ItemId) }
 
     suspend fun setCover(id: AlbumId, item: ItemId?) = albumDao.setCover(id.value, item?.value)
 
     suspend fun setPinned(id: AlbumId, pinned: Boolean) =
         albumDao.setSortOrder(id.value, if (pinned) PINNED_ORDER else 0)
-
-    suspend fun setLocked(id: AlbumId, locked: Boolean) = albumDao.setLocked(id.value, locked)
 
     fun observeAlbumsContaining(id: ItemId): Flow<Set<AlbumId>> =
         albumDao.observeAlbumIdsContaining(id.value).map { ids -> ids.mapTo(mutableSetOf(), ::AlbumId) }

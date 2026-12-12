@@ -25,13 +25,16 @@ import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.designsystem.BottomSheet
 import io.github.kibyte_crew.nook.ui.designsystem.SheetRow
 
-/** A bundled font and the file in assets holding its licence, which has to ship with it. */
+/** Something Nook uses and the file in assets holding its licence, which has to ship with it. */
 private enum class FontLicence(val family: String, val file: String) {
-    BARLOW_CONDENSED("Barlow Condensed", "barlow_condensed"),
-    JETBRAINS_MONO("JetBrains Mono", "jetbrains_mono")
+    BARLOW_CONDENSED("Barlow Condensed", "barlow_condensed-OFL"),
+    JETBRAINS_MONO("JetBrains Mono", "jetbrains_mono-OFL"),
+    LITERT("LiteRT", "LiteRT-Apache-2.0"),
+    YUNET("YuNet face detection model", "YuNet-MIT"),
+    SFACE("SFace face recognition model", "SFace-Apache-2.0")
 }
 
-/** The fonts, and then the licence of the one tapped. */
+/** The list, and then the licence of the one tapped. */
 @Composable
 internal fun FontLicencesSheet(onDismiss: () -> Unit) {
     var reading by rememberSaveable { mutableStateOf<FontLicence?>(null) }
@@ -46,7 +49,7 @@ internal fun FontLicencesSheet(onDismiss: () -> Unit) {
     } else {
         val context = LocalContext.current
         val text = remember(font) {
-            context.assets.open("licenses/${font.file}-OFL.txt").bufferedReader().use { it.readText() }
+            context.assets.open("licenses/${font.file}.txt").bufferedReader().use { it.readText() }
         }
         BottomSheet({ reading = null }, font.family) { _ ->
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {

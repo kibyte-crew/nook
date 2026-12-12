@@ -85,6 +85,5 @@ fun AlbumEntity.toModel(): Album = Album(
     coverItemId = coverItemId?.let(::ItemId),
     createdAt = createdAt,
     updatedAt = updatedAt,
-    sortOrder = sortOrder,
-    locked = locked
+    sortOrder = sortOrder
 )

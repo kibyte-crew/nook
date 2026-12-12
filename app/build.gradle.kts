@@ -37,6 +37,8 @@ android {
         versionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
         versionName = "$versionMajor.$versionMinor.$versionPatch"
         testInstrumentationRunner = "io.github.kibyte_crew.nook.HiltTestRunner"
+        // 64-bit ARM phones only: the face recognition engine would otherwise ship three times over.
+        ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "GITHUB_REPO", "\"kibyte-crew/nook\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${oauthValue("standard.webClientId")}\"")
     }

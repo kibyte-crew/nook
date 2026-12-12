@@ -70,6 +70,9 @@ import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
 import io.github.kibyte_crew.nook.ui.export.ExportScreen
+import io.github.kibyte_crew.nook.ui.faces.PeopleScreen
+import io.github.kibyte_crew.nook.ui.faces.PersonScreen
+import io.github.kibyte_crew.nook.ui.faces.ReviewScreen
 import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
 import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
 import io.github.kibyte_crew.nook.ui.lock.FailedUnlockNotice
@@ -79,6 +82,7 @@ import io.github.kibyte_crew.nook.ui.lock.UnlockScreen
 import io.github.kibyte_crew.nook.ui.onboarding.OnboardingScreen
 import io.github.kibyte_crew.nook.ui.replaced.ReplacedScreen
 import io.github.kibyte_crew.nook.ui.restore.RestoreScreen
+import io.github.kibyte_crew.nook.ui.settings.FaceRestoreSheet
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
 import io.github.kibyte_crew.nook.ui.viewer.SlideshowScreen
@@ -126,7 +130,10 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
                         // Each vault keeps its own place, so neither shows the other's screens.
                         vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
                             WithBackupBadges(decoy) { VaultNavHost(decoy) }
-                            if (!decoy) FailedUnlockNotice()
+                            if (!decoy) {
+                                FailedUnlockNotice()
+                                FaceRestoreSheet()
+                            }
                         }
                     }
                 }
@@ -251,6 +258,8 @@ private fun VaultNavHost(decoy: Boolean) {
                             AlbumsScreen(
                                 onOpenAlbum = { id -> nav.navigate(AlbumDetailRoute(id.value)) },
                                 onOpenTrash = { nav.navigate(TrashRoute) },
+                                onOpenPerson = { id -> nav.navigate(PersonRoute(id)) },
+                                onOpenPeople = { nav.navigate(PeopleRoute) },
                                 creating = creatingAlbum,
                                 onCreatingDone = { creatingAlbum = false }
                             )
@@ -264,6 +273,27 @@ private fun VaultNavHost(decoy: Boolean) {
                                 onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, albumId)) },
                                 onAddItems = { nav.navigate(AddToAlbumRoute(albumId)) },
                                 onSlideshow = { nav.navigate(SlideshowRoute(albumId)) }
+                            )
+                        }
+                    }
+                    composable<PeopleRoute> {
+                        Destination {
+                            PeopleScreen(
+                                onBack = nav::popBackStack,
+                                onOpenPerson = { id -> nav.navigate(PersonRoute(id)) },
+                                onReview = { nav.navigate(FaceReviewRoute) }
+                            )
+                        }
+                    }
+                    composable<FaceReviewRoute> {
+                        Destination { ReviewScreen(onBack = nav::popBackStack) }
+                    }
+                    composable<PersonRoute> {
+                        val personId = it.toRoute<PersonRoute>().personId
+                        Destination {
+                            PersonScreen(
+                                onBack = nav::popBackStack,
+                                onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, personId = personId)) }
                             )
                         }
                     }

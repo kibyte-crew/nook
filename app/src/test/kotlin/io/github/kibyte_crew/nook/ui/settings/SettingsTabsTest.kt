@@ -4,13 +4,13 @@ import kotlin.test.assertEquals
 import org.junit.Test
 
 class SettingsTabsTest {
-    @Test fun `the real vault has all four tabs`() =
+    @Test fun `the real vault has all five tabs`() =
         assertEquals(
-            listOf(SettingsTab.LOCK, SettingsTab.STORAGE, SettingsTab.MEDIA, SettingsTab.ABOUT),
+            listOf(SettingsTab.LOCK, SettingsTab.STORAGE, SettingsTab.MEDIA, SettingsTab.AI, SettingsTab.ABOUT),
             settingsTabs(decoy = false)
         )
 
-    @Test fun `the decoy vault has no storage tab`() =
+    @Test fun `the decoy vault has no storage or AI tab`() =
         assertEquals(listOf(SettingsTab.LOCK, SettingsTab.MEDIA, SettingsTab.ABOUT), settingsTabs(decoy = true))
 
     @Test fun `a tab that is gone falls back to the first`() =

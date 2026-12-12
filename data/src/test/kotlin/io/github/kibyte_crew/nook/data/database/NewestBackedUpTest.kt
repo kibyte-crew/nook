@@ -28,14 +28,11 @@ class NewestBackedUpTest {
             db.itemDao().insert(itemEntity("p$it", capturedAt = it * 1_000L, backupState = done))
         }
         // Newer than all of them, but each is left out.
-        db.itemDao().insert(itemEntity("locked", capturedAt = 10_000, backupState = done))
         db.itemDao().insert(itemEntity("decoy", capturedAt = 11_000, backupState = done, decoy = true))
         db.itemDao().insert(
             itemEntity("trashed", capturedAt = 12_000, backupState = done, lifecycle = Lifecycle.TRASHED)
         )
         db.itemDao().insert(itemEntity("waiting", capturedAt = 13_000))
-        db.albumDao().insert(AlbumEntity("vault", "Private", null, 1, 1, 0, locked = true))
-        db.albumDao().addItems(listOf(AlbumItemEntity("vault", "locked", 1)))
 
         assertEquals(listOf("p4", "p3", "p2"), db.backupDao().observeNewestBackedUp().first())
     }

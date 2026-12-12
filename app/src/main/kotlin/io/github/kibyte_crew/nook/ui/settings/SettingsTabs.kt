@@ -6,11 +6,11 @@ import androidx.compose.ui.res.stringResource
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.ui.designsystem.VoltSegments
 
-enum class SettingsTab { LOCK, STORAGE, MEDIA, ABOUT }
+enum class SettingsTab { LOCK, STORAGE, MEDIA, AI, ABOUT }
 
-/** The decoy vault has no backup or deleting, so no Storage tab. */
+/** The decoy vault has no backup or deleting, so no Storage tab, and its faces are never looked at. */
 fun settingsTabs(decoy: Boolean): List<SettingsTab> =
-    if (decoy) SettingsTab.entries - SettingsTab.STORAGE else SettingsTab.entries
+    if (decoy) SettingsTab.entries - setOf(SettingsTab.STORAGE, SettingsTab.AI) else SettingsTab.entries
 
 /** The tab asked for, or the first one when it is not on offer here. */
 fun chosenTab(saved: SettingsTab, available: List<SettingsTab>): SettingsTab =
@@ -39,5 +39,6 @@ private fun SettingsTab.label() = when (this) {
     SettingsTab.LOCK -> R.string.settings_tab_lock
     SettingsTab.STORAGE -> R.string.settings_storage
     SettingsTab.MEDIA -> R.string.settings_media
+    SettingsTab.AI -> R.string.settings_ai
     SettingsTab.ABOUT -> R.string.settings_about
 }

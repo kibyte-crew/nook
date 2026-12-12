@@ -41,7 +41,8 @@ own private storage, where other apps and your gallery can't see them, and puts 
 
 - **No Nook account and no Nook server.** Your backup goes from your phone straight to your own Google Drive.
 - **No ads, analytics, crash reporters or third-party SDKs.** Nook talks to Google (sign-in and Drive, only if
-  you turn backup on) and, when you tap *Check for updates* or turn on update notifications, to GitHub. Nobody else.
+  you turn backup on) and to GitHub: when you tap *Check for updates* or turn on update notifications, and to download
+  the face models if you turn face recognition on. Nobody else.
 - **Open source.** Read every line, build it yourself, and verify the release you install.
 
 ## Features
@@ -54,7 +55,8 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Look** | A near-black design with six accent colours to choose from, lime by default. No themes to manage. |
 | **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
 | **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
-| **Albums** | Albums with covers, pinning, moving between albums, their own sort order and saving a whole album to the phone; favourites, a slideshow, per-album lock, and a Trash you can recover from. |
+| **Albums** | Albums with covers, pinning, moving between albums, their own sort order and saving a whole album to the phone; favourites, a slideshow, and a Trash you can recover from. |
+| **Faces** | Off until you turn it on. Groups photos by person on the phone itself; name people, merge them and tag faces by hand. Nook does not encrypt this data, on the phone or in your backup. |
 | **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone, or [download it in a browser](https://kibyte-crew.github.io/nook/restore) as password-protected ZIP files. |
 | **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
 | **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |
@@ -72,7 +74,7 @@ Nook is distributed as an APK on GitHub, signed with the project's release key.
    You can also compare the signing certificate. See [SECURITY.md](SECURITY.md#verifying-a-release).
 3. Allow your browser or file manager to install unknown apps for this one install, open the APK, and set your PIN.
 
-Update by installing the newer APK over the old one. Your vault is kept. Requires Android 11 or newer.
+Update by installing the newer APK over the old one. Your vault is kept. Requires Android 11 or newer on a 64-bit ARM (arm64) phone.
 Drive backup needs Google Play services for sign-in. Without them, Nook still works as a local vault and
 you can use **Export** to keep a copy elsewhere.
 

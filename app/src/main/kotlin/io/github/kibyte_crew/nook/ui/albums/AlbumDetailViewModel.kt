@@ -12,7 +12,6 @@ import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.AlbumSortRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
-import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.navigation.AlbumDetailRoute
 import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import java.io.File
@@ -20,7 +19,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -34,7 +32,6 @@ class AlbumDetailViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
     private val itemRepository: ItemRepository,
     private val settings: SettingsRepository,
-    private val space: VaultSpace,
     private val sorts: AlbumSortRepository
 ) : ViewModel() {
     private val albumId = AlbumId(savedState.toRoute<AlbumDetailRoute>().albumId)
@@ -42,19 +39,7 @@ class AlbumDetailViewModel @Inject constructor(
     val album = albumRepository.observeAlbum(albumId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** True while the album is locked and hasn't been opened, so nothing of it is shown. */
-    val shut = combine(albumRepository.observeAlbum(albumId), space.openAlbums) { album, open ->
-        album?.locked == true && albumId.value !in open
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    /** Locks belong to the real vault. */
-    val canLock = !space.decoy.value
-
     val id: AlbumId get() = albumId
-
-    fun setLocked(locked: Boolean) {
-        viewModelScope.launch { albumRepository.setLocked(albumId, locked) }
-    }
 
     fun setPinned(pinned: Boolean) {
         viewModelScope.launch { albumRepository.setPinned(albumId, pinned) }

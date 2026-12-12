@@ -12,14 +12,19 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.kibyte_crew.nook.data.common.AndroidLogger
+import io.github.kibyte_crew.nook.data.common.AndroidNetworkState
 import io.github.kibyte_crew.nook.data.common.AppConfig
 import io.github.kibyte_crew.nook.data.common.AppDispatchers
+import io.github.kibyte_crew.nook.data.common.BatteryMonitor
 import io.github.kibyte_crew.nook.data.common.Clock
 import io.github.kibyte_crew.nook.data.common.DefaultAppDispatchers
 import io.github.kibyte_crew.nook.data.common.Logger
+import io.github.kibyte_crew.nook.data.common.NetworkState
+import io.github.kibyte_crew.nook.data.common.PowerState
 import io.github.kibyte_crew.nook.data.common.SystemClockSource
 import io.github.kibyte_crew.nook.data.database.AlbumDao
 import io.github.kibyte_crew.nook.data.database.BackupDao
+import io.github.kibyte_crew.nook.data.database.FaceDao
 import io.github.kibyte_crew.nook.data.database.ItemDao
 import io.github.kibyte_crew.nook.data.database.NookDatabase
 import io.github.kibyte_crew.nook.data.database.ThumbPackDao
@@ -31,12 +36,21 @@ import io.github.kibyte_crew.nook.data.datastore.LockStateStore
 import io.github.kibyte_crew.nook.data.datastore.NookDataStores
 import io.github.kibyte_crew.nook.data.datastore.PreferencesSettingsRepository
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.drive.DriveFiles
+import io.github.kibyte_crew.nook.data.drive.SnapshotDrive
+import io.github.kibyte_crew.nook.data.faces.ModelManifest
+import io.github.kibyte_crew.nook.data.faces.ModelSet
+import io.github.kibyte_crew.nook.data.faces.ModelStore
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.KeystoreMacProvider
 import io.github.kibyte_crew.nook.data.security.PinHasher
 import io.github.kibyte_crew.nook.data.security.PinManager
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
+import io.github.kibyte_crew.nook.data.sync.RemoteFetch
+import io.github.kibyte_crew.nook.data.sync.RemoteMedia
+import java.io.File
 import javax.inject.Singleton
+import okhttp3.OkHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -65,6 +79,33 @@ object DataModule {
 
     @Provides
     fun albumDao(db: NookDatabase): AlbumDao = db.albumDao()
+
+    @Provides
+    fun faceDao(db: NookDatabase): FaceDao = db.faceDao()
+
+    @Provides
+    fun modelSet(): ModelSet = ModelManifest.CURRENT
+
+    @Provides
+    @Singleton
+    fun modelStore(
+        @ApplicationContext context: Context,
+        set: ModelSet,
+        files: VaultFiles,
+        dispatchers: AppDispatchers
+    ): ModelStore = ModelStore(File(context.filesDir, "models"), set, OkHttpClient(), files, dispatchers)
+
+    @Provides
+    fun snapshotDrive(drive: DriveFiles): SnapshotDrive = drive
+
+    @Provides
+    fun powerState(battery: BatteryMonitor): PowerState = battery
+
+    @Provides
+    fun networkState(network: AndroidNetworkState): NetworkState = network
+
+    @Provides
+    fun remoteFetch(media: RemoteMedia): RemoteFetch = media
 
     @Provides
     fun backupDao(db: NookDatabase): BackupDao = db.backupDao()

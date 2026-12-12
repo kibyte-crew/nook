@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -60,7 +59,10 @@ fun AlbumNameSheet(
     confirmLabel: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
-    initialName: String = ""
+    initialName: String = "",
+    label: String = stringResource(R.string.album_name),
+    /** Why this name can't be used, if it can't. */
+    refusal: (String) -> String? = { null }
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focus = remember { FocusRequester() }
@@ -68,15 +70,17 @@ fun AlbumNameSheet(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(AlbumRepository.MAX_NAME_LENGTH) },
-            label = { Text(stringResource(R.string.album_name)) },
+            label = { Text(label) },
             singleLine = true,
+            isError = refusal(name) != null,
+            supportingText = refusal(name)?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).focusRequester(focus)
         )
         SheetActions(
             confirmLabel = confirmLabel,
             onConfirm = { close { onConfirm(name) } },
             onCancel = { close(onDismiss) },
-            enabled = name.isNotBlank()
+            enabled = name.isNotBlank() && refusal(name) == null
         )
     }
 }
@@ -108,7 +112,7 @@ fun AlbumPickerSheet(
             items(albums, key = { it.album.id.value }) { summary ->
                 PickerTile(
                     name = summary.album.name,
-                    icon = if (summary.album.locked) Icons.Outlined.Lock else Icons.Outlined.PhotoAlbum,
+                    icon = Icons.Outlined.PhotoAlbum,
                     covers = summary.previewIds.map(thumbnailFile),
                     added = summary.album.id in containing
                 ) { close { onPick(summary.album.id) } }

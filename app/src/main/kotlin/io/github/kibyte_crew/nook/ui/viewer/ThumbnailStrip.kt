@@ -22,8 +22,11 @@ import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.designsystem.VaultThumbnail
 import java.io.File
 
-/** In portrait with something to swipe to, photo or video, so the two look alike. */
-fun stripShown(landscape: Boolean, count: Int): Boolean = !landscape && count > 1
+/**
+ * In portrait with something to swipe to, photo or video, so the two look alike. Not until the pager
+ * is [placed] on the item that was opened, so it starts there instead of sliding across to it.
+ */
+fun stripShown(landscape: Boolean, count: Int, placed: Boolean): Boolean = placed && !landscape && count > 1
 
 private val THUMB = 44.dp
 private val GAP = 6.dp

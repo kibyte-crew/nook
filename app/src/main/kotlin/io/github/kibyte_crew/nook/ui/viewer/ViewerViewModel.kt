@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.kibyte_crew.nook.backup.BackupWorker
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
+import io.github.kibyte_crew.nook.data.faces.FaceRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -50,6 +51,7 @@ class ViewerViewModel @Inject constructor(
     private val appLock: AppLock,
     private val backup: BackupRepository,
     private val settings: SettingsRepository,
+    faces: FaceRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
     private val route = savedState.toRoute<ViewerRoute>()
@@ -67,6 +69,7 @@ class ViewerViewModel @Inject constructor(
             .flatMapLatest { trashRepository.observeTrashedIds(oldestFirst = it) }
         route.albumId != null -> albumSorts.observe(AlbumId(route.albumId))
             .flatMapLatest { albumRepository.observeItemIds(AlbumId(route.albumId), it) }
+        route.personId != null -> faces.observePersonItems(route.personId).map { items -> items.map { it.id } }
         // The same order and filter as the grid it was opened from.
         else ->
             galleryView.view
