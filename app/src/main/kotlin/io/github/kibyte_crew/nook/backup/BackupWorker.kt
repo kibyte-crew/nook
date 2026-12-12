@@ -39,6 +39,8 @@ class BackupWorker @AssistedInject constructor(
     private val backup: BackupRepository,
     private val space: VaultSpace
 ) : CoroutineWorker(context, params) {
+    private var inForeground = false
+
     override suspend fun doWork(): Result {
         val result = backup.run { done, left ->
             setProgress(workDataOf(DONE to done, LEFT to left))
@@ -48,11 +50,21 @@ class BackupWorker @AssistedInject constructor(
         return if (result == BackupRun.RETRY) Result.retry() else Result.success()
     }
 
+    /**
+     * WorkManager is asked once a run, and later counts are posted straight to the notification. Asked
+     * again, it can post an earlier run's notification back over this one, leaving the count stuck.
+     */
     private suspend fun showForeground(done: Int, left: Int) {
+        val notification = notification(done, left)
+        if (inForeground) {
+            applicationContext.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+            return
+        }
         try {
             setForeground(
-                ForegroundInfo(NOTIFICATION_ID, notification(done, left), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             )
+            inForeground = true
         } catch (_: IllegalStateException) {
             // Nook isn't in front, so Android won't allow it. The upload carries on without.
         }
