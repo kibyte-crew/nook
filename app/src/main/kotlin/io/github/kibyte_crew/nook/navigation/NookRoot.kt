@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ import io.github.kibyte_crew.nook.ui.replaced.ReplacedScreen
 import io.github.kibyte_crew.nook.ui.restore.RestoreScreen
 import io.github.kibyte_crew.nook.ui.settings.FaceRestoreSheet
 import io.github.kibyte_crew.nook.ui.settings.SettingsScreen
+import io.github.kibyte_crew.nook.ui.show.ShowScreen
 import io.github.kibyte_crew.nook.ui.stats.StatsScreen
 import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
 import io.github.kibyte_crew.nook.ui.trash.TrashScreen
@@ -109,6 +111,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val vaultState = rememberSaveableStateHolder()
+    val showing by viewModel.showing.collectAsStateWithLifecycle()
+    // Ended here rather than when asked to leave, so the library never appears in between.
+    LaunchedEffect(state.screen) { if (state.screen == Screen.LOCK) viewModel.endShow() }
     val context = LocalContext.current
     val googleServices = remember { GoogleServices.isAvailable(context) }
     CompositionLocalProvider(LocalGoogleServices provides googleServices) {
@@ -141,12 +146,17 @@ fun NookRoot(viewModel: RootViewModel = hiltViewModel()) {
                     // vault must be gone the moment it is locked.
                     Screen.VAULT -> if (state.screen == Screen.VAULT) {
                         val decoy = (shown as RootState.Vault).decoy
-                        // Each vault keeps its own place, so neither shows the other's screens.
-                        vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
-                            WithBackupBadges(decoy) { VaultNavHost(decoy) }
-                            if (!decoy) {
-                                FailedUnlockNotice()
-                                FaceRestoreSheet()
+                        val show = showing
+                        if (show != null) {
+                            ShowScreen(show)
+                        } else {
+                            // Each vault keeps its own place, so neither shows the other's screens.
+                            vaultState.SaveableStateProvider(if (decoy) "other" else "vault") {
+                                WithBackupBadges(decoy) { VaultNavHost(decoy) }
+                                if (!decoy) {
+                                    FailedUnlockNotice()
+                                    FaceRestoreSheet()
+                                }
                             }
                         }
                     }

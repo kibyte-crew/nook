@@ -1,6 +1,8 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -9,12 +11,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay10
@@ -22,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,12 +36,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
@@ -64,12 +73,19 @@ private val TrackRest = Color(0x4DFFFFFF)
  * held sideways, where loop and sound sit together at the right.
  */
 @Composable
-fun VideoControls(player: Player, wide: Boolean, modifier: Modifier = Modifier) {
+fun VideoControls(
+    player: Player,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+    /** Keeps the frame at this place as a photo; null where saving isn't offered. */
+    onSaveFrame: ((position: Long) -> Unit)? = null
+) {
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var playing by remember(player) { mutableStateOf(false) }
     var muted by remember(player) { mutableStateOf(player.volume == 0f) }
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
+    var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
 
     LaunchedEffect(player) {
         while (true) {
@@ -131,6 +147,18 @@ fun VideoControls(player: Player, wide: Boolean, modifier: Modifier = Modifier) 
     }
 
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            if (onSaveFrame != null) {
+                ViewerButton(Icons.Rounded.PhotoCamera, stringResource(R.string.video_save_frame), size = WIDE_SIDE) {
+                    player.pause()
+                    onSaveFrame(player.currentPosition)
+                }
+            }
+            SpeedButton(speed) {
+                speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size]
+                player.setPlaybackSpeed(speed)
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Time(shownPosition)
             SeekBar(
@@ -253,3 +281,32 @@ private fun SeekBar(
 private fun Time(ms: Long) {
     VoltLabel(Format.duration(ms), color = Color.White.copy(alpha = 0.7f), size = 11.sp)
 }
+
+/** Steps through the speeds; shows the one in use. */
+@Composable
+private fun SpeedButton(speed: Float, onClick: () -> Unit) {
+    val label = stringResource(
+        R.string.video_speed,
+        if (speed % 1f ==
+            0f
+        ) {
+            speed.toInt().toString()
+        } else {
+            speed.toString()
+        }
+    )
+    Box(
+        Modifier
+            .heightIn(min = WIDE_SIDE.dp)
+            .widthIn(min = 56.dp)
+            .clip(CircleShape)
+            .background(ViewerGlass)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        Alignment.Center
+    ) {
+        VoltLabel(label, color = Color.White, size = 12.sp)
+    }
+}
+
+private val SPEEDS = listOf(1f, 1.5f, 2f, 0.5f)

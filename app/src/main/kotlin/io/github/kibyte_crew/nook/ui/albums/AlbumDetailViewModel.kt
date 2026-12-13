@@ -68,6 +68,15 @@ class AlbumDetailViewModel @Inject constructor(
     val albums = albumRepository.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** [ids], or the whole album when empty, in the album's order. */
+    fun inAlbumOrder(ids: Set<ItemId>, onReady: (List<ItemId>) -> Unit) {
+        val chosen = ids.toSet()
+        viewModelScope.launch {
+            val all = albumRepository.observeItemIds(albumId, sorts.observe(albumId).first()).first()
+            onReady(if (chosen.isEmpty()) all else all.filter { it in chosen })
+        }
+    }
+
     fun move(to: AlbumId, ids: Set<ItemId>, onMoved: (Int) -> Unit) {
         if (ids.isEmpty()) return
         viewModelScope.launch { onMoved(albumRepository.move(albumId, to, ids)) }

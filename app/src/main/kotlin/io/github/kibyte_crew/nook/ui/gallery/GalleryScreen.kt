@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.PresentToAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -55,6 +57,7 @@ import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
 import io.github.kibyte_crew.nook.ui.albums.AlbumPickerSheet
 import io.github.kibyte_crew.nook.ui.backup.DriveFullBanner
+import io.github.kibyte_crew.nook.ui.collage.rememberCollageStarter
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.ActionBar
@@ -74,6 +77,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
+import io.github.kibyte_crew.nook.ui.show.rememberShowStarter
 import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -135,6 +139,8 @@ fun GalleryScreen(
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
     val send = rememberSendOut(onStarted = selection::clear)
+    val show = rememberShowStarter()
+    val collage = rememberCollageStarter()
 
     Scaffold(
         snackbarHost = {
@@ -226,6 +232,14 @@ fun GalleryScreen(
                                 }
                             ),
                             more = listOf(
+                                BarAction(Icons.Outlined.Dashboard, stringResource(R.string.collage_action)) {
+                                    viewModel.inViewOrder(selection.ids, collage)
+                                    selection.clear()
+                                },
+                                BarAction(Icons.Outlined.PresentToAll, stringResource(R.string.show_action)) {
+                                    viewModel.inViewOrder(selection.ids, show)
+                                    selection.clear()
+                                },
                                 BarAction(Icons.Outlined.Compress, stringResource(R.string.compress_action)) {
                                     compress.ask(selection.ids.toList())
                                     selection.clear()

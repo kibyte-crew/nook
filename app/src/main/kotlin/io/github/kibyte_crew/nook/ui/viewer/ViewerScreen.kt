@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Face
@@ -151,6 +152,7 @@ private fun Viewer(
     var videoPlayer by remember { mutableStateOf<Player?>(null) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     var editingDate by rememberSaveable { mutableStateOf(false) }
+    var cropping by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmTrash by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val offerUndo = LocalOfferUndo.current
@@ -182,6 +184,12 @@ private fun Viewer(
     }
 
     val share = rememberShareOut(viewModel)
+    val frameSuffix = stringResource(R.string.new_frame_suffix)
+    val editSuffix = stringResource(R.string.new_edit_suffix)
+    val savedNew = stringResource(R.string.new_saved)
+    fun saidSaved(saved: Boolean) {
+        Toast.makeText(context.applicationContext, if (saved) savedNew else saveFailed, Toast.LENGTH_SHORT).show()
+    }
 
     val swipes = rememberVerticalSwipes()
     // Sideways there is little height, so the actions move up into the top bar.
@@ -310,6 +318,11 @@ private fun Viewer(
             } else {
                 listOfNotNull(
                     tagFaces.takeIf { canTag && shownItem?.kind == ItemKind.PHOTO },
+                    BarAction(Icons.Outlined.Crop, stringResource(R.string.crop_title)) {
+                        cropping = shownId.value
+                    }.takeIf {
+                        shownItem?.let { it.kind == ItemKind.PHOTO && viewModel.mediaFile(it) != null } == true
+                    },
                     BarAction(Icons.Outlined.Share, stringResource(R.string.viewer_share)) {
                         shownItem?.let(share)
                     },
@@ -373,7 +386,17 @@ private fun Viewer(
                         null
                     }
                 ) {
-                    videoPlayer?.let { VideoControls(it, wide) }
+                    videoPlayer?.let { player ->
+                        VideoControls(
+                            player,
+                            wide,
+                            onSaveFrame = if (viewModel.inTrash) {
+                                null
+                            } else {
+                                { at -> shownItem?.let { viewModel.saveFrame(it, at, frameSuffix, ::saidSaved) } }
+                            }
+                        )
+                    }
                     if (showFaces) {
                         FaceControls(faces, searching, { facesFor = null }, tagger::remove) { addingPerson = true }
                     }
@@ -437,6 +460,21 @@ private fun Viewer(
                 }
             )
         }
+    }
+    val cropped = shownItem?.takeIf { it.id.value == cropping }
+    val croppedFile = cropped?.let(viewModel::mediaFile)
+    if (cropped != null && croppedFile != null) {
+        CropScreen(
+            file = croppedFile,
+            saving = viewModel.making,
+            onSave = { bitmap ->
+                viewModel.saveNew(bitmap, cropped, editSuffix) {
+                    saidSaved(it)
+                    if (it) cropping = null
+                }
+            },
+            onDismiss = { cropping = null }
+        )
     }
     val dated = shownItem
     if (editingDate && dated != null) {
@@ -593,6 +631,8 @@ private fun ViewerPage(
                     onTap,
                     Modifier.fillMaxSize(),
                     aspect = rememberAspectRatio(id, item),
+                    startAt = remember(id) { viewModel.resume.get(id) },
+                    onLeft = { at, length -> viewModel.resume.save(id, at, length) },
                     cover = { Thumbnail(viewModel, id, Modifier.aspectRatio(rememberAspectRatio(id, item))) }
                 )
             }

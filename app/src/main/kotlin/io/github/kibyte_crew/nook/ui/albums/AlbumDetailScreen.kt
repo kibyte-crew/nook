@@ -14,10 +14,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PresentToAll
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
@@ -43,6 +45,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.ui.collage.rememberCollageStarter
 import io.github.kibyte_crew.nook.ui.compress.CompressSheets
 import io.github.kibyte_crew.nook.ui.compress.CompressViewModel
 import io.github.kibyte_crew.nook.ui.designsystem.BarAction
@@ -61,6 +64,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.designsystem.themedMenuColors
 import io.github.kibyte_crew.nook.ui.gallery.SortButton
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
+import io.github.kibyte_crew.nook.ui.show.rememberShowStarter
 
 private enum class AlbumDialog { NONE, RENAME, DELETE, REMOVE, MOVE, MOVE_NEW }
 
@@ -79,6 +83,8 @@ fun AlbumDetailScreen(
     val count = model?.count ?: 0
     val columns by viewModel.columns.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
+    val show = rememberShowStarter()
+    val collage = rememberCollageStarter()
     val send = rememberSendOut(onStarted = selection::clear)
     val context = LocalContext.current
     val coverSet = stringResource(R.string.album_cover_set)
@@ -143,6 +149,7 @@ fun AlbumDetailScreen(
                         if (!selection.active) {
                             if (count > 0) SortButton(stringResource(sort.label()), { sorting = true })
                             AlbumMenu(
+                                onShow = { viewModel.inAlbumOrder(emptySet(), show) },
                                 hasCover = album?.coverItemId != null,
                                 pinned = album?.pinned == true,
                                 onPin = { viewModel.setPinned(album?.pinned != true) },
@@ -180,6 +187,14 @@ fun AlbumDetailScreen(
                             }
                         ),
                         more = listOfNotNull(
+                            BarAction(Icons.Outlined.Dashboard, stringResource(R.string.collage_action)) {
+                                viewModel.inAlbumOrder(selection.ids, collage)
+                                selection.clear()
+                            },
+                            BarAction(Icons.Outlined.PresentToAll, stringResource(R.string.show_action)) {
+                                viewModel.inAlbumOrder(selection.ids, show)
+                                selection.clear()
+                            },
                             // A cover is one photo.
                             BarAction(Icons.Outlined.Wallpaper, stringResource(R.string.album_cover)) {
                                 viewModel.setCover(selection.ids.single())
@@ -297,6 +312,7 @@ fun AlbumDetailScreen(
 private fun AlbumMenu(
     hasCover: Boolean,
     pinned: Boolean,
+    onShow: () -> Unit,
     onPin: () -> Unit,
     onRename: () -> Unit,
     onResetCover: () -> Unit,
@@ -314,6 +330,7 @@ private fun AlbumMenu(
                     open = false
                     action()
                 }
+                MenuRow(Icons.Outlined.PresentToAll, stringResource(R.string.show_action), onClick = then(onShow))
                 MenuRow(
                     Icons.Outlined.PushPin,
                     stringResource(if (pinned) R.string.album_unpin else R.string.album_pin),

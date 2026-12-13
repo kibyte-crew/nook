@@ -121,6 +121,14 @@ class GalleryViewModel @Inject constructor(
     var leaving by mutableStateOf(emptySet<ItemId>())
         private set
 
+    /** [ids] in the order the library shows them. */
+    fun inViewOrder(ids: Set<ItemId>, onReady: (List<ItemId>) -> Unit) {
+        val chosen = ids.toSet()
+        viewModelScope.launch {
+            onReady(itemRepository.observeActiveIds(galleryView.view.first()).first().filter { it in chosen })
+        }
+    }
+
     fun trash(ids: Set<ItemId>) {
         val moved = ids.toSet()
         leaving += moved

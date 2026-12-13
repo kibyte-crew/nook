@@ -7,6 +7,7 @@ import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
 import io.github.kibyte_crew.nook.data.security.VaultSpace
+import io.github.kibyte_crew.nook.ui.show.ShowSession
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +29,14 @@ class RootViewModel @Inject constructor(
     lockSetup: LockSetupRepository,
     appLock: AppLock,
     space: VaultSpace,
-    settings: SettingsRepository
+    settings: SettingsRepository,
+    private val show: ShowSession
 ) : ViewModel() {
+    /** Set while photos are being shown to someone, which then is all the vault holds. */
+    val showing = show.showing
+
+    fun endShow() = show.end()
+
     val state: StateFlow<RootState> = combine(
         lockSetup.setup,
         appLock.isLocked,

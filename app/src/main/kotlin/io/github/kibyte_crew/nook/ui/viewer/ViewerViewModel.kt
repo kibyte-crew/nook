@@ -1,6 +1,8 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +35,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.GONE_MS
 import io.github.kibyte_crew.nook.ui.designsystem.SHRINK_MS
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class ViewerViewModel @Inject constructor(
@@ -58,8 +62,43 @@ class ViewerViewModel @Inject constructor(
     private val backup: BackupRepository,
     private val settings: SettingsRepository,
     faces: FaceRepository,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val newPhotos: NewPhotos,
+    val resume: ResumePositions
 ) : ViewModel() {
+    /** True while a new picture is being written. */
+    var making by mutableStateOf(false)
+        private set
+
+    /** Keeps [bitmap] as a new photo beside [like]. */
+    fun saveNew(bitmap: Bitmap, like: Item, suffix: String, onDone: (Boolean) -> Unit) {
+        if (making) return
+        making = true
+        viewModelScope.launch {
+            try {
+                onDone(newPhotos.save(bitmap, like, suffix))
+            } finally {
+                making = false
+            }
+        }
+    }
+
+    /** Keeps the frame of a video at [position] as a photo. */
+    fun saveFrame(item: Item, position: Long, suffix: String, onDone: (Boolean) -> Unit) {
+        val file = mediaFile(item) ?: return
+        viewModelScope.launch {
+            val frame = withContext(Dispatchers.IO) {
+                runCatching {
+                    MediaMetadataRetriever().use {
+                        it.setDataSource(file.path)
+                        it.getFrameAtTime(position * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
+                    }
+                }.getOrNull()
+            }
+            if (frame == null) onDone(false) else saveNew(frame, item, suffix, onDone)
+        }
+    }
+
     private val route = savedState.toRoute<ViewerRoute>()
 
     val startId = ItemId(route.itemId)
