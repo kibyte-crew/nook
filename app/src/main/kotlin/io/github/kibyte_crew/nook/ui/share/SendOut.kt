@@ -183,7 +183,7 @@ fun rememberSendOut(onStarted: () -> Unit, viewModel: SendViewModel = hiltViewMo
 }
 
 @Composable
-private fun SendingDialog(progress: SendProgress, onCancel: () -> Unit) {
+internal fun SendingDialog(progress: SendProgress, onCancel: () -> Unit) {
     AlertDialog(
         // Only the button stops it, so a stray tap doesn't.
         onDismissRequest = {},

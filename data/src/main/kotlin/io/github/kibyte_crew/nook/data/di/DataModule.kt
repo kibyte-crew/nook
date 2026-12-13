@@ -41,6 +41,10 @@ import io.github.kibyte_crew.nook.data.drive.SnapshotDrive
 import io.github.kibyte_crew.nook.data.faces.ModelManifest
 import io.github.kibyte_crew.nook.data.faces.ModelSet
 import io.github.kibyte_crew.nook.data.faces.ModelStore
+import io.github.kibyte_crew.nook.data.repository.AndroidSharedMedia
+import io.github.kibyte_crew.nook.data.repository.ExifLendStamp
+import io.github.kibyte_crew.nook.data.repository.ExportRepository
+import io.github.kibyte_crew.nook.data.repository.LendRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.KeystoreMacProvider
 import io.github.kibyte_crew.nook.data.security.PinHasher
@@ -155,4 +159,20 @@ object DataModule {
     @Provides
     @Singleton
     fun appLock(clock: Clock): AppLock = AppLock(clock)
+
+    @Provides
+    @Singleton
+    fun lendRepository(
+        @ApplicationContext context: Context,
+        export: ExportRepository,
+        clock: Clock,
+        dispatchers: AppDispatchers
+    ): LendRepository = LendRepository(
+        export,
+        AndroidSharedMedia(context),
+        ExifLendStamp(clock),
+        File(context.filesDir, "lent"),
+        clock,
+        dispatchers
+    )
 }

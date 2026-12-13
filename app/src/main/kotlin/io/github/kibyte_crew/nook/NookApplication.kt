@@ -18,13 +18,16 @@ import io.github.kibyte_crew.nook.data.datastore.BackupFrequency
 import io.github.kibyte_crew.nook.data.datastore.NookSettings
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.faces.FaceScanner
+import io.github.kibyte_crew.nook.data.repository.LendRepository
 import io.github.kibyte_crew.nook.data.repository.ProcessingRepository
 import io.github.kibyte_crew.nook.data.security.AppLock
 import io.github.kibyte_crew.nook.data.security.LockSetupRepository
+import io.github.kibyte_crew.nook.data.security.VaultSpace
 import io.github.kibyte_crew.nook.data.storage.VaultFiles
 import io.github.kibyte_crew.nook.data.sync.BackupRepository
 import io.github.kibyte_crew.nook.disguise.Disguise
 import io.github.kibyte_crew.nook.disguise.shouldSwapIcon
+import io.github.kibyte_crew.nook.lend.LendController
 import io.github.kibyte_crew.nook.processing.FaceScanWorker
 import io.github.kibyte_crew.nook.processing.ProcessingWorker
 import javax.inject.Inject
@@ -65,6 +68,12 @@ class NookApplication :
 
     @Inject lateinit var faces: FaceScanner
 
+    @Inject lateinit var lending: LendRepository
+
+    @Inject lateinit var lendController: LendController
+
+    @Inject lateinit var vaultSpace: VaultSpace
+
     private val appScope by lazy { CoroutineScope(SupervisorJob() + dispatchers.io) }
 
     override val workManagerConfiguration: Configuration
@@ -85,6 +94,13 @@ class NookApplication :
             vaultFiles.cleanupStaging(startedAt)
             vaultFiles.cleanupShareDir(startedAt)
         }
+        // Anything overdue goes first; then the timer and notification follow what is out.
+        appScope.launch {
+            lending.removeExpired()
+            lending.state.collect(lendController::onState)
+        }
+        // Copies from the real vault must not hint at it to whoever opens the decoy.
+        appScope.launch { vaultSpace.decoy.filter { it }.collect { lending.removeAll() } }
         // Covers every way photos get queued, and the battery rising far enough to compress them.
         ProcessingWorker.schedulePeriodicCheck(this)
         appScope.launch {

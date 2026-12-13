@@ -14,9 +14,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +61,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -95,6 +99,8 @@ import io.github.kibyte_crew.nook.ui.designsystem.itemTransition
 import io.github.kibyte_crew.nook.ui.designsystem.pop
 import io.github.kibyte_crew.nook.ui.designsystem.shrinkAway
 import io.github.kibyte_crew.nook.ui.designsystem.thumbnailCacheKey
+import io.github.kibyte_crew.nook.ui.share.LentBanner
+import io.github.kibyte_crew.nook.ui.share.rememberLendOut
 import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
 import kotlinx.coroutines.launch
 import me.saket.telephoto.ExperimentalTelephotoApi
@@ -184,6 +190,7 @@ private fun Viewer(
     }
 
     val share = rememberShareOut(viewModel)
+    val lend = rememberLendOut()
     val frameSuffix = stringResource(R.string.new_frame_suffix)
     val editSuffix = stringResource(R.string.new_edit_suffix)
     val savedNew = stringResource(R.string.new_saved)
@@ -328,6 +335,9 @@ private fun Viewer(
                     },
                     BarAction(Icons.Outlined.FileDownload, stringResource(R.string.action_save_to_phone)) {
                         shownItem?.let(::saveToPhone)
+                    },
+                    BarAction(Icons.Outlined.Timer, stringResource(R.string.lend_action)) {
+                        shownItem?.let { lend(setOf(it.id)) }
                     }
                 )
             }
@@ -375,30 +385,33 @@ private fun Viewer(
                 exit = fadeOut(tween(MOTION_MS)) + slideOutVertically(tween(MOTION_MS)) { it }
             ) {
                 val video = shownItem?.kind == ItemKind.VIDEO
-                ViewerBottomBar(
-                    // The face view has its own controls here.
-                    actions.takeUnless { wide || showFaces },
-                    strip = if (stripShown(wide, list.size, placed) && !showFaces) {
-                        {
-                            ThumbnailStrip(list, page, viewModel::thumbnailFile)
-                        }
-                    } else {
-                        null
-                    }
-                ) {
-                    videoPlayer?.let { player ->
-                        VideoControls(
-                            player,
-                            wide,
-                            onSaveFrame = if (viewModel.inTrash) {
-                                null
-                            } else {
-                                { at -> shownItem?.let { viewModel.saveFrame(it, at, frameSuffix, ::saidSaved) } }
+                Column {
+                    LentBanner(Modifier.padding(bottom = 8.dp))
+                    ViewerBottomBar(
+                        // The face view has its own controls here.
+                        actions.takeUnless { wide || showFaces },
+                        strip = if (stripShown(wide, list.size, placed) && !showFaces) {
+                            {
+                                ThumbnailStrip(list, page, viewModel::thumbnailFile)
                             }
-                        )
-                    }
-                    if (showFaces) {
-                        FaceControls(faces, searching, { facesFor = null }, tagger::remove) { addingPerson = true }
+                        } else {
+                            null
+                        }
+                    ) {
+                        videoPlayer?.let { player ->
+                            VideoControls(
+                                player,
+                                wide,
+                                onSaveFrame = if (viewModel.inTrash) {
+                                    null
+                                } else {
+                                    { at -> shownItem?.let { viewModel.saveFrame(it, at, frameSuffix, ::saidSaved) } }
+                                }
+                            )
+                        }
+                        if (showFaces) {
+                            FaceControls(faces, searching, { facesFor = null }, tagger::remove) { addingPerson = true }
+                        }
                     }
                 }
             }

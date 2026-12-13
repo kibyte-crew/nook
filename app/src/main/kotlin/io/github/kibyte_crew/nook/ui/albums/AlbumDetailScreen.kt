@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.designsystem.themedMenuColors
 import io.github.kibyte_crew.nook.ui.gallery.SortButton
+import io.github.kibyte_crew.nook.ui.share.rememberLendOut
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 import io.github.kibyte_crew.nook.ui.show.rememberShowStarter
 
@@ -86,6 +88,7 @@ fun AlbumDetailScreen(
     val show = rememberShowStarter()
     val collage = rememberCollageStarter()
     val send = rememberSendOut(onStarted = selection::clear)
+    val lend = rememberLendOut(onStarted = selection::clear)
     val context = LocalContext.current
     val coverSet = stringResource(R.string.album_cover_set)
     var dialog by rememberSaveable { mutableStateOf(AlbumDialog.NONE) }
@@ -187,6 +190,9 @@ fun AlbumDetailScreen(
                             }
                         ),
                         more = listOfNotNull(
+                            BarAction(Icons.Outlined.Timer, stringResource(R.string.lend_action)) {
+                                lend(selection.ids)
+                            },
                             BarAction(Icons.Outlined.Dashboard, stringResource(R.string.collage_action)) {
                                 viewModel.inAlbumOrder(selection.ids, collage)
                                 selection.clear()

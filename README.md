@@ -62,6 +62,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Faces** | Off until you turn it on. Groups photos by person on the phone itself; name people, merge them and tag faces by hand, search for them, and see photos of several people together. Nook does not encrypt this data, on the phone or in your backup. |
 | **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone, or [download it in a browser](https://kibyte-crew.github.io/nook/restore) as password-protected ZIP files. |
 | **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
+| **Lend** | Put a temporary copy in your gallery to upload somewhere, with a countdown. Nook removes it after 10 minutes. |
 | **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |
 | **Stats** | Tap the vault card in *Settings* to see where the space goes, what compression saved, backup progress and a timeline of your photos and videos. Worked out on the phone from what Nook already stores. |
 | **Updates** | *Settings → About → Check for updates* asks GitHub for the latest release when you tap it. *Tell me about new versions*, off by default, checks once a day and shows a notification. Nook never installs anything itself. |

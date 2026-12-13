@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.PresentToAll
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -77,6 +80,8 @@ import io.github.kibyte_crew.nook.ui.designsystem.RisingBar
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTools
 import io.github.kibyte_crew.nook.ui.designsystem.SelectionTray
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
+import io.github.kibyte_crew.nook.ui.share.LentBanner
+import io.github.kibyte_crew.nook.ui.share.rememberLendOut
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 import io.github.kibyte_crew.nook.ui.show.rememberShowStarter
 import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
@@ -141,6 +146,7 @@ fun GalleryScreen(
     val compress: CompressViewModel = hiltViewModel()
     CompressSheets(compress)
     val send = rememberSendOut(onStarted = selection::clear)
+    val lend = rememberLendOut(onStarted = selection::clear)
     val show = rememberShowStarter()
     val collage = rememberCollageStarter()
 
@@ -234,6 +240,9 @@ fun GalleryScreen(
                                 }
                             ),
                             more = listOf(
+                                BarAction(Icons.Outlined.Timer, stringResource(R.string.lend_action)) {
+                                    lend(selection.ids)
+                                },
                                 BarAction(Icons.Outlined.Dashboard, stringResource(R.string.collage_action)) {
                                     viewModel.inViewOrder(selection.ids, collage)
                                     selection.clear()
@@ -275,11 +284,14 @@ fun GalleryScreen(
             CompositionLocalProvider(LocalDestinationScope provides destination.takeIf { shown == view }) {
                 Box(Modifier.fillMaxSize()) {
                     if (!picking && !selection.active) {
-                        DriveFullBanner(
-                            onOpenBackup,
+                        Column(
                             Modifier.align(Alignment.BottomCenter).padding(bottom = LocalTabBarInset.current + 8.dp)
-                                .zIndex(1f)
-                        )
+                                .zIndex(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LentBanner()
+                            DriveFullBanner(onOpenBackup)
+                        }
                     }
                     if (model?.count == 0 &&
                         shown.filter != GalleryFilter.ALL

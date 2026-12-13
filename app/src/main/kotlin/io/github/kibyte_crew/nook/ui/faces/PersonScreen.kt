@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wallpaper
@@ -81,6 +82,7 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.rememberSelectionState
 import io.github.kibyte_crew.nook.ui.designsystem.themedMenuColors
+import io.github.kibyte_crew.nook.ui.share.rememberLendOut
 import io.github.kibyte_crew.nook.ui.share.rememberSendOut
 import io.github.kibyte_crew.nook.ui.trash.LocalOfferUndo
 
@@ -105,6 +107,7 @@ fun PersonScreen(
     val person = people?.firstOrNull { it.id == viewModel.id } ?: PersonSummary(viewModel.id, "", count, null, null)
     val selection = rememberSelectionState()
     val send = rememberSendOut(onStarted = selection::clear)
+    val lend = rememberLendOut(onStarted = selection::clear)
     val context = LocalContext.current
     val offerUndo = LocalOfferUndo.current
     var sheet by rememberSaveable { mutableStateOf(PersonSheet.NONE) }
@@ -187,6 +190,9 @@ fun PersonScreen(
                         }
                     ),
                     more = listOfNotNull(
+                        BarAction(Icons.Outlined.Timer, stringResource(R.string.lend_action)) {
+                            lend(selection.ids)
+                        },
                         BarAction(Icons.Outlined.FileDownload, stringResource(R.string.viewer_save)) {
                             send.save(selection.ids)
                         },

@@ -972,4 +972,20 @@
         <item quantity="one">%d year ago</item>
         <item quantity="other">%d years ago</item>
     </plurals>
+    <string name="notification_channel_lent">Temporary copies</string>
+    <plurals name="lent_count">
+        <item quantity="one">%d temporary copy</item>
+        <item quantity="other">%d temporary copies</item>
+    </plurals>
+    <string name="lent_remove">Remove now</string>
+    <string name="lent_extend">10 more minutes</string>
+    <string name="lend_action">Lend to gallery</string>
+    <plurals name="lend_title">
+        <item quantity="one">Lend this item?</item>
+        <item quantity="other">Lend %d items?</item>
+    </plurals>
+    <string name="lend_body">A copy goes to your phone\'s gallery, where other apps can see it, and is removed after 10 minutes. Location is left out of photos.</string>
+    <string name="lend_confirm">Lend</string>
+    <string name="lend_done">Lent. Choose it from your gallery.</string>
+    <string name="lend_partly">Couldn\'t lend all of them</string>
 </resources>

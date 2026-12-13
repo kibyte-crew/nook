@@ -29,7 +29,9 @@ class ExportRepository @Inject constructor(
     private val vaultFiles: VaultFiles,
     private val remote: RemoteMedia,
     private val dispatchers: AppDispatchers
-) {
+) : LendSource {
+    override suspend fun copyFor(item: Item): File? = copyForSharing(item)
+
     /**
      * A temporary copy for another app to read, kept the same way as a saved one: the original if
      * there is one. Null if it couldn't be made.

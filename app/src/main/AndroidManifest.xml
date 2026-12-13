@@ -46,6 +46,10 @@
                 tools:node="remove" />
         </provider>
 
+        <receiver
+            android:name=".lend.LendActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".ui.export.ExportService"
             android:exported="false"
