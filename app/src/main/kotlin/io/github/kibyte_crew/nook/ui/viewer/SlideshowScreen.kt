@@ -71,6 +71,7 @@ import androidx.navigation.toRoute
 import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.R
+import io.github.kibyte_crew.nook.data.faces.FaceRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -83,6 +84,8 @@ import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.SlideshowRoute
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
@@ -100,17 +103,31 @@ class SlideshowViewModel @Inject constructor(
     private val items: ItemRepository,
     private val remote: RemoteMedia,
     albums: AlbumRepository,
-    sorts: AlbumSortRepository
+    sorts: AlbumSortRepository,
+    faces: FaceRepository
 ) : ViewModel() {
-    private val albumId = AlbumId(savedState.toRoute<SlideshowRoute>().albumId)
+    private val route = savedState.toRoute<SlideshowRoute>()
+    private val albumId = AlbumId(route.albumId.orEmpty())
+    private val personId = route.personId
+
+    /** A person's photos run through the years, so each says its year. */
+    val dated = personId != null
 
     /** Null while loading; empty if there is nothing, or the album has been shut again. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val ids = sorts.observe(albumId)
-        .flatMapLatest { albums.observeItemIds(albumId, it) }
+    val ids = if (personId != null) {
+        // Oldest first.
+        faces.observePersonItems(personId).map { items -> items.asReversed().map { it.id } }
+    } else {
+        sorts.observe(albumId).flatMapLatest { albums.observeItemIds(albumId, it) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val name = albums.observeAlbum(albumId).map { it?.name.orEmpty() }
+    val name = if (personId != null) {
+        faces.observePeople().map { people -> people.firstOrNull { it.id == personId }?.name.orEmpty() }
+    } else {
+        albums.observeAlbum(albumId).map { it?.name.orEmpty() }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     /** Has the next one ready, so a photo that is only in Drive doesn't stop the show. */
@@ -159,6 +176,10 @@ private fun Show(ids: List<ItemId>, onBack: () -> Unit, viewModel: SlideshowView
     var progress by remember(step) { mutableFloatStateOf(0f) }
     val index = step.mod(ids.size)
     val name by viewModel.name.collectAsStateWithLifecycle()
+    val shownItem by remember(ids[index]) { viewModel.observeItem(ids[index]) }.collectAsStateWithLifecycle(null)
+    val year = shownItem?.takeIf { viewModel.dated }?.let {
+        Instant.ofEpochMilli(it.displayTime).atZone(ZoneId.systemDefault()).year
+    }
 
     val view = LocalView.current
     DisposableEffect(view) {
@@ -189,7 +210,7 @@ private fun Show(ids: List<ItemId>, onBack: () -> Unit, viewModel: SlideshowView
             ViewerButton(Icons.Outlined.Close, stringResource(R.string.slideshow_close), onClick = onBack)
         }
         StoryBar(
-            name = name,
+            name = listOfNotNull(name.takeIf { it.isNotBlank() }, year?.toString()).joinToString(" · "),
             index = index,
             count = ids.size,
             progress = { progress },

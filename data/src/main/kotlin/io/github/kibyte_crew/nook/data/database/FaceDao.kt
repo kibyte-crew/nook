@@ -165,6 +165,12 @@ interface FaceDao {
     @Update
     suspend fun updateFace(face: FaceEntity)
 
+    @Query("DELETE FROM faces WHERE personId = :personId")
+    suspend fun deleteFacesOfPerson(personId: String)
+
+    @Query("DELETE FROM face_rejections WHERE faceId = :faceId")
+    suspend fun deleteRejectionsOf(faceId: String)
+
     @Query("DELETE FROM faces WHERE id = :id")
     suspend fun deleteFace(id: String)
 

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.faces.FaceQuestion
 import io.github.kibyte_crew.nook.data.faces.FaceRepository
+import io.github.kibyte_crew.nook.data.faces.FacesBefore
 import io.github.kibyte_crew.nook.data.faces.PersonSummary
 import io.github.kibyte_crew.nook.data.faces.QuestionKind
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -23,10 +24,14 @@ sealed interface ReviewState {
     data object Loading : ReviewState
 
     /** [picture] is the full-size photo if it is on the phone, else its thumbnail. */
-    data class Asking(val round: ReviewRound, val picture: File) : ReviewState
+    data class Asking(val round: ReviewRound, val picture: File, val undo: Undo? = null) : ReviewState
 
-    data object Done : ReviewState
+    /** Nothing left to ask. */
+    data class Done(val undo: Undo? = null) : ReviewState
 }
+
+/** The last answer, and how to take it back. */
+data class Undo(val before: FacesBefore, val round: ReviewRound, val yes: Boolean, val name: String)
 
 @HiltViewModel
 class ReviewViewModel @Inject constructor(
@@ -47,7 +52,7 @@ class ReviewViewModel @Inject constructor(
         viewModelScope.launch { show(ReviewRound.start(faces.observeReview().first())) }
     }
 
-    fun yes(question: FaceQuestion) = answer(question) { faces.assign(question.faceId, question.personId) }
+    fun yes(question: FaceQuestion) = answer(question, yes = true) { faces.assign(question.faceId, question.personId) }
 
     fun someoneElse(question: FaceQuestion, personId: String) = answer(question) {
         takeOff(question)
@@ -69,21 +74,36 @@ class ReviewViewModel @Inject constructor(
         QuestionKind.SUGGESTION -> faces.reject(question.faceId, question.personId)
     }
 
-    private fun answer(question: FaceQuestion, write: suspend () -> Unit) {
+    fun undo() {
+        val undo = when (val now = mutableState.value) {
+            is ReviewState.Asking -> now.undo.takeUnless { now.round.answering }
+            is ReviewState.Done -> now.undo
+            ReviewState.Loading -> null
+        } ?: return
+        // Not to be pressed twice.
+        mutableState.value = ReviewState.Loading
+        viewModelScope.launch {
+            faces.restore(undo.before)
+            show(undo.round)
+        }
+    }
+
+    private fun answer(question: FaceQuestion, yes: Boolean = false, write: suspend () -> Unit) {
         val asking = mutableState.value as? ReviewState.Asking ?: return
         val busy = asking.round.begin(question) ?: return
         mutableState.value = asking.copy(round = busy)
         viewModelScope.launch {
+            val before = faces.before(question.item, question.personId)
             write()
-            show(busy.next(faces.observeReview().first()))
+            show(busy.next(faces.observeReview().first()), Undo(before, asking.round, yes, question.personName))
         }
     }
 
-    private suspend fun show(round: ReviewRound?) {
+    private suspend fun show(round: ReviewRound?, undo: Undo? = null) {
         mutableState.value = if (round == null) {
-            ReviewState.Done
+            ReviewState.Done(undo)
         } else {
-            ReviewState.Asking(round, picture(round.current.item))
+            ReviewState.Asking(round, picture(round.current.item), undo)
         }
     }
 

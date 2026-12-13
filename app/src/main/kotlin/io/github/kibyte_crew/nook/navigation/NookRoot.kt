@@ -75,9 +75,11 @@ import io.github.kibyte_crew.nook.ui.designsystem.Tab
 import io.github.kibyte_crew.nook.ui.designsystem.TabBarAction
 import io.github.kibyte_crew.nook.ui.designsystem.Volt
 import io.github.kibyte_crew.nook.ui.export.ExportScreen
+import io.github.kibyte_crew.nook.ui.faces.NameScreen
 import io.github.kibyte_crew.nook.ui.faces.PeopleScreen
 import io.github.kibyte_crew.nook.ui.faces.PersonScreen
 import io.github.kibyte_crew.nook.ui.faces.ReviewScreen
+import io.github.kibyte_crew.nook.ui.faces.TogetherScreen
 import io.github.kibyte_crew.nook.ui.gallery.GalleryScreen
 import io.github.kibyte_crew.nook.ui.importer.rememberImportLauncher
 import io.github.kibyte_crew.nook.ui.lock.FailedUnlockNotice
@@ -256,10 +258,11 @@ private fun VaultNavHost(decoy: Boolean) {
                     nav,
                     startDestination = GalleryRoute,
                     enterTransition = { enterScreen(slides(initialState, targetState)) },
-                    exitTransition = { exitScreen(slide = false) },
-                    popEnterTransition = { enterScreen(slide = false) },
+                    // The screen left behind drifts the other way, and drifts back on return.
+                    exitTransition = { exitScreen(slides(initialState, targetState), toStart = true) },
+                    popEnterTransition = { enterScreen(slides(initialState, targetState), fromStart = true) },
                     popExitTransition = { exitScreen(slides(initialState, targetState)) },
-                    predictivePopEnterTransition = { enterScreen(slide = false) },
+                    predictivePopEnterTransition = { enterScreen(slides(initialState, targetState), fromStart = true) },
                     predictivePopExitTransition = { exitScreen(slides(initialState, targetState)) }
                 ) {
                     composable<GalleryRoute> {
@@ -311,7 +314,20 @@ private fun VaultNavHost(decoy: Boolean) {
                             PeopleScreen(
                                 onBack = nav::popBackStack,
                                 onOpenPerson = { id -> nav.navigate(PersonRoute(id)) },
-                                onReview = { nav.navigate(FaceReviewRoute) }
+                                onReview = { nav.navigate(FaceReviewRoute) },
+                                onName = { nav.navigate(NamePeopleRoute) },
+                                onTogether = { ids -> nav.navigate(TogetherRoute(ids.joinToString(","))) }
+                            )
+                        }
+                    }
+                    composable<NamePeopleRoute> {
+                        Destination { NameScreen(onBack = nav::popBackStack) }
+                    }
+                    composable<TogetherRoute> {
+                        Destination {
+                            TogetherScreen(
+                                onBack = nav::popBackStack,
+                                onOpenItem = { id, ids -> nav.navigate(ViewerRoute(id.value, together = ids)) }
                             )
                         }
                     }
@@ -323,7 +339,9 @@ private fun VaultNavHost(decoy: Boolean) {
                         Destination {
                             PersonScreen(
                                 onBack = nav::popBackStack,
-                                onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, personId = personId)) }
+                                onOpenItem = { id -> nav.navigate(ViewerRoute(id.value, personId = personId)) },
+                                onSlideshow = { nav.navigate(SlideshowRoute(personId = personId)) },
+                                onTogether = { nav.navigate(TogetherRoute(personId)) }
                             )
                         }
                     }
@@ -349,7 +367,10 @@ private fun VaultNavHost(decoy: Boolean) {
                                 onPin = { nav.navigate(PinRoute(it.name)) },
                                 onBackup = { nav.navigate(BackupRoute) },
                                 onExport = { nav.navigate(ExportRoute) },
-                                onStats = { nav.navigate(StatsRoute) }
+                                onStats = { nav.navigate(StatsRoute) },
+                                onFaces = { nav.navigate(PeopleRoute) },
+                                onNamePeople = { nav.navigate(NamePeopleRoute) },
+                                onCheckFaces = { nav.navigate(FaceReviewRoute) }
                             )
                         }
                     }

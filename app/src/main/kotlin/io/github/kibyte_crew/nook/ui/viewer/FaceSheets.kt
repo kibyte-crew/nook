@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,14 @@ internal fun FaceSheets(
 ) {
     val names by viewModel.names.collectAsStateWithLifecycle()
 
+    val suggested by produceState(emptyList<String>(), face?.id, tapped) {
+        value = when {
+            tapped != null -> viewModel.looksLike(tapped)
+            face != null -> viewModel.looksLike(face)
+            else -> emptyList()
+        }
+    }
+
     fun then(action: () -> Unit) {
         onDone()
         action()
@@ -44,7 +53,8 @@ internal fun FaceSheets(
             onNew = { then { viewModel.addTappedNew(tapped, it) } },
             onDismiss = onDone,
             taken = names,
-            title = stringResource(R.string.faces_who)
+            title = stringResource(R.string.faces_who),
+            suggested = suggested
         ) {
             if (tapped.embedding == null) {
                 Text(
@@ -62,7 +72,8 @@ internal fun FaceSheets(
             onNew = { then { viewModel.name(face, it) } },
             onDismiss = onDone,
             taken = names,
-            title = face.name.ifBlank { stringResource(R.string.faces_who) }
+            title = face.name.ifBlank { stringResource(R.string.faces_who) },
+            suggested = suggested
         ) { close ->
             if (face.personId != null) {
                 SheetRow(Icons.Outlined.PersonRemove, stringResource(R.string.faces_not_person)) {

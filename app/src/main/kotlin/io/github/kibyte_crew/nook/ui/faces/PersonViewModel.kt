@@ -8,11 +8,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.data.datastore.SettingsRepository
 import io.github.kibyte_crew.nook.data.faces.FaceRepository
 import io.github.kibyte_crew.nook.data.faces.PersonSummary
+import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
+import io.github.kibyte_crew.nook.data.repository.AlbumRepository
 import io.github.kibyte_crew.nook.data.repository.ItemRepository
+import io.github.kibyte_crew.nook.data.repository.TrashRepository
 import io.github.kibyte_crew.nook.navigation.PersonRoute
 import io.github.kibyte_crew.nook.ui.designsystem.GridModel
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +32,8 @@ class PersonViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val faces: FaceRepository,
     private val itemRepository: ItemRepository,
+    private val albumRepository: AlbumRepository,
+    private val trashRepository: TrashRepository,
     private val settings: SettingsRepository
 ) : ViewModel() {
     val id = savedState.toRoute<PersonRoute>().personId
@@ -41,6 +48,18 @@ class PersonViewModel @Inject constructor(
         .map { GridModel.of(it, headings = true) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as GridModel?)
+
+    /** The first and last year they were photographed. */
+    val years = faces.observePersonItems(id)
+        .map { list ->
+            val zone = ZoneId.systemDefault()
+            list.map { Instant.ofEpochMilli(it.takenAt).atZone(zone).year }
+                .let { years -> years.minOrNull()?.let { it to years.max() } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val albums = albumRepository.observeSummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val columns = settings.settings.map { it.gridColumns }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 4)
@@ -70,11 +89,31 @@ class PersonViewModel @Inject constructor(
         }
     }
 
+    /** Their page empties, and closes itself. */
+    fun remove() {
+        viewModelScope.launch { faces.removePerson(id) }
+    }
+
     fun notThisPerson(items: Set<ItemId>) {
         viewModelScope.launch { faces.notThisPerson(id, items) }
     }
 
     fun useAsCover(item: ItemId, onDone: (Boolean) -> Unit) {
         viewModelScope.launch { onDone(faces.useAsCover(id, item)) }
+    }
+
+    fun trash(ids: Set<ItemId>, onDone: () -> Unit) {
+        viewModelScope.launch {
+            trashRepository.trash(ids)
+            onDone()
+        }
+    }
+
+    fun addToAlbum(album: AlbumId, ids: Set<ItemId>, onAdded: (Int) -> Unit) {
+        viewModelScope.launch { onAdded(albumRepository.addItems(album, ids)) }
+    }
+
+    fun createAndAdd(name: String, ids: Set<ItemId>, onAdded: (Int) -> Unit) {
+        viewModelScope.launch { onAdded(albumRepository.addItems(albumRepository.create(name), ids)) }
     }
 }

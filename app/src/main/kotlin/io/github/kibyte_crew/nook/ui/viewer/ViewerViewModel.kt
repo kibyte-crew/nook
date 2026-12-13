@@ -33,6 +33,7 @@ import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.ViewerRoute
 import io.github.kibyte_crew.nook.ui.designsystem.GONE_MS
 import io.github.kibyte_crew.nook.ui.designsystem.SHRINK_MS
+import io.github.kibyte_crew.nook.ui.faces.inAll
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -115,6 +117,9 @@ class ViewerViewModel @Inject constructor(
         route.albumId != null -> albumSorts.observe(AlbumId(route.albumId))
             .flatMapLatest { albumRepository.observeItemIds(AlbumId(route.albumId), it) }
         route.personId != null -> faces.observePersonItems(route.personId).map { items -> items.map { it.id } }
+        route.together != null -> combine(route.together.split(',').map(faces::observePersonItems)) { people ->
+            inAll(people.toList()).map { it.id }
+        }
         // The same order and filter as the grid it was opened from.
         else ->
             galleryView.view

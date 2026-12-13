@@ -1,5 +1,7 @@
 package io.github.kibyte_crew.nook.ui.viewer
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,12 +30,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -45,8 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.faces.PhotoFace
+import io.github.kibyte_crew.nook.ui.designsystem.MOTION_MS
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
+import io.github.kibyte_crew.nook.ui.designsystem.riseIn
 
 /** Boxes over the faces in a photo fitted to the screen. [aspect] is its width over its height. */
 @Composable
@@ -54,8 +61,8 @@ internal fun FaceBoxes(faces: List<PhotoFace>, aspect: Float, onTap: (PhotoFace)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val density = LocalDensity.current
-        faces.forEach { face ->
-            val box = face.box ?: return@forEach
+        faces.forEachIndexed { index, face ->
+            val box = face.box ?: return@forEachIndexed
             val rect = onScreen(box, Size(aspect, 1f), viewport)
             val label = face.name.ifBlank { stringResource(R.string.faces_add_name) }
             with(density) {
@@ -63,6 +70,7 @@ internal fun FaceBoxes(faces: List<PhotoFace>, aspect: Float, onTap: (PhotoFace)
                     Modifier
                         .offset(rect.left.toDp(), rect.top.toDp())
                         .size(rect.width.toDp(), rect.height.toDp())
+                        .closingIn(index)
                         .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button) { onTap(face) }
                         .semantics { contentDescription = label }
@@ -75,6 +83,7 @@ internal fun FaceBoxes(faces: List<PhotoFace>, aspect: Float, onTap: (PhotoFace)
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .offset(rect.left.toDp(), rect.bottom.toDp() + 4.dp)
+                        .riseIn(index + 1)
                         .clip(CircleShape)
                         .background(ViewerGlass)
                         .clickable { onTap(face) }
@@ -146,3 +155,17 @@ private fun Chip(text: String, icon: ImageVector, description: String, onClick: 
         VoltLabel(text, color = content, size = 12.sp, maxLines = 1)
     }
 }
+
+/** Comes down onto its face from a little wider. */
+private fun Modifier.closingIn(order: Int): Modifier = composed {
+    val away = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { away.animateTo(0f, tween(MOTION_MS, delayMillis = order * BOX_STAGGER_MS)) }
+    graphicsLayer {
+        scaleX = 1f + away.value * BOX_GROW
+        scaleY = 1f + away.value * BOX_GROW
+        alpha = 1f - away.value
+    }
+}
+
+private const val BOX_STAGGER_MS = 70
+private const val BOX_GROW = 0.4f

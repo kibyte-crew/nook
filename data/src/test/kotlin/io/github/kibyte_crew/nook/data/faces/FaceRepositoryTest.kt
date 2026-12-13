@@ -47,6 +47,47 @@ class FaceRepositoryTest {
 
     private suspend fun shown() = faces.observePeople().first()
 
+    @Test fun `an answer can be taken back`() = runTest {
+        photos("a", "b")
+        scan("a", anna())
+        scan("b", anna())
+        val person = face("a").personId!!
+        faces.rename(person, "Anna")
+        val before = faces.before(ItemId("b"), person)
+
+        faces.notThisPerson(person, listOf(ItemId("b")))
+        faces.assignNew(face("b").id, "Bea")
+        faces.restore(before)
+
+        assertEquals(person, face("b").personId)
+        assertEquals(emptyList<String>(), dao.rejectionsOf(face("b").id))
+        assertEquals(listOf("Anna"), dao.people().map { it.name })
+    }
+
+    @Test fun `a face marked as not a face can be brought back`() = runTest {
+        photos("a")
+        scan("a", anna())
+        val face = face("a")
+        val before = faces.before(ItemId("a"), face.personId!!)
+
+        faces.removeFace(face.id)
+        faces.restore(before)
+
+        assertEquals(face.id, face("a").id)
+        assertEquals(face.personId, face("a").personId)
+    }
+
+    @Test fun `removing a person forgets their faces only`() = runTest {
+        photos("a")
+        scan("a", anna(), ben())
+        val (first, second) = dao.facesOf("a").map { it.personId!! }
+
+        faces.removePerson(first)
+
+        assertEquals(listOf(second), dao.facesOf("a").map { it.personId })
+        assertEquals(listOf(second), dao.people().map { it.id })
+    }
+
     @Test fun `a chosen photo becomes the picture, waiting to be cut`() = runTest {
         photos("a", "b")
         scan("a", anna())

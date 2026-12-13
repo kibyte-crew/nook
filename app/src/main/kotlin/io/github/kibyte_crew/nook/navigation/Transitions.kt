@@ -19,12 +19,24 @@ internal const val TRANSITION_MS = MOTION_MS
 private const val SLIDE_DIVISOR = 12
 
 /** [slide] is for moving deeper or back; tabs and the photo viewer only fade. */
-internal fun enterScreen(slide: Boolean): EnterTransition {
+internal fun enterScreen(slide: Boolean, fromStart: Boolean = false): EnterTransition {
     val fade = fadeIn(tween(TRANSITION_MS))
-    return if (slide) fade + slideInHorizontally(tween(TRANSITION_MS)) { it / SLIDE_DIVISOR } else fade
+    return if (slide) {
+        fade + slideInHorizontally(tween(TRANSITION_MS)) {
+            (if (fromStart) -it else it) / SLIDE_DIVISOR
+        }
+    } else {
+        fade
+    }
 }
 
-internal fun exitScreen(slide: Boolean): ExitTransition {
+internal fun exitScreen(slide: Boolean, toStart: Boolean = false): ExitTransition {
     val fade = fadeOut(tween(TRANSITION_MS))
-    return if (slide) fade + slideOutHorizontally(tween(TRANSITION_MS)) { it / SLIDE_DIVISOR } else fade
+    return if (slide) {
+        fade + slideOutHorizontally(tween(TRANSITION_MS)) {
+            (if (toStart) -it else it) / SLIDE_DIVISOR
+        }
+    } else {
+        fade
+    }
 }

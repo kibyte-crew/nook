@@ -95,6 +95,8 @@ internal fun SettingRow(
     title: String,
     value: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Drawn under the value, such as a progress bar. */
+    below: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -130,6 +132,7 @@ internal fun SettingRow(
             if (value != null) {
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
+            below?.invoke()
         }
         if (trailing != null) {
             trailing()

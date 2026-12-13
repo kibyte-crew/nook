@@ -93,6 +93,9 @@ fun SettingsScreen(
     onBackup: () -> Unit,
     onExport: () -> Unit,
     onStats: () -> Unit,
+    onFaces: () -> Unit,
+    onNamePeople: () -> Unit,
+    onCheckFaces: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val photos by viewModel.photoCount.collectAsStateWithLifecycle()
@@ -322,7 +325,7 @@ fun SettingsScreen(
                         }
                     }
                 }
-                SettingsTab.AI -> AiSection()
+                SettingsTab.AI -> AiSection(onFaces, onNamePeople, onCheckFaces)
                 SettingsTab.ABOUT -> Group(R.string.settings_about) {
                     SettingRow(
                         Icons.Outlined.Info,

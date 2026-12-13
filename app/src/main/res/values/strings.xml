@@ -887,4 +887,81 @@
     <string name="collage_card">Card</string>
     <string name="collage_save">Save collage</string>
     <string name="new_collage_suffix">collage</string>
+    <string name="faces_search">Search by name</string>
+    <string name="faces_search_clear">Clear search</string>
+    <string name="faces_selected">%d selected</string>
+    <string name="faces_together">Together</string>
+    <string name="faces_merge_many_title">Merge %d people?</string>
+    <string name="faces_find_title">Find people</string>
+    <string name="faces_turn_on">Turn on</string>
+    <string name="faces_looking_title">Looking for people</string>
+    <string name="faces_failed_title">Download failed</string>
+    <string name="faces_failed_body">The face models didn\'t arrive. Check your connection.</string>
+    <string name="faces_try_again">Try again</string>
+    <string name="faces_paused_title">Paused</string>
+    <string name="faces_waiting_title">Waiting</string>
+    <string name="faces_nobody_title">No one yet</string>
+    <string name="faces_none_search">No one has that name.</string>
+    <string name="faces_none_hidden">People you hide are listed here.</string>
+    <string name="faces_none_named">Name someone and they are listed here.</string>
+    <string name="faces_none_unnamed">Everyone here has a name.</string>
+    <plurals name="faces_to_check">
+        <item quantity="one">%d face to check</item>
+        <item quantity="other">%d faces to check</item>
+    </plurals>
+    <plurals name="faces_to_name">
+        <item quantity="one">Name %d person</item>
+        <item quantity="other">Name %d people</item>
+    </plurals>
+    <string name="faces_options">Person options</string>
+    <string name="faces_to_album">Album</string>
+    <string name="faces_delete">Delete</string>
+    <string name="faces_picture">Picture</string>
+    <string name="faces_change_picture">Change picture</string>
+    <string name="faces_remove_person">Remove person</string>
+    <string name="faces_remove_title">Remove %s?</string>
+    <string name="faces_remove_body">Their name and face matches are forgotten. Your photos stay.</string>
+    <string name="faces_added_to_album">Added %d to the album</string>
+    <string name="faces_through_years">Through the years</string>
+    <string name="faces_with_others">With others</string>
+    <string name="faces_tap_picture">Tap a photo to use as their picture</string>
+    <string name="faces_pick_two">Pick two or more people</string>
+    <string name="faces_none_together">No photos with all of them</string>
+    <string name="faces_type_name">Type a name</string>
+    <string name="faces_tap_same">That name is used. Tap their face if it is them.</string>
+    <string name="faces_skip">Skip</string>
+    <string name="faces_checked_title">All checked</string>
+    <string name="faces_checked_body">There is nothing left to ask about.</string>
+    <string name="faces_marked">Marked as %s</string>
+    <string name="faces_marked_not">Marked as not %s</string>
+    <string name="faces_looks_like">Looks like</string>
+    <string name="faces_everyone">Everyone</string>
+    <string name="faces_new_or_search">New name or search</string>
+    <plurals name="faces_appears">
+        <item quantity="one">Appears in %d photo</item>
+        <item quantity="other">Appears in %d photos</item>
+    </plurals>
+    <string name="faces_not_now">Not now</string>
+    <string name="faces_open">Open Faces</string>
+    <string name="faces_open_body">Name, merge and hide people</string>
+    <string name="faces_name_people">Name people</string>
+    <string name="faces_check">Check faces</string>
+    <string name="faces_local">Runs on this phone</string>
+    <string name="faces_local_body">Photos are never sent away to be read. Face data is not encrypted, and is in your Drive backup if that is on.</string>
+    <plurals name="faces_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="faces_people_so_far">
+        <item quantity="one">%d person so far</item>
+        <item quantity="other">%d people so far</item>
+    </plurals>
+    <plurals name="faces_without_name">
+        <item quantity="one">%d without a name</item>
+        <item quantity="other">%d without a name</item>
+    </plurals>
+    <plurals name="faces_to_answer">
+        <item quantity="one">%d to answer</item>
+        <item quantity="other">%d to answer</item>
+    </plurals>
 </resources>

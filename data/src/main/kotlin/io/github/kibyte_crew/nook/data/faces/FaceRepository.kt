@@ -27,6 +27,18 @@ import kotlinx.coroutines.flow.map
 /** A detected face and a stored one are the same face if their boxes overlap this much. */
 private const val SAME_PLACE = 0.5f
 
+/** How the faces on one photo stood, to put them back. */
+class FacesBefore internal constructor(
+    internal val item: String,
+    internal val faces: List<FaceEntity>,
+    internal val rejections: Map<String, List<String>>,
+    internal val people: List<PersonEntity>
+)
+
+/** Suggestions can be looser than grouping, since a person confirms them. */
+private const val LIKENESS = 0.7f
+private const val SUGGESTIONS = 3
+
 /** People and their faces. The decoy vault has none. */
 @Singleton
 class FaceRepository @Inject constructor(
@@ -267,6 +279,61 @@ class FaceRepository @Inject constructor(
         face?.let { dao.setCover(personId, it.id, null) }
         face != null
     }
+
+    /** Forgets this person and where they were seen. The photos stay. */
+    suspend fun removePerson(personId: String) = db.withTransaction {
+        dao.deleteFacesOfPerson(personId)
+        dao.deletePerson(personId)
+        tidy()
+    }
+
+    /** Takes note of the faces on [item] and whoever they are, or [alsoPerson] may become. */
+    suspend fun before(item: ItemId, alsoPerson: String): FacesBefore = db.withTransaction {
+        val faces = dao.facesOf(item.value)
+        val wanted = faces.mapNotNull { it.personId }.toSet() + alsoPerson
+        FacesBefore(
+            item.value,
+            faces,
+            faces.associate { it.id to dao.rejectionsOf(it.id) },
+            dao.people().filter { it.id in wanted }
+        )
+    }
+
+    /** Puts the faces on a photo back as [before] found them. */
+    suspend fun restore(before: FacesBefore) = db.withTransaction {
+        val people = dao.people().map { it.id }.toMutableSet()
+        before.people.filter { it.id !in people }.forEach {
+            dao.insertPerson(it)
+            people += it.id
+        }
+        val now = dao.facesOf(before.item).associateBy { it.id }
+        val kept = before.faces.map { it.id }.toSet()
+        now.keys.filter { it !in kept }.forEach { dao.deleteFace(it) }
+        before.faces.forEach { face ->
+            // Someone merged away since can't be given their face back.
+            val back = face.copy(personId = face.personId?.takeIf { it in people })
+            if (face.id in now) dao.updateFace(back) else dao.insertFace(back)
+            dao.deleteRejectionsOf(face.id)
+            before.rejections[face.id].orEmpty().filter { it in people }
+                .forEach { dao.insertRejection(FaceRejectionEntity(face.id, it)) }
+        }
+        // A picture dropped because its face moved away comes back with it.
+        before.people.forEach { dao.setCover(it.id, it.coverFaceId, it.cover) }
+        tidy()
+    }
+
+    /** Who the face [embedding] describes might be, closest first. */
+    suspend fun looksLike(embedding: FloatArray?): List<String> =
+        if (embedding == null || space.decoy.value) emptyList() else closest(embedding, models.id)
+
+    suspend fun looksLikeFace(faceId: String): List<String> {
+        val face = dao.face(faceId)?.takeIf { it.modelId == models.id && !space.decoy.value }
+        val embedding = face?.embedding ?: return emptyList()
+        return closest(decodeEmbedding(embedding), models.id).filter { it != face.personId }
+    }
+
+    private suspend fun closest(embedding: FloatArray, modelId: String) =
+        Grouping.closest(embedding, centroids(modelId), models.matchThreshold * LIKENESS, SUGGESTIONS)
 
     suspend fun clearAll() = dao.clearAll()
 

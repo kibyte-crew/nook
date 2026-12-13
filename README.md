@@ -59,7 +59,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Viewer** | Zoom, a details sheet where you can correct a photo's date, and video with speed control, double-tap to skip, resume where you left off and saving a frame as a photo. |
 | **Create** | Crop, straighten and rotate, or put 2 to 9 photos into a collage. Both save a new copy and leave your originals alone. |
 | **Show mode** | Hand your phone over with only the photos you picked. Nothing else can be opened, shared or deleted, and leaving locks Nook. Needs a lock to be on; you can pin the screen too. |
-| **Faces** | Off until you turn it on. Groups photos by person on the phone itself; name people, merge them and tag faces by hand. Nook does not encrypt this data, on the phone or in your backup. |
+| **Faces** | Off until you turn it on. Groups photos by person on the phone itself; name people, merge them and tag faces by hand, search for them, and see photos of several people together. Nook does not encrypt this data, on the phone or in your backup. |
 | **Drive backup** | Resumable uploads into the hidden app-data folder of your own Google Drive, on a schedule you choose. Restore on a new phone, or [download it in a browser](https://kibyte-crew.github.io/nook/restore) as password-protected ZIP files. |
 | **Free up space** | Once Drive holds a verified copy, clear full files from the phone and keep thumbnails. Opening an item downloads it again. |
 | **Export** | AES-256 password-protected ZIP files saved to a folder you pick. The password is asked every time and never stored. |

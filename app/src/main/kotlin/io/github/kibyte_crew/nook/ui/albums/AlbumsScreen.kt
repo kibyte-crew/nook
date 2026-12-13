@@ -20,7 +20,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +46,13 @@ import io.github.kibyte_crew.nook.ui.designsystem.VoltButton
 import io.github.kibyte_crew.nook.ui.designsystem.VoltHeading
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
 import io.github.kibyte_crew.nook.ui.designsystem.pressDown
+import io.github.kibyte_crew.nook.ui.faces.DownloadFacesSheet
+import io.github.kibyte_crew.nook.ui.faces.FacesOffer
 import io.github.kibyte_crew.nook.ui.faces.FacesRow
 import io.github.kibyte_crew.nook.ui.faces.PeopleFilter
+import io.github.kibyte_crew.nook.ui.faces.fraction
 import io.github.kibyte_crew.nook.ui.faces.matching
+import io.github.kibyte_crew.nook.ui.settings.FaceStatus
 
 /**
  * Albums as wide covers, ending in a Trash row. [creating] is owned by the caller because the button
@@ -66,6 +73,12 @@ fun AlbumsScreen(
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val trashedCount by viewModel.trashedCount.collectAsStateWithLifecycle()
     val people by viewModel.people.collectAsStateWithLifecycle()
+    val faceStatus by viewModel.faceStatus.collectAsStateWithLifecycle()
+    val offerFaces by viewModel.offerFaces.collectAsStateWithLifecycle()
+    var turningOn by rememberSaveable { mutableStateOf(false) }
+    val scanning = (faceStatus as? FaceStatus.Scanning)?.let {
+        faceStatus.fraction()!! to stringResource(R.string.faces_scanning, it.done, it.total)
+    }
     Scaffold(
         topBar = { StatusStrip() }
     ) { padding ->
@@ -77,8 +90,25 @@ fun AlbumsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item(key = "title") { LargeTitleBar(stringResource(R.string.nav_albums), painted = false) }
-                if (people.isNotEmpty()) {
-                    item(key = "faces") { FacesRow(people.matching(PeopleFilter.ALL), onOpenPerson, onOpenPeople) }
+                if (offerFaces) {
+                    item(key = "offer") {
+                        FacesOffer(
+                            onTurnOn = { turningOn = true },
+                            onDismiss = viewModel::dismissFacesOffer,
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+                if (people.isNotEmpty() || scanning != null) {
+                    item(key = "faces") {
+                        FacesRow(
+                            people.matching(PeopleFilter.ALL),
+                            onOpenPerson,
+                            onOpenPeople,
+                            Modifier.animateItem(),
+                            scanning
+                        )
+                    }
                 }
                 if (list.isEmpty()) {
                     item(key = "none") { NoAlbums(onCreate) }
@@ -103,6 +133,8 @@ fun AlbumsScreen(
             }
         }
     }
+
+    if (turningOn) DownloadFacesSheet({ turningOn = false })
 
     if (creating) {
         AlbumNameSheet(
