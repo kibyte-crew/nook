@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Nook: a private photo and video vault for Android 11+ (minSdk 30), published by KiByte Crew. Media is copied into
 app-internal storage, locked behind a PIN, and optionally backed up to the user's own Google Drive `appDataFolder`.
 No Nook server, no analytics, no third-party SDKs. Kotlin, Compose, Hilt, Room, WorkManager, Media3, Coil, OkHttp.
-Version 0.3.x, early software. Application id `io.github.kibyte_crew.nook` (the package uses an underscore, from the
+Version 0.4.x, early software. Application id `io.github.kibyte_crew.nook` (the package uses an underscore, from the
 GitHub org `kibyte-crew`).
 
 ## Commands
