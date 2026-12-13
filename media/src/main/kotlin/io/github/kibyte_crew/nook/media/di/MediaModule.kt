@@ -7,11 +7,13 @@ import dagger.hilt.components.SingletonComponent
 import io.github.kibyte_crew.nook.data.media.FaceEngine
 import io.github.kibyte_crew.nook.data.media.MediaMetadataReader
 import io.github.kibyte_crew.nook.data.media.PhotoProcessor
+import io.github.kibyte_crew.nook.data.media.PictureJudge
 import io.github.kibyte_crew.nook.data.media.ThumbnailGenerator
 import io.github.kibyte_crew.nook.data.media.VideoProcessor
 import io.github.kibyte_crew.nook.media.AndroidFaceEngine
 import io.github.kibyte_crew.nook.media.AndroidMediaMetadataReader
 import io.github.kibyte_crew.nook.media.AndroidPhotoProcessor
+import io.github.kibyte_crew.nook.media.AndroidPictureJudge
 import io.github.kibyte_crew.nook.media.AndroidThumbnailGenerator
 import io.github.kibyte_crew.nook.media.AndroidVideoProcessor
 
@@ -32,4 +34,7 @@ abstract class MediaModule {
 
     @Binds
     abstract fun faceEngine(impl: AndroidFaceEngine): FaceEngine
+
+    @Binds
+    abstract fun pictureJudge(impl: AndroidPictureJudge): PictureJudge
 }

@@ -120,6 +120,9 @@ interface FaceDao {
     @Query("SELECT * FROM people ORDER BY createdAt, id")
     suspend fun people(): List<PersonEntity>
 
+    @Query("SELECT DISTINCT itemId FROM faces")
+    suspend fun itemsWithFaces(): List<String>
+
     @Query("SELECT * FROM faces WHERE itemId = :itemId ORDER BY id")
     suspend fun facesOf(itemId: String): List<FaceEntity>
 

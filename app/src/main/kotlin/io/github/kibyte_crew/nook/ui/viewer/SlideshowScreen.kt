@@ -72,6 +72,8 @@ import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.faces.FaceRepository
+import io.github.kibyte_crew.nook.data.highlights.HighlightPeriod
+import io.github.kibyte_crew.nook.data.highlights.HighlightRepository
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.Item
 import io.github.kibyte_crew.nook.data.model.ItemId
@@ -83,6 +85,7 @@ import io.github.kibyte_crew.nook.data.sync.Fetched
 import io.github.kibyte_crew.nook.data.sync.RemoteMedia
 import io.github.kibyte_crew.nook.navigation.SlideshowRoute
 import io.github.kibyte_crew.nook.ui.designsystem.VoltLabel
+import io.github.kibyte_crew.nook.ui.gallery.highlightTitle
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -94,6 +97,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -104,24 +108,31 @@ class SlideshowViewModel @Inject constructor(
     private val remote: RemoteMedia,
     albums: AlbumRepository,
     sorts: AlbumSortRepository,
-    faces: FaceRepository
+    faces: FaceRepository,
+    highlights: HighlightRepository
 ) : ViewModel() {
     private val route = savedState.toRoute<SlideshowRoute>()
     private val albumId = AlbumId(route.albumId.orEmpty())
     private val personId = route.personId
 
+    /** Set when this is a highlight rather than an album or a person. */
+    val period = route.highlight?.let(HighlightPeriod::of)
+
     /** A person's photos run through the years, so each says its year. */
-    val dated = personId != null
+    val dated = personId != null || period == HighlightPeriod.All
 
     /** Null while loading; empty if there is nothing, or the album has been shut again. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val ids = if (personId != null) {
+    val ids = when {
+        period != null -> flow { emit(highlights.pick(period)) }
         // Oldest first.
-        faces.observePersonItems(personId).map { items -> items.asReversed().map { it.id } }
-    } else {
-        sorts.observe(albumId).flatMapLatest { albums.observeItemIds(albumId, it) }
-    }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        personId != null -> faces.observePersonItems(personId).map { items -> items.asReversed().map { it.id } }
+        else -> sorts.observe(albumId).flatMapLatest { albums.observeItemIds(albumId, it) }
+    }.stateIn(
+        viewModelScope,
+        if (period != null) SharingStarted.Lazily else SharingStarted.WhileSubscribed(5_000),
+        null
+    )
 
     val name = if (personId != null) {
         faces.observePeople().map { people -> people.firstOrNull { it.id == personId }?.name.orEmpty() }
@@ -158,7 +169,14 @@ private const val FADE_MS = 600
 fun SlideshowScreen(onBack: () -> Unit, viewModel: SlideshowViewModel = hiltViewModel()) {
     val ids by viewModel.ids.collectAsStateWithLifecycle()
     run {
-        val list = ids ?: return@run
+        val list = ids
+        if (list == null) {
+            // Choosing a highlight's photos takes a moment.
+            Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
+                CircularProgressIndicator(color = Color.White)
+            }
+            return@run
+        }
         if (list.isEmpty()) {
             LaunchedEffect(Unit) { onBack() }
         } else {
@@ -175,7 +193,8 @@ private fun Show(ids: List<ItemId>, onBack: () -> Unit, viewModel: SlideshowView
     // How far through the one on screen.
     var progress by remember(step) { mutableFloatStateOf(0f) }
     val index = step.mod(ids.size)
-    val name by viewModel.name.collectAsStateWithLifecycle()
+    val named by viewModel.name.collectAsStateWithLifecycle()
+    val name = viewModel.period?.let { highlightTitle(it) } ?: named
     val shownItem by remember(ids[index]) { viewModel.observeItem(ids[index]) }.collectAsStateWithLifecycle(null)
     val year = shownItem?.takeIf { viewModel.dated }?.let {
         Instant.ofEpochMilli(it.displayTime).atZone(ZoneId.systemDefault()).year

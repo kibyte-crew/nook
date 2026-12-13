@@ -964,4 +964,12 @@
         <item quantity="one">%d to answer</item>
         <item quantity="other">%d to answer</item>
     </plurals>
+    <string name="highlights">Highlights</string>
+    <string name="highlight_recent">Recent days</string>
+    <string name="highlight_all">Best moments</string>
+    <string name="highlight_year">Best of %d</string>
+    <plurals name="highlight_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
 </resources>

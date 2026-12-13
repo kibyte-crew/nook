@@ -272,6 +272,7 @@ private fun VaultNavHost(decoy: Boolean) {
                                 onSelectionActive = { selecting = it },
                                 onImport = importPhotos,
                                 onOpenBackup = { nav.navigate(BackupRoute) },
+                                onOpenHighlight = { nav.navigate(SlideshowRoute(highlight = it.key)) },
                                 toTop = libraryToTop
                             )
                         }

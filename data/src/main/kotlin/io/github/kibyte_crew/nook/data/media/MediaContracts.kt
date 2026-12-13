@@ -26,6 +26,21 @@ fun interface ThumbnailGenerator {
     fun generate(source: File, kind: ItemKind, output: File): Boolean
 }
 
+/** What a picture looks like, as far as choosing highlights cares. */
+data class Look(
+    /** Mean, 0 to 255. */
+    val brightness: Float,
+    /** Variance of the edges; higher is sharper. */
+    val sharpness: Float,
+    /** Near copies differ in few of these bits. */
+    val hash: Long
+)
+
+fun interface PictureJudge {
+    /** Null if [file] can't be read as a picture. */
+    fun look(file: File): Look?
+}
+
 /** How hard to compress: HIGH keeps the look closest to the original, MEDIUM saves more. */
 enum class CompressionLevel { HIGH, MEDIUM }
 

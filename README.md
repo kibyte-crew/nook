@@ -55,7 +55,7 @@ own private storage, where other apps and your gallery can't see them, and puts 
 | **Look** | A near-black design with six accent colours to choose from, lime by default. No themes to manage. |
 | **Import** | From the system photo picker or the share sheet. Duplicates are spotted and skipped. |
 | **Compression** | Photos become high-quality WebP at full resolution. Videos shrink to 1080p only when that saves real space. |
-| **Albums** | Albums with covers, pinning, moving between albums, their own sort order and saving a whole album to the phone; favourites, a slideshow, and a Trash you can recover from, with Undo. |
+| **Albums** | Albums with covers, pinning, moving between albums, their own sort order and saving a whole album to the phone; favourites, a slideshow, highlights of past days at the top of the library, and a Trash you can recover from, with Undo. |
 | **Viewer** | Zoom, a details sheet where you can correct a photo's date, and video with speed control, double-tap to skip, resume where you left off and saving a frame as a photo. |
 | **Create** | Crop, straighten and rotate, or put 2 to 9 photos into a collage. Both save a new copy and leave your originals alone. |
 | **Show mode** | Hand your phone over with only the photos you picked. Nothing else can be opened, shared or deleted, and leaving locks Nook. Needs a lock to be on; you can pin the screen too. |

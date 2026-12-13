@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kibyte_crew.nook.R
 import io.github.kibyte_crew.nook.data.datastore.GalleryFilter
 import io.github.kibyte_crew.nook.data.datastore.GallerySort
+import io.github.kibyte_crew.nook.data.highlights.HighlightPeriod
 import io.github.kibyte_crew.nook.data.model.AlbumId
 import io.github.kibyte_crew.nook.data.model.ItemId
 import io.github.kibyte_crew.nook.ui.albums.AlbumNameSheet
@@ -99,6 +100,7 @@ fun GalleryScreen(
     onSelectionActive: (Boolean) -> Unit = {},
     onImport: (() -> Unit)? = null,
     onOpenBackup: () -> Unit = {},
+    onOpenHighlight: (HighlightPeriod) -> Unit = {},
     /** Each value scrolls the library back to its start. */
     toTop: Flow<Unit> = emptyFlow(),
     viewModel: GalleryViewModel = hiltViewModel()
@@ -316,6 +318,15 @@ fun GalleryScreen(
                             },
                             onLongClick = { selection.toggle(it.id) },
                             dragSelect = selection,
+                            // Only over the whole library by date, which is what they are drawn from.
+                            header = if (!picking &&
+                                shown.filter == GalleryFilter.ALL &&
+                                shown.sort == GallerySort.TAKEN
+                            ) {
+                                { HighlightsRow(enabled = !selection.active, onOpen = onOpenHighlight) }
+                            } else {
+                                null
+                            },
                             onColumnsChange = viewModel::setColumns,
                             caption = if (shown.sort == GallerySort.SIZE) {
                                 { Format.bytes(it.sizeBytes) }

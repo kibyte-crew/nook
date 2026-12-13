@@ -49,6 +49,10 @@ class FaceRepository @Inject constructor(
 ) {
     private val dao: FaceDao get() = db.faceDao()
 
+    /** Items somebody's face is in. */
+    suspend fun itemsWithFaces(): Set<ItemId> =
+        if (space.decoy.value) emptySet() else dao.itemsWithFaces().mapTo(mutableSetOf(), ::ItemId)
+
     fun observePeople(): Flow<List<PersonSummary>> = realVault(emptyList()) {
         dao.observePeople().map { rows ->
             rows.map { PersonSummary(it.id, it.name, it.photos, it.cover, it.fallbackItem?.let(::ItemId), it.hidden) }

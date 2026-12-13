@@ -48,8 +48,12 @@ import kotlinx.serialization.Serializable
     val together: String? = null
 )
 
-/** An album, or one person's photos through the years. */
-@Serializable data class SlideshowRoute(val albumId: String? = null, val personId: String? = null)
+/** An album, one person's photos through the years, or a highlight (its period's key). */
+@Serializable data class SlideshowRoute(
+    val albumId: String? = null,
+    val personId: String? = null,
+    val highlight: String? = null
+)
 
 @Serializable data object BackupRoute
 
